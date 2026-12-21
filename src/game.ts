@@ -7,6 +7,7 @@ import {
   ride,
   rescue,
   pickup,
+  drink,
   nearby,
   schoolStart,
   school,
@@ -39,6 +40,9 @@ import {
   jobs,
   skills,
   stats,
+  stat,
+  arms,
+  heldArm,
   slots,
   hues,
   itemName,
@@ -141,6 +145,8 @@ function write(raw: string | null, bank = book.bank) {
   }
 }
 function save() {
+  if (slot < 0) return false;
+  p.health = w.hp || Math.ceil(maxHP(p) * 0.35);
   return write(JSON.stringify(p));
 }
 function toast(s: string) {
@@ -160,7 +166,8 @@ const fx: FX = (k, x, y, text) => {
         color: k === "hurt" ? "#ff9d85" : k === "hit" ? "#fff6d0" : "#ffda67",
       });
   }
-  if (k === "nova") rings.push({ x, y, r: 10 });
+  if (k === "nova")
+    rings.push({ x, y, r: 0, job: w.stage === tower ? 4 : p.job });
   for (let i = 0; i < (k === "slash" ? 2 : k === "jump" ? 5 : 13); i++)
     particles.push({
       x,
@@ -201,7 +208,7 @@ function arrive() {
   toast(
     w.stage === tower
       ? "Climb the tower · gather six chimes"
-      : areas[w.stage] + (w.level ? " · Lv " + w.level : " · Health restored"),
+      : areas[w.stage] + (w.level ? " · Lv " + w.level : ""),
   );
 }
 function close() {
@@ -312,7 +319,7 @@ function home() {
       ? "Storage unavailable or unreadable. Export before closing."
       : book.slots.every((s) => s !== null)
         ? "All slots full · manage in Menu"
-        : "Saved on this device · v0.5") +
+        : "Saved on this device · v0.6") +
     "</small>"
   );
 }
@@ -400,15 +407,123 @@ function creation() {
 function known(i: number) {
   return !!(p.visited & (1 << i));
 }
+// Coordinates follow the three roads. Only draw the explored frontier.
+const atlas = [
+  [62, 126],
+  [192, 126],
+  [192, 38],
+  [192, 214],
+  [320, 126],
+  [448, 38],
+  [490, 214],
+  [712, 126],
+  [712, 214],
+  [320, 214],
+  [320, 38],
+  [580, 38],
+  [448, 126],
+  [62, 38],
+];
 function mapPage() {
-  const routes = gates[p.stage]
+  const visible = (id: number) =>
+    known(id) || (id !== tower && gates[id].some((g) => known(g.to)));
+  let lines = "",
+    icons = "";
+  const palette = [
+    "#ffce6b",
+    "#ffa566",
+    "#7ad594",
+    "#ffbe76",
+    "#f6b464",
+    "#63dbde",
+    "#9aa9ff",
+    "#e298f8",
+    "#8ac8ff",
+    "#ff7962",
+    "#8bd56b",
+    "#68dbea",
+    "#ffb459",
+    "#ffcc64",
+  ];
+  const portrait = innerWidth < 580;
+  const points = portrait
+    ? atlas.map(([x, y]) => [61 + (y - 38) * 1.32, 36 + (x - 62) * 0.72])
+    : atlas;
+  points.forEach(([x, y], i) => {
+    if (!visible(i)) return;
+    for (const { to } of gates[i]) {
+      if (to < i || !visible(to) || (!known(i) && !known(to))) continue;
+      const [u, v] = points[to];
+      lines +=
+        '<path d="M' +
+        x +
+        " " +
+        y +
+        " C" +
+        (x + u) / 2 +
+        " " +
+        y +
+        " " +
+        (x + u) / 2 +
+        " " +
+        v +
+        " " +
+        u +
+        " " +
+        v +
+        '" stroke="' +
+        (known(i) && known(to) ? "#b1d7b0" : "#938cae") +
+        '" stroke-width="3" stroke-dasharray="5 5" fill="none"/>';
+    }
+    const color = palette[i],
+      here = p.stage === i;
+    const pin = !known(i)
+      ? '<text y="5" font-size="18">?</text>'
+      : !levels[i]
+        ? '<path d="M-10 -1L0 -11L10 -1V10H3V2H-3V10H-10Z"/>'
+        : i === tower
+          ? '<path d="M-6 8V-8H6V8H10V11H-10V8Z"/>'
+          : i === 2
+            ? '<path d="M0 -13L10 1H6L12 7H2V12H-2V7H-12L-6 1H-10Z"/>'
+            : '<path d="M-13 8L-3 -10L3 0L7 -6L14 8Z"/>';
+    icons +=
+      '<g transform="translate(' +
+      x +
+      " " +
+      y +
+      ')" fill="#fff5da">' +
+      (here
+        ? '<circle r="24" fill="#ffda5333" stroke="#ffdc62" stroke-width="3"/>'
+        : "") +
+      '<circle r="17" fill="#24243c" stroke="' +
+      (known(i) ? color : "#847da4") +
+      '" stroke-width="2"/><g fill="' +
+      color +
+      '">' +
+      pin +
+      "</g>" +
+      (known(i)
+        ? '<text y="37" stroke="#19182d" stroke-width="5" paint-order="stroke" fill="' +
+          (here ? "#ffe481" : "#fff8df") +
+          '">' +
+          areas[i] +
+          "</text>"
+        : "") +
+      "</g>";
+  });
+  const open = gates[p.stage]
     .filter((g) => g.to !== tower || known(tower))
     .sort((a, b) => a.x - b.x);
   return (
-    "<h2>" +
-    areas[p.stage] +
-    "</h2><small>Walk to a portal and press Enter or tap its prompt. You can return through the same gate.</small>" +
-    routes
+    '<div id="atlas"><svg role="img" aria-label="Explored roads" viewBox="0 0 ' +
+    (portrait ? "354 560" : "774 268") +
+    '" text-anchor="middle" font-size="' +
+    (portrait ? 11 : 13) +
+    '" font-weight="bold">' +
+    lines +
+    icons +
+    "</svg></div><small>Gold ring · You &nbsp; ⌂ Town &nbsp; ? Unexplored</small>" +
+    open
       .map(({ x, to, y }) =>
         tile(
           "<span>" +
@@ -422,21 +537,6 @@ function mapPage() {
             "</span>" +
             (known(to) ? areas[to] : "Unexplored road"),
         ),
-      )
-      .join("") +
-    "<h3>Travel journal</h3>" +
-    areas
-      .map((name, i) =>
-        known(i)
-          ? "<p><strong>" +
-            name +
-            "</strong><small>" +
-            gates[i]
-              .filter((g) => known(g.to))
-              .map((g) => areas[g.to])
-              .join(" · ") +
-            "</small></p>"
-          : "",
       )
       .join("")
   );
@@ -560,6 +660,9 @@ function build() {
               (skill ? skills[p.job][i] : stats[i]) +
               " · " +
               v +
+              (!skill && stat(p, i) > v
+                ? " + " + (stat(p, i) - v) + " gear"
+                : "") +
               "<small>" +
               (skill
                 ? i
@@ -618,12 +721,29 @@ function bag() {
     p.coins +
     " gold · " +
     p.bag.length +
-    "/40 items. Weapon cores adapt to any class.</p>" +
-    slots
+    "/40 items.</p>" +
+    (p.gear[0] === -1
+      ? "<p>Using a practice " + heldArm(p) + " until you equip a weapon.</p>"
+      : "") +
+    grid(
+      button(
+        "Potion ×" + p.potions + " · restore 40%",
+        () => {
+          drink(w, fx);
+          show("Bag");
+        },
+        "green",
+        !p.potions || w.hp >= maxHP(p),
+      ),
+    ) +
+    [0, 4, 1, 2, 3]
       .map(
-        (name, k) =>
+        (k) =>
           "<strong>" +
-          name +
+          slots[k] +
+          (k === 4 && arms[heldArm(p)][2] === 2
+            ? " · Requires a one-handed weapon"
+            : "") +
           "</strong>" +
           p.bag
             .map((it, i) => {
@@ -647,11 +767,15 @@ function bag() {
                       show("Bag");
                     },
                     on ? "on" : "green",
-                    on || !usable(p, it),
+                    on ||
+                      !usable(p, it) ||
+                      (it.slot === 4 && arms[heldArm(p)][2] === 2),
                   ) +
                   (on
                     ? button("Remove", () => {
                         p.gear[k] = -1;
+                        if (k === 0 && arms[heldArm(p)][2] === 2)
+                          p.gear[4] = -1;
                         w.hp = Math.min(w.hp, maxHP(p));
                         show("Bag");
                       })
@@ -724,6 +848,21 @@ function shop() {
     "’s outfitter</h2><p>Plain equipment only. Hunt for rarer pieces with perks.</p><strong>" +
     p.coins +
     " gold · Equip purchases in Bag</strong>" +
+    grid(
+      button(
+        "Health potion · 8 GP",
+        () => {
+          p.coins -= 8;
+          p.potions++;
+          show("Shop");
+        },
+        "green",
+        p.coins < 8 || p.potions >= 999,
+      ) +
+        "<small>Carrying " +
+        p.potions +
+        " · restores 40% HP</small>",
+    ) +
     goods
       .map((it) => {
         const price = value(it) * 2;
@@ -812,7 +951,7 @@ function journal() {
     tile(
       "<span>Two crowns<small>Defeat both bosses · " +
         ((p.bosses & 1) + (p.bosses >> 1)) +
-        "/2 · Royal core</small></span>" +
+        "/2 · Royal sword</small></span>" +
         button(
           p.quests & 4 ? "Done" : "Claim",
           () => {
@@ -860,7 +999,7 @@ function menu() {
           show("Home");
         }),
     ) +
-    "<p>Hold attack to swing or shoot. Hold jump for height, tap again in the air. Hold ↑ or ↓ on ropes and ladders. Press ↓ and jump to drop through a platform.</p><small>A/D move · W/S climb · Space jump · X attack · Shift evade · Q/E skills · Enter interact · Z pick up · M map · B bag · P pause</small>" +
+    "<p>Tap ✚ or press H to drink a potion. Healing starts five seconds after the last hit. Hold attack to swing or shoot. Hold jump for height, tap again in the air. Hold ↑ or ↓ on ropes and ladders. Press ↓ and jump to drop through a platform.</p><small>A/D move · W/S climb · Space jump · X attack · Shift evade · Q/E skills · Enter interact · Z pick up · M map · B bag · P pause</small>" +
     grid(
       button("Delete character", () => show("Delete")) +
         button("View roads", () => show("Map"), "green"),
@@ -876,7 +1015,7 @@ function show(page: string) {
   el("hud").hidden = true;
   el("shade").hidden = false;
   actions.length = 0;
-  main.className = page === "Home" ? "home" : "";
+  main.className = page === "Home" ? "home" : page === "Map" ? "map" : "";
   const nav =
     "<nav>" +
     button("Play", close, "green") +
@@ -979,6 +1118,13 @@ el("context").onclick = () => {
   interact();
 };
 el("pause").onclick = () => show("Menu");
+function usePotion() {
+  if (!screen && drink(w, fx)) {
+    save();
+    hud();
+  }
+}
+el("potion").onclick = usePotion;
 el("map").onclick = () => show("Map");
 el("bag").onclick = () => show("Bag");
 const buttons = ["dash", "one", "two"];
@@ -1048,6 +1194,7 @@ window.onkeydown = (e) => {
     return;
   }
   if (screen) return;
+  if (e.code === "KeyH") usePotion();
   if (e.code === "KeyM") show("Map");
   if (e.code === "KeyB") show("Bag");
   if (e.code === "Enter" || (e.code === "KeyZ" && context() === "Pickup")) {
@@ -1087,6 +1234,8 @@ let prev = "";
 function hud() {
   const key = [
     w.inside,
+    p.potions,
+    Math.ceil(p.rest / 60),
     p.chimes,
     p.rang,
     p.stage,
@@ -1105,6 +1254,9 @@ function hud() {
   ].join();
   if (key !== prev) {
     prev = key;
+    const flask = el("potion") as HTMLButtonElement;
+    flask.textContent = "✚ " + p.potions;
+    flask.disabled = !p.potions || w.hp >= maxHP(p);
     el("vitals").innerHTML =
       row(
         "<span>Lv " +
@@ -1113,6 +1265,11 @@ function hud() {
           w.hp +
           "/" +
           maxHP(p) +
+          (w.hp < maxHP(p)
+            ? p.rest
+              ? " · " + Math.ceil(p.rest / 60) + "s"
+              : " +"
+            : "") +
           "</span><strong>" +
           p.coins +
           "g</strong>",
@@ -1172,6 +1329,18 @@ function tick() {
     return;
   }
   const down = [...held.values()];
+  const key = heldArm(p);
+  const reach =
+    key === "spear"
+      ? 100
+      : key === "kunai"
+        ? 166
+        : ["bow", "crossbow", "staff", "wand"].includes(key)
+          ? 220
+          : p.job === 0
+            ? 62
+            : 48;
+
   step(
     w,
     {
@@ -1183,9 +1352,7 @@ function tick() {
         (auto &&
           w.mobs.some(
             (m) =>
-              m.hp &&
-              Math.abs(w.x - m.x) < [70, 220, 220, 55, 55][p.job] &&
-              Math.abs(w.y - m.y) < 50,
+              m.hp && Math.abs(w.x - m.x) < reach && Math.abs(w.y - m.y) < 50,
           )),
       release,
       up: down.includes("up"),
@@ -1222,7 +1389,7 @@ function tick() {
     if (!--a.n) floats.splice(j, 1);
   }
   for (let j = rings.length - 1; j >= 0; j--)
-    if ((rings[j].r += 8) > 138) rings.splice(j, 1);
+    if ((rings[j].r += 4) > 138) rings.splice(j, 1);
 }
 function frame(now: number) {
   lag += Math.min(100, Math.max(0, now - last));
@@ -1234,14 +1401,7 @@ function frame(now: number) {
       lag -= 1000 / 60;
     }
     simTime += performance.now() - t;
-    if (sound)
-      music(
-        w.stage === tower
-          ? 1
-          : school(w)
-            ? (w.stage - schoolStart) % 3
-            : w.stage,
-      );
+    if (sound) music(w.stage);
     draw(w);
     hud();
     frames++;
@@ -1263,6 +1423,7 @@ function frame(now: number) {
 window.onresize = () => {
   resize();
   draw(w);
+  if (screen === "Map") show("Map");
 };
 resize();
 draw(w);

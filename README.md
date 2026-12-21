@@ -1,16 +1,16 @@
-# Mossbell 0.5
+# Mossbell 0.6
 
 [Play The Bellkeeper’s Trail](https://zenware.github.io/mossbell/)
 
-A solo browser action RPG. Start as a Traveler in Willowbell. You can fight with a wooden blade and earn levels before training.
+A solo browser action RPG. Start as a Traveler in Willowbell. You can fight with a wooden stick and earn levels before training.
 
 ## Finding your way
 
-Walk out of Willowbell through one of three portals. Every road works in both directions. You arrive beside the return gate, so you can turn around immediately. The map records places you’ve visited and marks unknown exits. Suggested levels are optional.
+Walk out of Willowbell through one of three portals. Every road works in both directions. You arrive beside the return gate, so you can turn around immediately. The map draws discovered roads and marks the current area in gold. It rotates the network for portrait screens. Suggested levels are optional.
 
 Training opens at level 3. Four towns along the roads have trainers. Explore buildings and talk to the people inside. You can decline training or switch classes for free later. Switching refunds skill ranks and removes incompatible weapons from active use. You keep the items.
 
-Towns heal you on arrival. A road cart charges 500 GP per trip between towns you’ve already visited. Walking is free.
+Travel preserves your health. Five seconds after dealing or taking damage, you start recovering 2.5% of maximum health every half second, rounded up. Potions restore 40% immediately. New characters start with three, and outfitters sell more for 8 GP. A road cart charges 500 GP per trip between towns you’ve already visited. Walking is free.
 
 ## Playing
 
@@ -20,6 +20,7 @@ Towns heal you on arrival. A road cart charges 500 GP per trip between towns you
 | Climb | Hold up or down on a rope or ladder | W / S |
 | Jump | Hold ↑ on the right for height, press again in the air | Space |
 | Drop through | Hold down and jump | S + Space |
+| Drink potion | Tap ✚ | H |
 | Attack | Hold crossed swords | X or J |
 | Class movement | Lower left skill | Shift |
 | Two combat skills | Top two skills | Q / E |
@@ -32,11 +33,24 @@ Health, energy and experience run from top to bottom. Skills use 12, 20 or 35 en
 - Knight charges, stuns and hits groups. Ranger fires from range and backflips. Mage blinks and freezes. Rogue moves quickly and can ambush foes.
 - Find the local quest giver in each town. Accept the hunt, defeat the named animals on the specified trail and return for your reward. Check Quests for progress.
 - The first town’s Cloud boots grant an extra jump. Look for gold sparks above the middle of each trail. Explore high places to discover the hidden Belltower. Only that map contains collectible bells.
-- Any class can find any weapon. Swords, bows, staves and daggers require the corresponding class. Weapon cores work with every fighting style. Check Bag for level requirements, material and rarity.
-- Outfitting shops sell plain equipment. Each training town stocks only its own specialty weapon. Monsters can drop stronger equipment with perks.
+- Any class can find any weapon. Sticks, simple swords, axes and clubs work for everyone. Check Bag for level requirements, material and rarity.
+- Outfitting shops sell plain equipment. Each training town stocks only its own specialty weapons alongside armor and potions. Monsters can drop stronger equipment with perks.
 - Step out of the marked area while a spider winds up or a sprout tunnels. Their target stays fixed.
 - Coins and gear need to land before pickup. A full bag leaves gear on the ground. Loose drops stay when you backtrack, but disappear on reload or character change.
 - Defeat the Cap King and Sky Warden and collect the royal reward. The world stays open afterward.
+
+## Weapons
+
+Everyday weapons start with one bonus point. Sticks give Intelligence, simple swords Dexterity, axes Strength and clubs Vitality. Each rarity step and every four points of item power add another point. Slimes can drop sticks, puffcaps clubs, snails simple swords and boars axes. These are possible drops, alongside specialty gear for any class.
+
+| Class | First path | Second path |
+| --- | --- | --- |
+| Knight | Sword and shield for damage reduction | Two-handed spear for reach |
+| Ranger | Two-handed bow for quick shots | Two-handed crossbow for piercing bolts |
+| Mage | Two-handed staff for heavier spells | Wand and tome for speed and energy |
+| Rogue | Dagger for fast melee | Kunai for ranged basic attacks |
+
+Two-handed weapons put the off-hand item back in your bag. An empty main hand uses a practice weapon with no gear bonus. Training equips an eligible class weapon from the bag if available. A universal weapon gives any class melee basics. Class skills remain available.
 
 ## Building a character
 
@@ -55,9 +69,9 @@ Earn three attribute points and one skill rank per level up to level 20. Build s
 
 All three local characters share a 60-item bank. Visit any banker to deposit unworn gear or withdraw items. Remove worn gear in Bag first. Bank transfers save the character and vault together. Use one active tab per browser profile. Individual character exports exclude the shared bank.
 
-Old v0.2–0.4 saves load automatically. Old weapons become universal cores and old Power points are refunded. Previous bell counts do not count toward the tower.
+Old v0.2–0.5 saves load automatically. Universal legacy weapons become sticks with their existing power, rarity and perk. Remove one to use the class practice weapon. Legacy Power points are refunded. Previous bell counts do not count toward the tower.
 
-Three versioned localStorage slots per browser and origin. Progress saves periodically, on menu open, on travel and when leaving the page. Reloading starts you at the area entrance with fresh health and enemies. Use **Menu → Export save** for backups or to move devices. **Import save** on the title screen uses an empty slot. Private browsing or clearing site data can erase local progress. There is no server, account or multiplayer.
+Three versioned localStorage slots per browser and origin. Progress saves periodically, on menu open, on travel and when leaving the page. Reloading starts you at the area entrance with saved health and fresh enemies. Use **Menu → Export save** for backups or to move devices. **Import save** on the title screen uses an empty slot. Private browsing or clearing site data can erase local progress. There is no server, account or multiplayer.
 
 ## Development
 
@@ -68,6 +82,6 @@ Run `npm run pace` for four seeded level 1–20 playthroughs or `node pace.mjs 1
 - src/world.ts runs the fixed 60 Hz simulation, including enemy behavior, movement, combat and routes.
 - src/profile.ts holds character progression, seeded loot and save validation.
 - src/art.ts renders procedural pixel scenery and layered character sprites on Canvas 2D.
-- src/sound.ts synthesizes the soundtrack and effects with Web Audio.
+- src/sound.ts synthesizes 14 regional themes and pitch- and time-varied attacks with Web Audio. Sound variation is independent of simulation randomness.
 - src/game.ts handles controls, menus, persistence, timing and effects.
 - src/shell.html supplies the layout. The build inlines JavaScript without external assets or runtime dependencies.

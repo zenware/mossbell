@@ -24,6 +24,8 @@ import {
   hues,
   material,
   metalColors,
+  heldArm,
+  form,
 } from "./profile.ts";
 export const canvas = document.querySelector("canvas")!;
 let c = canvas.getContext("2d")!;
@@ -460,7 +462,7 @@ export function portrait(p: Profile) {
   return out;
 }
 let cat: HTMLCanvasElement,
-  key = "";
+  portraitKey = "";
 
 function layerCat() {
   const t = document.createElement("canvas");
@@ -486,8 +488,8 @@ function hero(w: World) {
     p.fur,
     ...p.gear.map((i) => p.bag[i]?.tier),
   ].join();
-  if (key !== id) {
-    key = id;
+  if (portraitKey !== id) {
+    portraitKey = id;
     cat = portrait(p);
   }
   const grade = material(p.bag[p.gear[0]]?.power ?? 1),
@@ -522,37 +524,133 @@ function hero(w: World) {
     box(-24, -8, 4, 7, p.kind === 2 ? cream : ink);
   }
   c.drawImage(cat, -26, -52);
+  const key = heldArm(p),
+    off = p.bag[p.gear[4]]?.form;
+  if (off === "shield") {
+    oval(-12, -9, 11, 14, ink);
+    oval(-12, -10, 9, 12, metal);
+    oval(-12, -10, 6, 9, "#963a49");
+    star(-12, -10, 5, gold);
+  } else if (off === "tome") {
+    box(-23, -15, 18, 15, ink);
+    box(-21, -13, 14, 11, "#7e42ab");
+    box(-21, -6, 14, 2, cream);
+    star(-14, -11, 4, gold);
+  }
+  const f = 1 - w.slash / 12;
+  const melee = !["bow", "crossbow", "staff", "wand", "kunai"].includes(key);
   c.translate(14, -7);
   c.scale(1 + grade * 0.06, 1 + grade * 0.06);
   if (grade >= 2) star(1, -19, grade, metal);
-  if (p.job === 1) {
-    for (let i = -14; i <= 14; i++)
-      box(2 + Math.sqrt(196 - i * i) * 0.65, i - 7, 3, 2, metal);
-    box(2, -21, 1, 29, cream);
-    box(0, -8, 17, 2, gold);
-  } else if (p.job === 2) {
-    box(1, -25, 4, 33, "#894d42");
-    oval(3, -26, 6, 6, ink);
-    oval(3, -26, 5, 5, metal);
-    star(3, -27, 3, "#bd64ed");
-  } else {
-    c.rotate(w.slash ? (12 - w.slash) * 0.23 - 0.6 : 0.75);
-    if (p.job === 3) {
-      box(-19, 3, 14, 4, metal);
-      c.scale(0.8, 0.72);
+  if (key === "bow" || key === "crossbow") {
+    const bow = key === "bow";
+    c.translate(w.slash ? -4 * (1 - f) : 0, 0);
+    if (!bow) {
+      box(-8, -11, 28, 8, ink);
+      box(-6, -9, 25, 4, "#dc8247");
+      box(-4, -6, 5, 9, "#864844");
     }
-
-    box(-3, -24, 7, 24, ink);
-    box(-2, -23, 5, 18, metal);
-    box(-2, -22, 2, 17, "#efffff");
-    box(-6, -6, 13, 4, ink);
-    box(-5, -5, 11, 2, gold);
+    const r = bow ? 16 : 10;
+    for (let i = -r; i <= r; i++) {
+      box(
+        (bow ? 2 : 18) - Math.sqrt(r * r - i * i) * (bow ? -0.65 : 0.65),
+        i - 7,
+        3,
+        2,
+        metal,
+      );
+      box(
+        (bow ? 2 : 18) - (1 - Math.abs(i) / r) * (bow ? 4 : 13),
+        i - 7,
+        1,
+        1,
+        cream,
+      );
+    }
+    box(0, -8, 22, 2, gold);
+  } else if (key === "staff" || key === "wand") {
+    const h = key === "wand" ? 17 : 31;
+    c.rotate(w.slash ? Math.sin(f * Math.PI) * 1.35 : 0.28);
+    box(-2, -h, 6, h + 7, ink);
+    box(-1, -h, 3, h + 6, "#b26c43");
+    if (key === "staff") {
+      oval(1, -h, 7, 7, ink);
+      oval(1, -h, 6, 6, metal);
+    }
+    star(1, -h, 5, "#db82ff");
+    star(1, -h, 3, cream);
+  } else {
+    const thrust = key === "spear" || w.combo === 2;
+    if (w.slash && thrust) c.translate(14 * Math.sin(f * Math.PI), -3);
+    c.rotate(
+      !w.slash
+        ? 0.72
+        : thrust
+          ? 1.52
+          : w.combo === 0
+            ? -0.62 + f * 3.5
+            : 2.66 - f * 3.18,
+    );
+    const wood = grade ? metal : "#bf7944";
+    if (["stick", "club", "axe", "spear"].includes(key)) {
+      const h = key === "spear" ? 48 : 24;
+      box(-3, -h, 6, h + 6, ink);
+      box(-2, -h + 1, 4, h + 4, wood);
+      box(-1, -h + 2, 1, h, cream);
+      if (key === "stick") {
+        for (let j = 0; j < 8; j++) box(j, -15 - j, 3, 3, wood);
+      }
+      if (key === "club") {
+        oval(0, -18, 6, 11, ink);
+        oval(0, -18, 5, 10, wood);
+        box(-4, -16, 9, 3, gold);
+      }
+      if (key === "axe") {
+        box(-5, -25, 15, 11, ink);
+        box(-4, -24, 14, 9, wood);
+        box(8, -26, 4, 13, cream);
+      }
+      if (key === "spear")
+        for (let i = 0; i < 13; i++) {
+          const r = Math.min(5, i / 2);
+          box(-r, -57 + i, 1 + r * 2, 1, metal);
+          box(0, -57 + i, 1, 1, cream);
+        }
+    } else {
+      if (key === "dagger" || key === "kunai") c.scale(0.82, 0.64);
+      box(-3, -24, 7, 24, ink);
+      box(-2, -23, 5, 18, key === "shortsword" ? wood : metal);
+      box(-2, -22, 2, 17, cream);
+      box(-6, -6, 13, 4, ink);
+      box(-5, -5, 11, 2, gold);
+      if (key === "kunai") oval(0, 1, 4, 4, ink);
+    }
   }
   c.restore();
-  if (w.slash > 4 && (p.job === 0 || p.job === 3 || p.job === traveler)) {
-    for (let j = -28; j <= 28; j++) {
-      const r = Math.sqrt(37 ** 2 - j * j);
-      box(w.x + w.dir * r - 3, G - w.y - 17 + j, 6, 2, cream);
+  if (melee && w.slash > 2) {
+    const x = w.x,
+      y = G - w.y - 16;
+    for (let j = 0; j < 18; j++) {
+      const t = Math.max(0, f - j * 0.017),
+        size = 4 - j * 0.18;
+      if (w.combo === 2 || key === "spear")
+        box(
+          x + w.dir * (18 + t * (key === "spear" ? 86 : 46)),
+          y - 2,
+          size + 3,
+          size,
+          cream,
+        );
+      else {
+        const a = (w.combo === 0 ? 1 : -1) * (t * 3.3 - 1.52);
+        box(
+          x + w.dir * (13 + 34 * Math.cos(a)),
+          y + 32 * Math.sin(a),
+          size,
+          size,
+          j < 7 ? cream : "#fff6bb99",
+        );
+      }
     }
   }
 }
@@ -775,22 +873,7 @@ export function draw(w: World) {
         label(beasts[m.kind], m.x, G - m.y - (m.boss ? 80 : 40));
     }
   drops(w);
-  for (const b of w.shots) {
-    if (!b.hostile && w.p.job === 1) {
-      arrow(b.x, G - b.y, b.v, b.vy);
-      continue;
-    }
-    oval(b.x, G - b.y, 5, 5, b.hostile ? "#e53848" : "#5bcbea");
-    star(b.x, G - b.y, 3, cream);
-  }
-  for (const f of floats) label(f.text, f.x, G - f.y, f.color);
-  for (const ring of rings) {
-    c.strokeStyle = "#fff2a8";
-    c.lineWidth = 3;
-    c.beginPath();
-    c.arc(ring.x, G - ring.y, ring.r, 0, Math.PI * 2);
-    c.stroke();
-  }
+  effects(w);
   if (w.immune % 6 < 4) hero(w);
   for (const p of particles) star(p.x, G - p.y, p.n > 10 ? 2 : 1, p.color);
   c.restore();
@@ -803,7 +886,119 @@ export const floats: {
   color: string;
   n: number;
 }[] = [];
-export const rings: { x: number; y: number; r: number }[] = [];
+export const rings: { x: number; y: number; r: number; job: number }[] = [];
+function effects(w: World) {
+  for (const b of w.shots) {
+    const x = b.x,
+      y = G - b.y;
+    if (b.style === "fire") {
+      for (let i = 9; i >= 0; i--) {
+        const r = 11 - i;
+        oval(
+          x - b.v * i * 0.69,
+          y + b.vy * i * 0.69 + Math.sin(w.t * 0.72 + i) * i * 0.55,
+          r + 3,
+          r,
+          "#ff4824",
+        );
+        oval(x - b.v * i * 0.6, y + b.vy * i * 0.6, r, r * 0.72, "#ffad26");
+      }
+      oval(x, y, 8, 7, "#fff89a");
+      star(x + 2, y, 5, "#fff");
+    } else if (b.style === "kunai") {
+      c.save();
+      c.translate(x, y);
+      c.rotate(w.t * 0.43);
+      for (let i = 0; i < 13; i++)
+        box(
+          i - 6,
+          -Math.min(i, 12 - i) * 0.65,
+          1,
+          1 + Math.min(i, 12 - i) * 1.3,
+          cream,
+        );
+      box(-12, -1, 6, 3, gold);
+      c.restore();
+    } else if (b.style === "arrow" || b.style === "bolt") {
+      arrow(x, y, b.v, -b.vy);
+      if (b.style === "bolt") box(x - 3, y - 2, 7, 4, gold);
+    } else {
+      oval(x, y, 5, 5, b.hostile ? "#e53848" : "#5bcbea");
+      star(x, y, 3, cream);
+    }
+  }
+  for (const f of floats) label(f.text, f.x, G - f.y, f.color);
+  for (const { x, y, r, job } of rings) {
+    const floor = G - y + 16,
+      t = r / 138;
+    c.save();
+    c.globalAlpha = Math.min(1, (1 - t) * 5);
+    if (job === 1) {
+      for (let i = 0; i < 28; i++) {
+        const a = x - 193 + ((i * 113) % 390),
+          u = Math.min(1, t * 1.9 - (i % 6) * 0.11);
+        if (u < 0) continue;
+        const h = (1 - u * u) * 196;
+        if (h > 0) {
+          box(a + 5, floor - h - 38, 2, 28, "#fff1bf88");
+          arrow(a + h * 0.15, floor - h - 4, -1, 8);
+        } else star(a, floor - 3, 3 + (i % 5), gold);
+      }
+    } else if (job === 0) {
+      for (let i = -8; i <= 8; i++) {
+        const a = x + i * 16,
+          k = Math.max(0, t - Math.abs(i) * 0.06),
+          h = Math.sin(Math.min(1, k * 2) * Math.PI) * (36 + ((i * i) % 19));
+        if (!h) continue;
+        box(a - 7, floor - h, 15, h, ink);
+        box(a - 5, floor - h, 11, h, "#a65a40");
+        box(a - 7, floor - h, 15, 5, gold);
+        star(a, floor - h - 5, 4, cream);
+      }
+    } else if (job === 2) {
+      for (let i = 0; i < 18; i++) {
+        const a = (i * Math.PI) / 9,
+          d = Math.min(1, t * 2) * 128;
+        c.save();
+        c.translate(x + Math.cos(a) * d, floor - 19 + Math.sin(a) * d * 0.72);
+        c.rotate(a);
+        for (let j = -12; j < 13; j++) {
+          const z = (13 - Math.abs(j)) * 0.4;
+          box(j, -z, 1, 2 * z, "#5cceff");
+          box(j, 0, 1, z, cream);
+        }
+        c.restore();
+        star(
+          x + Math.cos(a) * d * 0.55,
+          floor - 18 + Math.sin(a) * d * 0.52,
+          4,
+          "#a0faff",
+        );
+      }
+    } else if (job === 3) {
+      for (let i = 0; i < 5; i++)
+        for (let j = 0; j < 38; j++) {
+          const a = i * 1.257 + t * 9 - j * 0.024,
+            d = 50 + Math.sin(t * Math.PI) * 82;
+          box(
+            x + Math.cos(a) * d,
+            floor - 20 + Math.sin(a) * d * 0.5,
+            5 - j * 0.1,
+            6 - j * 0.12,
+            j < 8 ? cream : "#eb77ff",
+          );
+        }
+    } else {
+      c.strokeStyle = gold;
+      c.lineWidth = 3;
+      c.beginPath();
+      c.arc(x, floor - 16, r, 0, Math.PI * 2);
+      c.stroke();
+    }
+    c.restore();
+  }
+}
+
 function label(str: string, x: number, y: number, col = cream) {
   c.font = "bold 10px sans-serif";
   c.textAlign = "center";
@@ -1168,6 +1363,7 @@ function drawTown(w: World) {
     roads(w);
     villagers(w);
   }
+  effects(w);
   hero(w);
   for (const a of particles) star(a.x, G - a.y, 1, a.color);
   c.restore();
@@ -1228,8 +1424,21 @@ function drops(w: World) {
       box(x - 8, y - 10, 17, 17, ink);
       box(x - 6, y - 8, 13, 13, color);
       box(x - 4, y - 6, 9, 9, "#4a2e53");
-      if (d.item.slot === 0 && d.item.weapon === undefined) {
-        star(x, y - 2, 5, metalColors[material(d.item.power)]);
+      if (d.item.slot === 4) {
+        if (form(d.item) === "tome") {
+          box(x - 5, y - 6, 11, 9, "#b181fe");
+          box(x - 4, y, 8, 2, cream);
+        } else {
+          oval(x, y - 2, 5, 6, "#cb6666");
+          star(x, y - 2, 4, gold);
+        }
+      } else if (d.item.slot === 0 && d.item.weapon === undefined) {
+        const k = form(d.item);
+        for (let i = 0; i < 10; i++) box(x - 5 + i, y + 2 - i, 2, 2, "#ffce85");
+        if (k === "axe") box(x, y - 8, 7, 5, cream);
+        if (k === "club") oval(x + 3, y - 5, 3, 4, "#ffa457");
+        if (k === "shortsword")
+          for (let i = 0; i < 6; i++) box(x - 5 + i, y - 3 + i, 2, 2, gold);
       } else if (d.item.weapon === 1) {
         for (let i = -5; i <= 5; i++)
           box(x + 2 - Math.floor((i * i) / 6), y - 2 + i, 2, 1, gold);

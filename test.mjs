@@ -12,6 +12,7 @@ import {
   fare,
   cartX,
   pickup,
+  drink,
   nearby,
   warningTicks,
   rescue,
@@ -44,6 +45,8 @@ import {
   equip,
   usable,
   stock,
+  stat,
+  heldArm,
   attack,
 } from "./src/profile.ts";
 
@@ -374,6 +377,7 @@ test("new Travelers reach every school and return through real gates, with no re
     assert.ok(!travel(w, 1));
     const legs = [...path, ...path.slice(0, -1).reverse(), 0];
     for (const dest of legs) {
+      if (!w.level && w.hp < maxHP(w.p)) tick(w, 1500);
       const from = w.stage,
         g = gates[from].find((g) => g.to === dest);
       for (let n = 0; n < 1200 && atGate(w)?.to !== dest && w.hp; n++) {
@@ -475,8 +479,9 @@ test("a Knight can bank a dropped bow for a Ranger but cannot wear it", () => {
 test("different classes scale from different stats", () => {
   const a = [0, 1, 2, 3].map((j) => {
     const p = profile("Test", j);
+    const initial = attack(p);
     p.stats[5] = 10;
-    return attack(p);
+    return attack(p) - initial;
   });
   assert.ok(a[2] > a[0] && a[0] === a[1] && a[1] === a[3]);
 });
@@ -528,7 +533,8 @@ test("retraining stows a restricted weapon without losing it or duplicating it",
   door(w);
   w.x = trainerX;
   assert.ok(train(w));
-  assert.equal(p.gear[0], 0);
+  assert.equal(p.gear[0], -1);
+  assert.equal(heldArm(p), "sword");
   assert.equal(p.bag[1], bow);
   assert.ok(!equip(p, 1));
   assert.deepEqual(parse(JSON.stringify(p)), p);
@@ -541,4 +547,134 @@ test("a full vault or bag refuses transfers without changing either side", () =>
   assert.equal(transfer(p, vault, 1, true), false);
   assert.equal(transfer(p, vault, 0, false), false);
   assert.equal(JSON.stringify([p, vault]), state);
+});
+
+test("walking off an edge has six ticks of grace before consuming the air jump", () => {
+  for (const delay of [0, 4, 6, 7]) {
+    const w = create();
+    const [, edge, h] = w.ledges[1];
+    w.x = edge + 4;
+    w.y = h;
+    tick(w, 1);
+    assert.ok(w.ground);
+    tick(w, 1, { move: 1 });
+    assert.ok(!w.ground);
+    tick(w, delay);
+    tick(w, 1, { jump: true });
+    assert.ok(w.vy > 0);
+    assert.equal(w.jumps, delay < 6 ? 1 : 0);
+  }
+});
+test("a road, town or cart never resets wounds or combat delay", () => {
+  const w = create();
+  cross(w, 2);
+  w.x = w.mobs[0].x;
+  w.immune = 0;
+  tick(w, 1);
+  assert.ok(w.hp < maxHP(w.p));
+  const after = w.hp;
+  cross(w, 10);
+  assert.equal(w.hp, after);
+  w.x = cartX(10);
+  w.p.coins = fare;
+  assert.ok(ride(w, 0));
+  assert.equal(w.hp, after);
+  tick(w, 300);
+  assert.equal(w.hp, after);
+  tick(w, 30);
+  assert.ok(w.hp > after && w.hp < maxHP(w.p));
+  w.hp = 2;
+  w.p.rest = 300;
+  assert.ok(drink(w));
+  assert.equal(w.p.potions, 2);
+  assert.equal(w.hp, 2 + Math.ceil(maxHP(w.p) * 0.4));
+  tick(w, 1500);
+  assert.equal(w.hp, maxHP(w.p));
+  assert.ok(!drink(w));
+});
+test("ordinary weapons grant distinct bonuses and creature loot respects the source", () => {
+  const p = profile();
+  const names = ["stick", "sword", "axe", "club"];
+  for (const [i, it] of stock(p).slice(0, 4).entries()) {
+    p.bag[0] = it;
+    assert.match(itemName(it), new RegExp("Wooden " + names[i]));
+    const idx = [5, 4, 0, 1][i];
+    assert.equal(stat(p, idx), 1);
+    it.tier = 2;
+    it.power = 8;
+    assert.equal(stat(p, idx), 5);
+  }
+  for (const [kind, key] of [
+    [0, "stick"],
+    [1, "club"],
+    [2, "shortsword"],
+    [4, "axe"],
+  ]) {
+    const all = Array.from({ length: 200 }, () =>
+      loot(p, 5, false, kind),
+    ).filter((it) => it.slot === 0 && it.weapon === undefined);
+    assert.ok(all.length && all.every((it) => it.form === key));
+  }
+});
+test("two-handed weapons stow shields and tomes, including after a reload", () => {
+  for (const job of [0, 2]) {
+    const p = profile("A", job);
+    p.level = 10;
+    p.bag = stock(p, job);
+    const heavy = job === 0 ? 1 : 0;
+    assert.ok(equip(p, 1 - heavy));
+    assert.ok(equip(p, 2));
+    assert.equal(p.gear[4], 2);
+    assert.ok(equip(p, heavy));
+    assert.equal(p.gear[4], -1);
+    assert.ok(!equip(p, 2));
+    assert.deepEqual(parse(JSON.stringify(p)), p);
+    p.gear[4] = 2;
+    assert.throws(() => parse(JSON.stringify(p)));
+  }
+});
+test("knockback varies by target mass and hit source", () => {
+  function strike(kind, player) {
+    const w = create();
+    cross(w, 1);
+    const m = w.mobs[0];
+    m.kind = kind;
+    w.immune = 0;
+    w.x = m.x - (player ? 12 : 32);
+    tick(w, 1, { attack: !player });
+    return Math.abs(player ? w.push : m.push);
+  }
+  assert.ok(strike(0, false) > strike(10, false));
+  assert.ok(strike(4, true) > strike(0, true));
+});
+test("raining arrows land after windup and fireballs have a piercing projectile", () => {
+  const w = create(profile("Test", 1));
+  cross(w, 1);
+  const m = w.mobs[0];
+  w.x = m.x - 70;
+  tick(w, 1, { skill: 3 });
+  assert.equal(m.life, m.hp);
+  tick(w, 17);
+  assert.ok(m.hp < m.life);
+  const mage = create(profile("Test", 2));
+  tick(mage, 1, { skill: 2 });
+  assert.equal(mage.shots[0].style, "fire");
+  assert.ok(mage.shots[0].pierce);
+});
+test("each region has its own score and motif", async () => {
+  const { scores } = await import("./src/sound.ts");
+  assert.equal(scores.length, areas.length);
+  assert.equal(new Set(scores.map((s) => s[3].join())).size, areas.length);
+});
+test("0.5 saves migrate hand slots and retain item rolls", () => {
+  const p = profile("Legacy", 1);
+  p.gear.pop();
+  for (const key of ["health", "rest", "potions"]) delete p[key];
+  p.bag[0] = { slot: 0, tier: 2, power: 9, perk: 1 };
+  const migrated = parse(JSON.stringify(p));
+  assert.equal(migrated.gear[4], -1);
+  assert.equal(migrated.potions, 3);
+  assert.deepEqual(migrated.bag, p.bag);
+  assert.match(itemName(migrated.bag[0]), /stick/);
+  assert.deepEqual(parse(JSON.stringify(migrated)), migrated);
 });

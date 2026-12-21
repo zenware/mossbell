@@ -520,13 +520,43 @@
         max-width: 36vw;
       }
     }
+    #potion {
+      color: #ffb5ab;
+      background: #622e48;
+    }
+    main.map {
+      width: min(775px, 100%);
+    }
+    #atlas {
+      overflow-x: auto;
+      touch-action: pan-x pan-y;
+      border: 1px solid #756992;
+      border-radius: 16px;
+      background: radial-gradient(ellipse at center, #304f54, #1e1d39 84%);
+    }
+    #atlas svg {
+      display: block;
+      width: 100%;
+      touch-action: pan-x pan-y;
+    }
+    @media (max-width: 440px) {
+      header button {
+        padding: 5px 6px;
+      }
+      #vitals {
+        padding: 5px;
+        min-width: 38vw;
+        font-size: 10px;
+      }
+    }
   </style>
   <canvas id="scene"></canvas>
   <div id="hud" hidden>
     <header>
       <div id="vitals"></div>
       <section>
-        <button id="map">Map</button><button id="bag">Bag</button
+        <button id="potion" aria-label="Drink health potion">✚</button
+        ><button id="map">Map</button><button id="bag">Bag</button
         ><button id="pause" aria-label="Menu">☰</button>
       </section>
     </header>
