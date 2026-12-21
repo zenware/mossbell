@@ -1,5 +1,6 @@
 import {
   profile,
+  traveler,
   type Profile,
   random,
   loot,
@@ -12,6 +13,50 @@ import {
   itemName,
   total,
 } from "./profile.ts";
+// Stage numbers 0–8 and job numbers 0–3 are part of the existing save format.
+export const schools = [
+  {
+    town: "Ironward",
+    theme: "Fortress city",
+    hall: "Lion Barracks",
+    teacher: "Captain Orla",
+    door: 440,
+    trail: 3,
+    color: "#ff7157",
+    line: "Plant your feet. Let them come close, then break their guard.",
+  },
+  {
+    town: "Briarholt",
+    theme: "Ancient forest",
+    hall: "Yew Lodge",
+    teacher: "Rowan",
+    door: 580,
+    trail: 2,
+    color: "#8de478",
+    line: "Watch the leaves. Loose your arrows before the wind turns.",
+  },
+  {
+    town: "Tideglass",
+    theme: "Rainy canals",
+    hall: "Tidal Observatory",
+    teacher: "Mira",
+    door: 510,
+    trail: 5,
+    color: "#6aeaff",
+    line: "What looks like a puddle may be a door. Let me show you.",
+  },
+  {
+    town: "Saffron Reach",
+    theme: "Desert bazaar",
+    hall: "Veiled Lantern",
+    teacher: "Kestrel",
+    door: 690,
+    trail: 4,
+    color: "#ffc04a",
+    line: "A footprint in sand lasts longer than a good ambush.",
+  },
+];
+export const schoolStart = 9;
 export const areas = [
   "Willowbell",
   "Honeyleaf Hill",
@@ -22,8 +67,9 @@ export const areas = [
   "Crystal Mine",
   "Mooncap Keep",
   "Sky Ruins",
+  ...schools.map((s) => s.town),
 ];
-export const levels = [0, 1, 2, 3, 5, 7, 9, 12, 16];
+export const levels = [0, 1, 2, 3, 5, 7, 9, 12, 16, ...schools.map(() => 0)];
 export const routes = [
   [1, 2, 3],
   [0, 2, 4],
@@ -34,7 +80,12 @@ export const routes = [
   [3, 5, 8],
   [4, 5, 8],
   [6, 7],
+  ...schools.map((s) => [0, s.trail]),
 ];
+schools.forEach(({ trail }, i) => {
+  routes[0].push(schoolStart + i);
+  routes[trail].push(schoolStart + i);
+});
 export const beasts = [
   "Slime",
   "Puffcap",
@@ -81,19 +132,17 @@ export function create(p = profile()) {
     level = levels[stage];
   const ledges = [
     [0, end + 70, 0],
-    ...heights[stage].map((h, i) => {
+    ...(heights[stage] ?? []).map((h, i) => {
       const x = 155 + 182 * i + ((stage * i * 19) % 59);
       return [x, x + 118, h];
     }),
   ];
-  const bells = ledges
-    .slice(1)
-    .map(([a, b, y], i) => ({
-      x: (a + b) / 2,
-      y: y + 19,
-      taken: !stage || !!(p.bells[stage] & (1 << i)),
-    }));
-  const mobs = packs[stage].map((kind, i) => {
+  const bells = ledges.slice(1).map(([a, b, y], i) => ({
+    x: (a + b) / 2,
+    y: y + 19,
+    taken: !stage || !!(p.bells[stage] & (1 << i)),
+  }));
+  const mobs = (packs[stage] ?? []).map((kind, i) => {
     const boss = kind >= 12,
       life = (19 + level * 8) * (boss ? 9 : 1);
     const x = [262, 455, 650, 833, 1040, 1280][i];
@@ -113,7 +162,7 @@ export function create(p = profile()) {
       t: 0,
     };
   });
-  const clouds = stage
+  const clouds = level
     ? [
         [606, 756, 282],
         [815, 920, 328 + (stage % 3) * 10],
@@ -123,6 +172,7 @@ export function create(p = profile()) {
   return {
     p,
     stage,
+    inside: false,
     level,
     ledges,
     clouds,
@@ -176,7 +226,7 @@ export function travel(w: World, n: number) {
   if (
     n !== 0 &&
     !routes[w.stage].includes(n) &&
-    !(n >= 0 && n < 9 && w.p.visited & (1 << n))
+    !(n >= 0 && n < areas.length && w.p.visited & (1 << n))
   )
     return;
   const p = w.p;
@@ -184,7 +234,40 @@ export function travel(w: World, n: number) {
   p.visited |= 1 << n;
   const hp = w.hp;
   Object.assign(w, create(p));
-  if (n) w.hp = hp;
+  if (w.level) w.hp = hp;
+}
+export const trainerX = 232;
+export function school(w: World) {
+  return schools[w.stage - schoolStart];
+}
+export function interaction(w: World) {
+  const s = school(w);
+  if (!s || w.y > 32) return "";
+  if (!w.inside) return Math.abs(w.x - s.door) <= 54 ? "Enter" : "";
+  if (w.x < 98) return "Exit";
+  return Math.abs(w.x - trainerX) <= 66 ? "Train" : "";
+}
+export function door(w: World) {
+  const action = interaction(w);
+  if (action !== "Enter" && action !== "Exit") return;
+  w.inside = action === "Enter";
+  w.x = w.inside ? 60 : school(w).door;
+  w.vx = w.vy = w.y = w.dash = w.slash = 0;
+  w.ground = true;
+  w.dir = 1;
+  w.shots = [];
+}
+export function train(w: World) {
+  if (interaction(w) !== "Train" || w.p.job === w.stage - schoolStart)
+    return false;
+  w.p.job = w.stage - schoolStart;
+  w.p.skills.fill(0);
+  w.cool.fill(0);
+  w.hp = maxHP(w.p);
+  w.energy = 100;
+  w.shots = [];
+  w.dash = w.vx = 0;
+  return true;
 }
 export function gain(w: World, n: number, fx: FX) {
   if (xp(w.p, n)) {
@@ -199,7 +282,7 @@ export function gain(w: World, n: number, fx: FX) {
 }
 export function secret(w: World) {
   return (
-    w.stage > 0 &&
+    w.level > 0 &&
     w.y >= 298 &&
     w.y < 338 &&
     Math.abs(w.x - 1050) < 26 &&
@@ -284,8 +367,9 @@ function cast(w: World, s: number, fx: FX) {
     j = p.job,
     rank = p.skills[s - 1] ?? 0;
   const cost = [0, 12, 20, 35][s];
+  if (j === traveler && s !== 0) return;
   if (w.cool[s] || w.energy < cost) return;
-  w.cool[s] = [[24, 21, 28, 14][j], 85 - rank * 4, 80, 150][s];
+  w.cool[s] = [[24, 21, 28, 14, 24][j], 85 - rank * 4, 80, 150][s];
   w.energy -= cost;
   const targets = w.mobs
     .filter((m) => m.hp && Math.abs(m.y - w.y) < 60)
@@ -307,7 +391,7 @@ function cast(w: World, s: number, fx: FX) {
     w.dir = Math.sign(foe.x - w.x) || w.dir;
   const d =
     attack(p) *
-    [1.15, 0.95, 1.25, 0.78][j] *
+    [1.15, 0.95, 1.25, 0.78, 1][j] *
     [1, 1.6, 2.2, 3][s] *
     (1 + rank * 0.12);
   w.slash = 12;
@@ -540,7 +624,10 @@ export function step(w: World, i: Input, fx: FX = () => {}) {
   }
   if (i.skill) cast(w, i.skill, fx);
   else if (i.attack) cast(w, 0, fx);
-  w.x = Math.max(20, Math.min(end + 32, w.x));
+  w.x = Math.max(
+    20,
+    Math.min(w.inside ? 340 : school(w) ? 940 : end + 32, w.x),
+  );
   w.bells.forEach((b, k) => {
     if (!b.taken && Math.abs(b.x - w.x) < 20 && Math.abs(b.y - w.y - 15) < 24) {
       b.taken = true;

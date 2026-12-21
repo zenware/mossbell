@@ -1,4 +1,5 @@
-export const jobs = ["Knight", "Ranger", "Mage", "Rogue"];
+export const jobs = ["Knight", "Ranger", "Mage", "Rogue", "Traveler"];
+export const traveler = 4;
 export const species = ["Cat", "Rabbit", "Fox", "Bear", "Mouse", "Raccoon"];
 export const colors = [
   "#fff6db",
@@ -34,6 +35,12 @@ export const skills = [
     "Blade dance",
     "Fast daggers · Ambush warps to a foe. Dance strikes all around you.",
   ],
+  [
+    "",
+    "",
+    "",
+    "Visit a training hall to learn a class. Until then, use your wooden blade.",
+  ],
 ];
 export const slots = ["Weapon", "Coat", "Boots", "Charm"];
 export const stats = ["Power", "Vitality", "Agility", "Luck"];
@@ -45,9 +52,12 @@ export function itemName(job: number, it: Item) {
   return (
     rarities[it.tier] +
     " " +
-    [["Sword", "Bow", "Staff", "Daggers"][job], "Mantle", "Boots", "Pendant"][
-      it.slot
-    ] +
+    [
+      ["Sword", "Bow", "Staff", "Daggers", "Wooden blade"][job],
+      "Mantle",
+      "Boots",
+      "Pendant",
+    ][it.slot] +
     " +" +
     it.power
   );
@@ -58,7 +68,7 @@ export function effect(it: Item) {
     (it.perk >= 0 ? " · " + perks[it.perk] : "")
   );
 }
-export function profile(name = "Pip", job = 0) {
+export function profile(name = "Pip", job = traveler) {
   return {
     version: 2,
     name,
@@ -171,16 +181,16 @@ export function parse(raw: string): Profile {
   );
   const p = profile(a.name);
   const limits = {
-    job: 3,
+    job: traveler,
     fur: 5,
     kind: 5,
     scarf: 4,
-    stage: 8,
+    stage: 12,
     level: 20,
     xp: 344,
     coins: 1e12,
     kills: 1e12,
-    visited: 511,
+    visited: 8191,
     bosses: 3,
     quests: 7,
     secrets: 511,

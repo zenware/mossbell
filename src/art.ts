@@ -1,5 +1,21 @@
-import { type World, end, beasts, merchant, elder } from "./world.ts";
-import { type Profile, colors, scarves, hues } from "./profile.ts";
+import {
+  type World,
+  school,
+  schoolStart,
+  trainerX,
+  end,
+  beasts,
+  merchant,
+  elder,
+} from "./world.ts";
+import {
+  type Profile,
+  jobs,
+  traveler,
+  colors,
+  scarves,
+  hues,
+} from "./profile.ts";
 export const canvas = document.querySelector("canvas")!;
 let c = canvas.getContext("2d")!;
 let W = 0,
@@ -314,7 +330,7 @@ export function portrait(p: Profile) {
   pal.b =
     p.gear[1] >= 0
       ? hues[p.bag[p.gear[1]].tier]
-      : ["#4785a5", "#48a56c", "#9659cb", "#6a598a"][p.job];
+      : ["#4785a5", "#48a56c", "#9659cb", "#6a598a", "#ae7845"][p.job];
   const t = layerCat(),
     ctx = t.getContext("2d")!;
   const out = document.createElement("canvas");
@@ -380,7 +396,8 @@ function hero(w: World) {
     key = id;
     cat = portrait(p);
   }
-  const metal = hues[p.bag[p.gear[0]]?.tier ?? 0];
+  const metal =
+    p.job === traveler ? "#d59c5a" : hues[p.bag[p.gear[0]]?.tier ?? 0];
   c.save();
   c.translate(Math.round(w.x), G - Math.round(w.y));
   c.scale(w.dir, 1);
@@ -436,7 +453,7 @@ function hero(w: World) {
     box(-5, -5, 11, 2, gold);
   }
   c.restore();
-  if (w.slash > 4 && (p.job === 0 || p.job === 3)) {
+  if (w.slash > 4 && (p.job === 0 || p.job === 3 || p.job === traveler)) {
     for (let j = -28; j <= 28; j++) {
       const r = Math.sqrt(37 ** 2 - j * j);
       box(w.x + w.dir * r - 3, G - w.y - 17 + j, 6, 2, cream);
@@ -452,6 +469,10 @@ export const particles: {
   color: string;
 }[] = [];
 export function draw(w: World) {
+  if (school(w)) {
+    drawTown(w);
+    return;
+  }
   if (stage !== w.stage) scenery(w);
   const dest = Math.max(
     0,
@@ -647,4 +668,336 @@ function label(str: string, x: number, y: number, col = cream) {
   c.lineJoin = "round";
   c.strokeText(str, x, y);
   c.fillText(str, x, y);
+}
+// One cached streetscape per visit. Moving effects and the actors are drawn on top.
+let interior = false;
+function paintTown(w: World) {
+  const t = school(w),
+    j = stage - schoolStart,
+    accent = t.color;
+  const width = Math.max(W, w.inside ? 410 : 1010);
+  const stone = ["#615f83", "#60413e", "#36476a", "#b96245"][j];
+  const light = ["#bbc2d7", "#b8804e", "#7199b0", "#ffc378"][j];
+  const roof = ["#ac394a", "#29705f", "#284489", "#a43e5c"][j];
+  function stripe(x: number, y: number, a: number, h: number, col: string) {
+    box(x, y, a, h, col);
+    box(x, y, a, 3, light);
+  }
+  function flag(x: number, y: number) {
+    box(x - 2, y, 4, 45, ink);
+    box(x, y, 1, 43, gold);
+    star(x, y, 3);
+    for (let i = 0; i < 22; i++)
+      box(x + 2, y + 4 + i, 27 - Math.min(i, 21 - i), 1, roof);
+    star(x + 9, y + 14, 3, gold);
+  }
+  function lantern(x: number, y: number) {
+    box(x, y - 14, 2, 15, ink);
+    oval(x, y, 11, 13, "#ffca4938");
+    box(x - 5, y - 7, 11, 16, ink);
+    box(x - 3, y - 5, 7, 12, gold);
+    box(x - 1, y - 4, 3, 9, cream);
+  }
+  function spire(x: number, y: number, r: number, col: string) {
+    for (let i = 0; i < r * 1.44; i++) {
+      const a = Math.floor(i * 0.73);
+      box(x - a, y - r * 1.44 + i, 2 * a + 1, 2, col);
+      box(x - a, y - r * 1.44 + i, a, 1, "#ffffff30");
+    }
+  }
+  function palms(x: number, y: number) {
+    for (let i = 0; i < 18; i++)
+      box(
+        x + Math.sin(i / 6) * 9,
+        y - i * 5,
+        8,
+        6,
+        i % 2 ? "#713d46" : "#995042",
+      );
+    for (const d of [-1, 1])
+      for (let a = 0; a < 3; a++)
+        for (let i = 0; i < 35; i++) {
+          box(
+            x + 6 + d * i,
+            y - 89 + a * 5 - i * (1.7 - 0.52 * a) + i * i * 0.043,
+            4,
+            6 + a,
+            ["#309277", "#176064", "#194f52"][a],
+          );
+        }
+  }
+  function house(x: number, base: number, h: number, r: number, main = false) {
+    const y = base - h;
+    box(x - r - 2, y - 2, 2 * r + 4, h + 2, ink);
+    box(x - r, y, 2 * r, h, stone);
+    for (let i = 0; i < 2 * r; i += 9) box(x - r + i, y, 4, h, "#ffffff10");
+    if (j === 0) {
+      for (let i = 0; i < h - 6; i += 9)
+        box(x - r, y + i, 2 * r, 1, "#23243e66");
+      for (let i = -r; i < r; i += 14) stripe(x + i, y - 10, 9, 12, stone);
+      stripe(x - r - 4, y, 2 * r + 8, 9, ink);
+      for (const a of [-r, r]) {
+        stripe(x + a - 10, y - 21, 20, h + 21, stone);
+        spire(x + a, y - 21, 17, roof);
+      }
+      flag(x, y - 40);
+    } else if (j === 1) {
+      for (let i = 0; i < 3; i++) {
+        oval(x, y + 8 - i * 12, r + 10 - i * 10, 16, ink);
+        oval(
+          x,
+          y + 4 - i * 12,
+          r + 10 - i * 10,
+          14,
+          i === 2 ? "#98c957" : roof,
+        );
+      }
+      for (let i = -r; i < r; i += 6) box(x + i, y + 10, 3, rnd(20), "#4ba562");
+    } else if (j === 2) {
+      oval(x, y, r, main ? 48 : 29, ink);
+      oval(x, y, r - 3, main ? 45 : 26, roof);
+      for (let a = 1; a <= 12; a++)
+        star(x + rnd(r) - r / 2, y - rnd(20), 1, "#90ebff");
+      for (let i = -r; i < r; i += 12) box(x + i, y, 2, h, "#283351");
+      stripe(x - r - 7, y, 2 * r + 14, 9, ink);
+      star(x, y - (main ? 52 : 34), 6, accent);
+    } else {
+      oval(x, y, r - 5, 32, "#b84152");
+      oval(x, y - 3, r - 9, 28, "#ffd169");
+      box(x - r, y, 2 * r, h, light);
+      for (let a = -r; a < r; a += 12) {
+        box(x + a, y - 3, 12, 16, (a + r) % 24 ? cream : roof);
+        oval(x + a + 5, y + 14, 6, 4, (a + r) % 24 ? cream : roof);
+      }
+      for (const a of [-r, r]) box(x + a, y, 5, h, stone);
+    }
+    for (const d of [-1, 1]) {
+      const wx = x + d * r * 0.65;
+      box(wx - 8, base - 44, 16, 26, ink);
+      box(wx - 6, base - 42, 12, 22, j === 2 ? accent : gold);
+      box(wx - 1, base - 43, 2, 24, stone);
+      box(wx - 7, base - 32, 14, 2, stone);
+    }
+    oval(x, base - 33, 17, 17, ink);
+    box(x - 17, base - 33, 35, 33, ink);
+    if (main) {
+      for (const a of [-25, 25]) lantern(x + a, base - 34);
+      star(x, base - 24, 6, accent);
+      label(t.hall, x, base - 66);
+    } else {
+      box(x - 12, base - 36, 24, 36, "#563844");
+      box(x + 5, base - 18, 3, 3, gold);
+    }
+  }
+  ground = layer(width, () => {
+    const g = c.createLinearGradient(0, 0, 0, G);
+    g.addColorStop(0, ["#606dae", "#12394a", "#161b4b", "#b34b62"][j]);
+    g.addColorStop(1, ["#ffd3b0", "#99e9a3", "#7dcad9", "#ffdc79"][j]);
+    c.fillStyle = g;
+    c.fillRect(0, 0, width, H);
+    if (interior) {
+      box(0, 0, width, H, "#211d34");
+      for (let x = 0; x < width; x += 90) {
+        box(x + 7, 0, 76, G, stone);
+        box(x + 11, G - 149, 68, 146, "#15173188");
+        if (j === 0) {
+          for (let a = 0; a < 9; a++)
+            box(x + 11, G - 145 + a * 16, 68, 2, stone);
+          for (const dx of [25, 45, 65]) {
+            box(x + dx - 2, G - 103, 5, 65, light);
+            box(x + dx - 8, G - 43, 17, 4, gold);
+            box(x + dx - 1, G - 39, 3, 13, roof);
+          }
+          oval(x + 45, G - 82, 18, 20, ink);
+          oval(x + 45, G - 82, 15, 17, roof);
+          star(x + 45, G - 82, 9, gold);
+        } else if (j === 1) {
+          box(x + 12, G - 142, 66, 136, "#367558");
+          for (let a = 0; a < 8; a++)
+            pine(x + 16 + 8 * a, G, 75 + rnd(65), "#16413c");
+          for (let a = 0; a < 4; a++)
+            oval(x + 14 + 17 * a, G - 137, 13, 9, "#7fa73c");
+          box(x + 42, G - 55, 6, 55, light);
+          for (const r of [22, 17, 11, 5])
+            oval(x + 45, G - 65, r, r, r === 17 || r === 5 ? "#d24e38" : cream);
+        } else if (j === 3) {
+          for (let a = 0; a < 6; a++)
+            box(x + 12 + a * 11, G - 148, 11, 148, a % 2 ? roof : "#67293c");
+          for (let a = 0; a < 4; a++) {
+            const y = G - 88 - rnd(31);
+            box(x + 16 + a * 19, G - 149, 2, y - G + 149, gold);
+            lantern(x + 16 + a * 19, y);
+          }
+          for (let a = 0; a < 3; a++) {
+            box(x + 20 + a * 20, G - 24, 17, 24, stone);
+            box(x + 21 + a * 20, G - 24, 15, 5, light);
+          }
+        } else
+          for (let a = 0; a < 6; a++) {
+            box(x + 13, G - 132 + a * 21, 64, 3, light);
+            for (let b = 0; b < 8; b++)
+              box(
+                x + 14 + b * 8,
+                G - 148 + a * 21,
+                5,
+                15,
+                [ink, roof, stone, accent][rnd(4)],
+              );
+          }
+        box(x, 0, 7, G, light);
+        lantern(x + 4, G - 80);
+      }
+      for (const a of [60, trainerX]) {
+        oval(a, G - 94, 45, 47, ink);
+        box(a - 45, G - 94, 91, 94, ink);
+        box(a - 39, G - 94, 79, 94, "#312845");
+      }
+      box(43, G - 69, 35, 69, stone);
+      box(46, G - 65, 28, 65, ink);
+      label("Exit", 60, G - 78);
+      box(trainerX - 29, G - 135, 59, 94, roof);
+      box(trainerX - 26, G - 130, 53, 85, "#17162e70");
+      star(trainerX, G - 111, 10, accent);
+    } else {
+      const y = G * 0.33;
+      oval(175, y, 34, 34, "#ffe69f33");
+      oval(175, y, 21, 21, j === 2 ? "#d3fdff" : "#ffe396");
+      if (j === 0) {
+        for (let x = 0; x < width; x += 34) {
+          let a = G - 75 - rnd(72);
+          box(x, a, 32, 190, "#71678e");
+          spire(x + 16, a, 17, "#655581");
+          for (let b = 0; b < 4; b++)
+            box(x + 8, a + 6 + b * 18, 4, 9, "#ffd694");
+        }
+        for (let x = 0; x < width; x += 100) {
+          stripe(x, G - 88, 14, 88, stone);
+          flag(x + 6, G - 130);
+        }
+      } else if (j === 1) {
+        for (let x = 0; x < width; x += 16) pine(x, G, 90 + rnd(96), "#275c58");
+        for (let x = 0; x < width + 130; x += 120) {
+          box(x - 12, 0, 23, G, "#392d41");
+          box(x - 4, 0, 4, G, "#875447");
+          tree(x, G - 32);
+          for (let i = 0; i < 12; i++)
+            oval(x + rnd(100) - 50, rnd(55), 31, 18, "#1d5349");
+        }
+      } else if (j === 2) {
+        for (let i = 0; i < 210; i++) box(rnd(width), rnd(G), 1, 1, cream);
+        for (let x = 0; x < width; x += 48) {
+          const a = G - 65 - rnd(78);
+          box(x, a, 40, 140, "#34517c");
+          oval(x + 20, a, 20, 16, "#374985");
+          box(x + 19, a - 30, 2, 20, accent);
+          for (let i = 0; i < 4; i++) box(x + 12 + i * 6, a + 8, 3, 6, accent);
+        }
+        box(0, G - 47, width, 49, "#277a9a");
+        for (let i = 0; i < 165; i++)
+          box(rnd(width), G - 45 + rnd(40), rnd(15) + 4, 1, "#70ebff");
+      } else {
+        for (let x = 0; x < width; x += 120)
+          oval(x, G - 48, 105, 38 + rnd(45), "#d78151");
+        for (let x = 70; x < width; x += 152)
+          oval(x, G - 12, 114, 45 + rnd(31), "#ffb954");
+        for (let x = 18; x < width; x += 173) palms(x, G);
+      }
+      for (const x of [20, 244, 407, 573, 752, 935])
+        if (Math.abs(x - t.door) > 128) house(x, G, 62 + rnd(17), 36);
+      house(t.door, G, 93, 60, true);
+      for (let x = 131; x < width; x += 214)
+        if (Math.abs(x - t.door) > 76) {
+          box(x, G - 57, 4, 57, ink);
+          box(x, G - 57, 21, 3, ink);
+          lantern(x + 17, G - 42);
+        }
+    }
+    box(0, G, width, H - G, ink);
+    for (let x = 0; x < width; x += 24) {
+      stripe(x, G, 23, 15, stone);
+      box(x + 4, G + 7, 12, 2, "#ffffff25");
+    }
+    if (j === 2 && !interior) {
+      box(0, G + 16, width, H, "#15375a");
+      for (let i = 0; i < 430; i++)
+        box(rnd(width), G + 17 + rnd(H - G), rnd(25), 2, "#4cb0c055");
+    } else
+      for (let y = G + 18; y < H; y += 14)
+        for (let x = -16; x < width; x += 32)
+          box(x + (y % 4 ? 16 : 0), y, 30, 12, stone + "66");
+    if (interior) box(125, G, 212, 4, accent);
+  });
+}
+function drawTown(w: World) {
+  if (interior !== w.inside || stage !== w.stage) {
+    stage = w.stage;
+    interior = w.inside;
+    seed = stage * 71;
+    camera = Math.max(0, w.x - W / 2);
+    paintTown(w);
+  }
+  const s = school(w),
+    job = w.stage - schoolStart;
+  const goal = Math.max(0, Math.min(ground.width - W, w.x - W * 0.46));
+  camera += (goal - camera) * 0.18;
+  const cam = Math.round(camera);
+  const dy = Math.max(0, Math.floor(w.y - G + 88));
+  c.fillStyle = interior
+    ? ink
+    : ["#606dae", "#12394a", "#161b4b", "#b34b62"][job];
+  c.fillRect(0, 0, W, H);
+  c.save();
+  c.translate(-cam, dy);
+  c.drawImage(ground, 0, 0);
+  if (interior) {
+    const x = trainerX;
+    box(x - 13, G - 30, 27, 30, s.color);
+    box(x - 8, G - 24, 16, 23, ink);
+    oval(x, G - 34, 17, 15, ink);
+    oval(x, G - 35, 15, 13, cream);
+    for (const d of [-7, 4]) box(x + d, G - 37, 3, 6, ink);
+    if (job === 0) {
+      oval(x, G - 45, 19, 12, "#a3aec9");
+      box(x - 1, G - 46, 4, 12, ink);
+      box(x - 11, G - 43, 22, 4, ink);
+      box(x - 3, G - 68, 7, 12, s.color);
+    } else if (job === 1) {
+      oval(x, G - 47, 21, 6, "#477442");
+      oval(x + 7, G - 54, 11, 6, "#528948");
+      box(x - 14, G - 58, 3, 12, cream);
+    } else if (job === 2)
+      for (let i = 0; i < 23; i++)
+        box(x - i, G - 65 + i, i * 2 + 1, 1, "#6681cf");
+    else {
+      oval(x, G - 46, 18, 7, s.color);
+      box(x - 17, G - 47, 35, 3, ink);
+    }
+    if (job !== 0) star(x, G - 47, 4, gold);
+    label(s.teacher, x, G - 70);
+    label(jobs[job], x, G - 84, s.color);
+  } else {
+    for (let i = 0; i < 64; i++) {
+      const a = cam + ((i * 113.13 + w.t * 0.18) % W);
+      if (job === 2) box(a, (i * 71 + w.t * 3) % H, 1, 6, "#bcfaff88");
+      else if (job === 1)
+        box(
+          a,
+          G - ((i * 47) % G) + Math.sin(i + w.t * 0.04) * 6,
+          2,
+          2,
+          "#ceff85",
+        );
+      else if (job === 3) box(a, G - 3 - ((i * 17) % 55), 4, 1, "#ffeca766");
+    }
+    if (Math.abs(s.door - w.x) > 54)
+      label(
+        s.hall + (s.door > w.x ? "  →" : "  ←"),
+        Math.min(918, Math.max(72, w.x)),
+        G - 76,
+        gold,
+      );
+  }
+  hero(w);
+  for (const a of particles) star(a.x, G - a.y, 1, a.color);
+  c.restore();
 }

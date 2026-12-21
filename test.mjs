@@ -7,6 +7,12 @@ import {
   claim,
   areas,
   routes,
+  schools,
+  schoolStart,
+  door,
+  train,
+  interaction,
+  trainerX,
   beasts,
 } from "./src/world.ts";
 import {
@@ -125,7 +131,7 @@ test("equipment indices, bag overflow, level cap and save validation", () => {
     { gear: [44, 0, 0, 0] },
     { stage: 7 },
     { stats: [60, 0, 0, 0] },
-    { job: 4 },
+    { job: 5 },
     { level: 0 },
     { bag: [{}] },
   ])
@@ -190,4 +196,68 @@ test("bells persist and monsters respawn without duplicating bell rewards", () =
   w.x = 30;
   tick(w, 541);
   assert.ok(w.mobs[0].hp);
+});
+test("a new Traveler can fight but cannot cast a class skill before training", () => {
+  const w = create();
+  assert.equal(w.p.job, 4);
+  assert.equal(train(w), false);
+  travel(w, 1);
+  tick(w, 1, { skill: 2 });
+  assert.equal(w.energy, 100);
+  assert.equal(w.cool[2], 0);
+  w.x = 235;
+  tick(w, 90, { attack: true });
+  assert.ok(w.p.kills);
+  assert.deepEqual(parse(JSON.stringify(w.p)), w.p);
+});
+test("every class requires visiting its hall and approaching its trainer", () => {
+  const w = create();
+  for (const [j, t] of schools.entries()) {
+    travel(w, schoolStart + j);
+    assert.equal(w.stage, schoolStart + j);
+    assert.equal(w.mobs.length, 0);
+    assert.equal(train(w), false);
+    tick(w, Math.round((t.door - 80) / 2.4), { move: 1 });
+    assert.equal(interaction(w), "Enter");
+    assert.equal(train(w), false);
+    door(w);
+    assert.ok(w.inside);
+    assert.equal(train(w), false);
+    tick(w, Math.round((trainerX - w.x) / 2.4), { move: 1 });
+    assert.equal(interaction(w), "Train");
+    assert.equal(train(w), true);
+    assert.equal(w.p.job, j);
+    assert.equal(train(w), false);
+    assert.deepEqual(parse(JSON.stringify(w.p)), w.p);
+    tick(w, 85, { move: -1 });
+    door(w);
+    assert.ok(!w.inside);
+    travel(w, 0);
+  }
+});
+test("existing v2 heroes keep their class and refund ranks only after switching", () => {
+  const legacy = profile("Aster", 2);
+  Object.assign(legacy, {
+    level: 6,
+    skills: [2, 2, 1],
+    stats: [3, 4, 4, 4],
+    quests: 3,
+    coins: 275,
+    visited: 511,
+  });
+  const w = create(parse(JSON.stringify(legacy)));
+  assert.equal(w.p.job, 2);
+  for (const j of [2, 1]) {
+    travel(w, schoolStart + j);
+    w.x = schools[j].door;
+    door(w);
+    w.x = trainerX;
+    train(w);
+    assert.equal(points(w.p, true), j === 2 ? 0 : 5);
+    assert.deepEqual(w.p.stats, legacy.stats);
+    assert.deepEqual(w.p.bag, legacy.bag);
+    assert.equal(w.p.quests, 3);
+    assert.equal(w.p.coins, 275);
+    travel(w, 0);
+  }
 });

@@ -490,6 +490,36 @@
         font-size: 9px;
       }
     }
+    .places span {
+      font-size: 12px;
+      font-weight: 550;
+    }
+    .places button {
+      padding: 8px 4px;
+    }
+    .places i {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      transform: rotate(45deg);
+      margin-right: 6px;
+    }
+    #actions #jump {
+      grid-column: 3;
+      grid-row: 2;
+    }
+    #actions #attack {
+      grid-row: 2;
+    }
+    #actions button[hidden] {
+      display: none;
+    }
+    @media (max-height: 420px) {
+      #context {
+        white-space: normal;
+        max-width: 36vw;
+      }
+    }
   </style>
   <canvas id="scene"></canvas>
   <div id="hud" hidden>

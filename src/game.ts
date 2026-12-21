@@ -1,5 +1,11 @@
 import {
   areas,
+  schools,
+  schoolStart,
+  school,
+  interaction,
+  door,
+  train,
   levels,
   routes,
   merchant,
@@ -14,6 +20,7 @@ import {
 } from "./world.ts";
 import {
   profile,
+  traveler,
   parse,
   type Profile,
   type Item,
@@ -126,13 +133,23 @@ function start(i: number, a: Profile) {
   resetFX();
   draw(w);
   close();
-  if (!p.stage) toast("Visit Fern’s shop or open Map to explore");
+  if (school(w)) guide();
+  else if (!p.stage)
+    toast(
+      p.job === traveler
+        ? "Open Map to find a trainer"
+        : "Visit Fern’s shop or open Map to explore",
+    );
 }
 function go(n: number) {
   travel(w, n);
   resetFX();
   draw(w);
   close();
+  if (school(w)) {
+    guide();
+    return;
+  }
   toast(
     n
       ? n >= 7
@@ -234,7 +251,7 @@ function home() {
       ? "Storage unavailable or unreadable. Export before closing."
       : items.every(Boolean)
         ? "All slots full · manage in Menu"
-        : "Saved on this device · v0.2") +
+        : "Saved on this device · v0.3") +
     "</small>"
   );
 }
@@ -289,25 +306,7 @@ function creation() {
     swatches(colors, "fur") +
     "<small>Scarf</small>" +
     swatches(scarves, "scarf") +
-    grid(
-      jobs
-        .map((j, i) =>
-          button(
-            j,
-            () => {
-              draft.job = i;
-              show("Create");
-            },
-            draft.job === i ? "on" : "",
-          ),
-        )
-        .join(""),
-    ) +
-    "<strong>" +
-    skills[draft.job].slice(0, 3).join(" · ") +
-    "</strong><p>" +
-    skills[draft.job][3] +
-    "</p>" +
+    "<p>Start as a Traveler. Visit a town and meet its trainer to learn a class.</p>" +
     row(
       button(
         "Begin adventure",
@@ -337,37 +336,122 @@ function creation() {
     )
   );
 }
+function guide() {
+  const t = school(w);
+  toast(
+    w.inside
+      ? "Walk right to meet " + t.teacher + " →"
+      : "Follow the road to " + t.hall + " →",
+  );
+}
 function mapPage() {
+  const available = (i: number) =>
+    routes[p.stage].includes(i) || !!(p.visited & (1 << i));
+  function destination(i: number) {
+    const t = schools[i - schoolStart];
+    const status =
+      p.stage === i
+        ? "Here"
+        : !available(i)
+          ? "Unseen"
+          : p.visited & (1 << i)
+            ? "Return"
+            : "Trail";
+    const sub = t
+      ? t.theme + " · " + jobs[i - schoolStart]
+      : i
+        ? "Lv " + levels[i] + (i >= 7 ? " ♛" : "") + " · " + status
+        : "Home · " + status;
+    return button(
+      (t ? '<i style="background:' + t.color + '"></i>' : "") +
+        areas[i] +
+        "<br><span>" +
+        sub +
+        "</span>",
+      () => go(i),
+      p.stage === i ? "on" : available(i) ? "green" : "",
+      p.stage === i || !available(i),
+    );
+  }
   return (
-    "<p>Follow a trail or revisit any discovered area. Returning to town heals you.</p>" +
+    '<div class="places"><h3>Training towns</h3><small>' +
+    (p.stage === 0
+      ? "Walk right to the marked hall. Talk to the trainer inside."
+      : "Willowbell connects to all four towns. You can revisit any discovered town.") +
+    "</small>" +
+    grid(schools.map((_, i) => destination(schoolStart + i)).join("")) +
+    "<h3>Trails & home</h3>" +
     grid(
       areas
-        .map((a, i) => {
-          const known = !!(p.visited & (1 << i)),
-            direct = routes[p.stage].includes(i);
-          return button(
-            a +
-              "<br>" +
-              (!i ? "Town" : "Lv " + levels[i] + (i >= 7 ? " ♛" : "")) +
-              " · " +
-              (p.stage === i
-                ? "Here"
-                : direct
-                  ? "Trail"
-                  : known
-                    ? "Return"
-                    : "Unseen"),
-            () => go(i),
-            p.stage === i ? "on" : direct ? "green" : "",
-            p.stage === i || (!known && !direct),
-          );
-        })
+        .slice(0, schoolStart)
+        .map((_, i) => destination(i))
         .join(""),
     ) +
-    "<small>From here · " +
-    routes[p.stage].map((n) => areas[n]).join(" / ") +
-    "</small>"
+    "</div>"
   );
+}
+function trainer() {
+  const s = school(w),
+    j = w.stage - schoolStart;
+  const same = p.job === j;
+  return (
+    "<small>" +
+    s.town +
+    " / " +
+    s.hall +
+    "</small><h2>" +
+    s.teacher +
+    "</h2><p>“" +
+    s.line +
+    "”</p><strong>" +
+    jobs[j] +
+    " · " +
+    skills[j].slice(0, 3).join(" / ") +
+    "</strong><p>" +
+    skills[j][3] +
+    "</p>" +
+    (same
+      ? "<p>You already train here.</p>"
+      : p.job === traveler
+        ? ""
+        : "<p>Changing class refunds your skill points. Your weapon adapts and you keep your progress.</p>") +
+    row(
+      button("Leave hall", leaveHall) +
+        (same
+          ? ""
+          : button(
+              (p.job === traveler ? "Become " : "Switch to ") + jobs[j],
+              () => {
+                if (train(w)) {
+                  resetFX();
+                  close();
+                  draw(w);
+                  fx("portal", w.x, w.y + 35);
+                  toast("Training complete · " + jobs[j]);
+                }
+              },
+              "primary",
+            )),
+    )
+  );
+}
+function leaveHall() {
+  w.x = 60;
+  w.y = 0;
+  door(w);
+  resetFX();
+  draw(w);
+  close();
+}
+function interact() {
+  const action = context();
+  if (action === "Enter" || action === "Exit") {
+    door(w);
+    resetFX();
+    draw(w);
+    hud();
+    if (w.inside) guide();
+  } else if (action) show(action);
 }
 function build() {
   function list(skill: boolean) {
@@ -435,7 +519,9 @@ function build() {
         }),
     ) +
     list(false) +
-    list(true)
+    (p.job === traveler
+      ? "<p>Skill points are saved until you train.</p>"
+      : list(true))
   );
 }
 function bag() {
@@ -623,6 +709,7 @@ function show(page: string) {
     "</nav>";
   const pages: Record<string, () => string> = {
     Map: mapPage,
+    Train: trainer,
     Bag: bag,
     Build: build,
     Quests: journal,
@@ -684,12 +771,12 @@ el("file").onchange = async (e) => {
     if (i < 0 || screen !== "Home") return;
     start(i, a);
   } catch {
-    alert(
-      "Unable to import this save. Choose a valid Mossbell v0.2 JSON file.",
-    );
+    alert("Unable to import this save. Choose a valid Mossbell JSON file.");
   }
 };
 function context() {
+  if (school(w))
+    return interaction(w) || (w.inside ? "" : w.x > 892 ? "Map" : "");
   if (w.y > 44) return "";
   if (!p.stage) {
     if (Math.abs(w.x - merchant) < 55) return "Shop";
@@ -699,7 +786,7 @@ function context() {
   return w.x > end - 45 ? "Map" : "";
 }
 el("context").onclick = () => {
-  if (context()) show(context());
+  interact();
 };
 el("pause").onclick = () => show("Menu");
 el("map").onclick = () => show("Map");
@@ -773,7 +860,7 @@ window.onkeydown = (e) => {
   if (screen) return;
   if (e.code === "KeyM") show("Map");
   if (e.code === "KeyB") show("Bag");
-  if (e.code === "Enter" && context()) show(context());
+  if (e.code === "Enter") interact();
   if (keys[e.code]) {
     e.preventDefault();
     press(e.code, keys[e.code]);
@@ -806,6 +893,7 @@ function bar(v: number, max: number, col: string) {
 let prev = "";
 function hud() {
   const key = [
+    w.inside,
     p.bells[p.stage],
     p.stage,
     p.level,
@@ -837,8 +925,8 @@ function hud() {
       bar(w.energy, 100, "#5ed7ea") +
       bar(p.level === 20 ? need(p) : p.xp, need(p), "#ffd56a");
     el("location").textContent =
-      areas[p.stage] +
-      (p.stage
+      (w.inside ? school(w).hall : areas[p.stage]) +
+      (w.level
         ? " · Lv " +
           w.level +
           " · " +
@@ -847,12 +935,26 @@ function hud() {
         : "");
     el("context").hidden = !context();
     el("context").textContent =
-      context() === "Map" ? "Explore trails ›" : "Talk · " + context();
+      context() === "Enter"
+        ? "Enter " + school(w).hall
+        : context() === "Exit"
+          ? "Leave hall"
+          : context() === "Train"
+            ? "Talk · " + school(w).teacher
+            : context() === "Map"
+              ? p.job === traveler
+                ? "Find a trainer ›"
+                : "Explore trails ›"
+              : "Talk · " + context();
     el("perf").hidden = !perf;
     el("pause").textContent =
-      points(p, true) || points(p, false) ? "☰ +" : "☰";
+      (p.job !== traveler && points(p, true)) || points(p, false)
+        ? "☰ +"
+        : "☰";
   }
   buttons.forEach((b, k) => {
+    el(b).hidden = p.job === traveler;
+    if (p.job === traveler) return;
     const n = w.cool[k + 1],
       label = n ? (n / 60).toFixed(1) : skills[p.job][k];
     if (el(b).textContent !== label) el(b).textContent = label;
@@ -879,7 +981,7 @@ function tick() {
           w.mobs.some(
             (m) =>
               m.hp &&
-              Math.abs(w.x - m.x) < [70, 220, 220, 55][p.job] &&
+              Math.abs(w.x - m.x) < [70, 220, 220, 55, 55][p.job] &&
               Math.abs(w.y - m.y) < 50,
           )),
       release,
@@ -903,6 +1005,12 @@ function tick() {
     );
     save();
   } else if (p.level !== level || w.t % 180 === 0) save();
+  if (
+    school(w) &&
+    ["Train", "Enter"].includes(context()) &&
+    el("toast").textContent?.includes("→")
+  )
+    delay = 1;
   if (delay && !--delay) el("toast").textContent = "";
   for (let j = particles.length - 1; j >= 0; j--) {
     const a = particles[j];
@@ -929,7 +1037,7 @@ function frame(now: number) {
       lag -= 1000 / 60;
     }
     simTime += performance.now() - t;
-    if (sound) music(w.stage);
+    if (sound) music(school(w) ? (w.stage - schoolStart) % 3 : w.stage);
     draw(w);
     hud();
     frames++;

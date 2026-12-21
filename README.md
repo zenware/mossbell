@@ -1,8 +1,23 @@
-# Mossbell 0.2
+# Mossbell 0.3
 
 [Play The Bellkeeper’s Trail](https://zenware.github.io/mossbell/)
 
-A solo, browser-based action RPG. Choose a character, open **Map**, then pick one of three paths out of Willowbell. A trail leads to a neighboring area. Once you visit a place you can return from anywhere. Town restores health. The suggested levels are optional.
+A solo browser action RPG. Start as a Traveler in Willowbell. You can fight with a wooden blade and earn levels before training.
+
+## Learning a class
+
+Open **Map** and travel to a training town. Walk right until **Enter** appears, go inside, then approach the trainer and tap **Talk**. On a keyboard, Enter activates the nearby prompt. You can leave without committing.
+
+| Town | Setting | Hall | Trainer | Class |
+| --- | --- | --- | --- | --- |
+| Ironward | Fortress city | Lion Barracks | Captain Orla | Knight |
+| Briarholt | Ancient forest | Yew Lodge | Rowan | Ranger |
+| Tideglass | Rainy canals | Tidal Observatory | Mira | Mage |
+| Saffron Reach | Desert bazaar | Veiled Lantern | Kestrel | Rogue |
+
+Visit another trainer to switch for free. Your weapon adapts, skill ranks are refunded and all other progress stays with you. Existing v0.2 characters keep their classes. Saves resume at the town entrance if you leave inside a hall.
+
+Each training town connects to Willowbell and one wilderness trail. Towns heal you on arrival. Once visited, a location is available for return travel. Suggested wilderness levels are optional.
 
 ## Playing
 
