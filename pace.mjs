@@ -1,0 +1,152 @@
+// Run the production simulation without a DOM or wall clock. One step = 1/60 s.
+import {
+  profile,
+  points,
+  usable,
+  equip,
+  sell,
+  jobs,
+  maxHP,
+} from "./src/profile.ts";
+import {
+  create,
+  step,
+  atGate,
+  travel,
+  gates,
+  door,
+  train,
+  schools,
+  trainerX,
+  pickup,
+  rescue,
+} from "./src/world.ts";
+import assert from "node:assert/strict";
+function play(job, seed = 51) {
+  const p = profile("Pace");
+  p.seed = seed;
+  const w = create(p);
+  let deaths = 0,
+    dir = 1,
+    frames = 0,
+    trained = 0;
+  const path = [
+    [
+      [0, 1],
+      [3, 3],
+      [9, 3],
+      [6, 12],
+      [8, 20],
+    ],
+    [
+      [0, 1],
+      [2, 3],
+      [10, 3],
+      [5, 9],
+      [11, 9],
+      [7, 14],
+      [8, 20],
+    ],
+    [
+      [0, 1],
+      [2, 4],
+      [10, 4],
+      [5, 5],
+      [11, 5],
+      [7, 14],
+      [8, 20],
+    ],
+    [
+      [0, 1],
+      [1, 3],
+      [4, 5],
+      [12, 5],
+      [7, 14],
+      [8, 20],
+    ],
+  ][job];
+  while (p.level < 20 && frames < 60 * 60 * 90) {
+    frames++;
+    if (w.freeze) {
+      w.freeze--;
+      continue;
+    }
+    if (!w.hp) {
+      rescue(w);
+      deaths++;
+      continue;
+    }
+    if (points(p, false)) {
+      p.stats[[0, 4, 5, 4][p.job] ?? 4] += 2;
+      p.stats[1]++;
+      if (p.job !== 4) p.skills[p.skills[1] < 10 ? 1 : 2]++;
+    }
+    const index = path.findIndex(([id]) => w.stage === id);
+    const goal = path[index][1],
+      dest = path[index + 1]?.[0];
+    let target;
+    if (w.stage === job + 9 && (p.job === 4 || w.inside)) {
+      target = w.inside ? (p.job === 4 ? trainerX : 60) : schools[job].door;
+      if (Math.abs(target - w.x) < 8 && w.ground) {
+        if (w.inside && p.job === 4) {
+          assert.ok(train(w));
+          trained = frames;
+        } else door(w);
+        continue;
+      }
+    } else if (p.level >= goal) {
+      if (atGate(w)?.to === dest) {
+        travel(w, dest);
+        dir = 1;
+        continue;
+      }
+      target = gates[w.stage].find((g) => g.to === dest).x;
+    } else {
+      if (w.x > 1330) dir = -1;
+      if (w.x < 150) dir = 1;
+      target = dir > 0 ? 1360 : 120;
+    }
+    const range = [50, 190, 190, 40, 40][p.job];
+    const foe = w.mobs.find(
+      (m) => m.hp && m.y >= 0 && m.y < 46 && Math.abs(m.x - w.x) < range,
+    );
+    const skill = foe && p.job !== 4 && !w.cool[2] && w.energy >= 20 ? 2 : 0;
+    step(w, {
+      jump: false,
+      move: foe ? 0 : Math.sign(target - w.x),
+      attack: true,
+      skill,
+    });
+    if (frames % 10 === 0 && pickup(w)) {
+      for (let i = p.bag.length - 1; i >= 0; i--) {
+        if (p.gear.includes(i)) continue;
+        const it = p.bag[i],
+          old = p.bag[p.gear[it.slot]];
+        if (
+          usable(p, it) &&
+          (!old || it.power > old.power || (it.perk === 1 && old.perk !== 1))
+        )
+          equip(p, i);
+        else if (p.bag.length > 30) sell(p, i);
+      }
+      w.hp = Math.min(w.hp, maxHP(p));
+    }
+  }
+  return {
+    job: jobs[job],
+    minutes: +(frames / 3600).toFixed(2),
+    level: p.level,
+    kills: p.kills,
+    deaths,
+    trainingSeconds: Math.round(trained / 60),
+  };
+}
+for (const job of process.argv.length > 2
+  ? process.argv.slice(2).map(Number)
+  : [0, 1, 2, 3]) {
+  const result = play(job);
+  console.log(result);
+  assert.equal(result.level, 20);
+  assert.ok(result.minutes >= 30 && result.minutes <= 60);
+  assert.ok(result.trainingSeconds > 0);
+}

@@ -4,7 +4,6 @@ import {
   create,
   travel,
   step,
-  claim,
   areas,
   routes,
   gates,
@@ -23,6 +22,11 @@ import {
   interaction,
   trainerX,
   beasts,
+  tower,
+  contract,
+  towns,
+  residents,
+  ring,
 } from "./src/world.ts";
 import {
   profile,
@@ -36,6 +40,11 @@ import {
   add,
   itemName,
   material,
+  transfer,
+  equip,
+  usable,
+  stock,
+  attack,
 } from "./src/profile.ts";
 
 // Unit tests for unrelated systems can enter an area without simulating the walk.
@@ -44,7 +53,7 @@ function cross(w, n) {
   const gate = gates[w.stage].find((g) => g.to === n);
   assert.ok(gate, "missing road " + w.stage + " to " + n);
   w.x = gate.x;
-  w.y = 0;
+  w.y = gate.y ?? 0;
   assert.ok(travel(w, n));
   assert.equal(atGate(w).to, origin);
 }
@@ -109,12 +118,13 @@ test("trails are bidirectional, cover 12 species and 2 bosses, and reject locked
 test("quests only pay once and cloud boots unlock a hidden route in every wilderness", () => {
   for (let stage = 1; stage <= 8; stage++) {
     const p = profile();
-    p.kills = 8;
-    p.stage = stage;
-    p.visited |= 1 << stage;
     const w = create(p);
-    claim(w, 0, () => {});
-    claim(w, 0, () => {});
+    w.x = 375;
+    contract(w, 0);
+    p.contracts[0] = 8;
+    contract(w, 0);
+    contract(w, 0);
+    setup(w, stage);
     assert.equal(p.bag.length, 2);
     p.gear[2] = 1;
     assert.ok(perk(p, 0));
@@ -146,7 +156,9 @@ test("equipment indices, bag overflow, level cap and save validation", () => {
   for (let i = 0; i < 42; i++) add(p, loot(p, 12, true));
   assert.equal(p.bag.length, 40);
   const last = p.bag[39];
-  p.gear[last.slot] = 39;
+  xp(p, 1e6);
+  if (last.weapon !== undefined) p.job = last.weapon;
+  assert.ok(equip(p, 39));
   sell(p, 1);
   assert.equal(p.bag[p.gear[last.slot]], last);
   xp(p, 1e6);
@@ -210,21 +222,10 @@ test("both bosses can be defeated, respawn and award crowns; identical inputs re
   }
   assert.deepEqual(run(), run());
 });
-test("bells persist and monsters respawn without duplicating bell rewards", () => {
+test("ordinary trails have no bells and enemies still respawn", () => {
   const w = create();
   cross(w, 1);
-  w.x = w.bells[0].x;
-  w.y = w.bells[0].y - 19;
-  tick(w, 1);
-  assert.equal(w.p.bells[1], 1);
-  tick(w, 35);
-  pickup(w);
-  assert.equal(w.p.coins, 20);
-  const gold = w.p.coins;
-  setup(w, 0);
-  cross(w, 1);
-  assert.ok(w.bells[0].taken);
-  assert.equal(w.p.coins, gold);
+  assert.equal(w.bells.length, 0);
   w.x = 230;
   tick(w, 90, { attack: true });
   assert.equal(w.mobs[0].hp, 0);
@@ -260,6 +261,10 @@ test("every class requires visiting its hall and approaching its trainer", () =>
     assert.equal(train(w), false);
     tick(w, Math.round((trainerX - w.x) / 2.4), { move: 1 });
     assert.equal(interaction(w), "Train");
+    if (!j) {
+      assert.equal(train(w), false);
+      w.p.level = 3;
+    }
     assert.equal(train(w), true);
     assert.equal(w.p.job, j);
     assert.equal(train(w), false);
@@ -289,7 +294,7 @@ test("existing v2 heroes keep their class and refund ranks only after switching"
     w.x = trainerX;
     train(w);
     assert.equal(points(w.p, true), j === 2 ? 0 : 5);
-    assert.deepEqual(w.p.stats, legacy.stats);
+    assert.deepEqual(w.p.stats, [0, 4, 4, 4, 0, 0]);
     assert.deepEqual(w.p.bag, legacy.bag);
     assert.equal(w.p.quests, 3);
     assert.equal(w.p.coins, 275);
@@ -351,7 +356,7 @@ test("weapon material visibly advances independently of rarity", () => {
   for (const [i, power] of [1, 3, 5, 8, 12].entries()) {
     assert.equal(material(power), i);
     assert.ok(
-      itemName(3, { slot: 0, power, tier: 0, perk: -1 }).includes(
+      itemName({ weapon: 3, slot: 0, power, tier: 0, perk: -1 }).includes(
         ["Copper", "Iron", "Steel", "Moonsteel", "Sunforged"][i],
       ),
     );
@@ -410,4 +415,130 @@ test("cart charges once, only at a stop and only between known towns", () => {
   w.hp = 0;
   rescue(w);
   assert.equal(w.stage, 0);
+});
+
+test("every town has a mixed population, a local hunt and limited stock", () => {
+  for (const [i, t] of towns.entries()) {
+    const p = profile(),
+      w = create(p);
+    setup(w, t.stage);
+    const npcs = residents(t.stage);
+    assert.equal(npcs.filter((r) => r.kind === t.kind).length, 2);
+    assert.equal(npcs.length, 3);
+    assert.equal(
+      stock(p, i ? i - 1 : undefined)[0].weapon,
+      i ? i - 1 : undefined,
+    );
+    assert.ok(stock(p).every((it) => it.tier === 0 && it.perk === -1));
+    assert.ok(routes[t.stage].includes(t.trail));
+    const x = npcs.find((n) => n.role === "Quests").x;
+    w.x = x;
+    assert.ok(contract(w, i));
+    cross(w, t.trail);
+    const m = w.mobs.find((m) => t.targets.includes(m.kind));
+    w.x = m.x - 28;
+    m.hp = 1;
+    tick(w, 10, { attack: true });
+    assert.equal(p.contracts[i], 1);
+    p.contracts[i] = t.count;
+    assert.ok(!contract(w, i));
+    cross(w, t.stage);
+    w.x = x;
+    assert.ok(contract(w, i));
+    assert.ok(!contract(w, i));
+    assert.deepEqual(parse(JSON.stringify(p)), p);
+  }
+});
+test("a Knight can bank a dropped bow for a Ranger but cannot wear it", () => {
+  const p = profile("Knight", 0),
+    r = profile("Ranger", 1),
+    bank = [];
+  p.level = 20;
+  const all = Array.from({ length: 400 }, () => loot(p, 12, true)).filter(
+    (it) => !it.slot,
+  );
+  assert.equal(new Set(all.map((it) => it.weapon)).size, 5);
+  const bow = all.find((it) => it.weapon === 1);
+  add(p, bow);
+  assert.ok(!equip(p, 1));
+  assert.ok(!transfer(p, bank, 0, true));
+  assert.ok(transfer(p, bank, 1, true));
+  assert.ok(transfer(r, bank, 0, false));
+  assert.ok(!equip(r, 1));
+  r.level = bow.minLevel;
+  assert.ok(equip(r, 1));
+  assert.match(itemName(r.bag[1]), /bow/);
+  assert.equal(bank.length, 0);
+  assert.throws(() => parse(JSON.stringify({ ...r, job: 0 })));
+  assert.deepEqual(parse(JSON.stringify(r)), r);
+});
+test("different classes scale from different stats", () => {
+  const a = [0, 1, 2, 3].map((j) => {
+    const p = profile("Test", j);
+    p.stats[5] = 10;
+    return attack(p);
+  });
+  assert.ok(a[2] > a[0] && a[0] === a[1] && a[1] === a[3]);
+});
+test("climb the canopy, ascend and descend the tower, ring it only once", () => {
+  const w = create();
+  cross(w, 2);
+  w.mobs = [];
+  function walk(x) {
+    for (let i = 0; i < 900 && Math.abs(w.x - x) > 3; i++)
+      tick(w, 1, { move: Math.sign(x - w.x) });
+    tick(w, 8);
+    assert.ok(Math.abs(w.x - x) < 7);
+  }
+  function climb(a, up) {
+    walk(a.x);
+    tick(w, Math.ceil((a.top - a.base) / 2), { up, down: !up });
+    assert.equal(w.y, up ? a.top : a.base);
+  }
+  assert.ok(!travel(w, tower));
+  for (const a of w.climbs.slice(5)) climb(a, true);
+  walk(1240);
+  assert.ok(travel(w, tower));
+  assert.equal(w.bells.length, 8);
+  for (const a of w.climbs) {
+    climb(a, true);
+    walk(w.bells[w.climbs.indexOf(a)].x);
+  }
+  walk(370);
+  assert.equal(w.p.chimes, 255);
+  assert.ok(ring(w));
+  assert.ok(!ring(w));
+  assert.deepEqual(parse(JSON.stringify(w.p)), w.p);
+  for (const a of w.climbs.slice().reverse()) climb(a, false);
+  walk(48);
+  assert.ok(travel(w, 2));
+  assert.equal(w.y, 460);
+  assert.ok(travel(w, tower));
+  assert.ok(w.bells.every((b) => b.taken));
+});
+test("retraining stows a restricted weapon without losing it or duplicating it", () => {
+  const p = profile("Kit", 1);
+  p.level = 6;
+  const bow = stock(p, 1)[0];
+  add(p, bow);
+  assert.ok(equip(p, 1));
+  const w = create(p);
+  setup(w, 9);
+  w.x = schools[0].door;
+  door(w);
+  w.x = trainerX;
+  assert.ok(train(w));
+  assert.equal(p.gear[0], 0);
+  assert.equal(p.bag[1], bow);
+  assert.ok(!equip(p, 1));
+  assert.deepEqual(parse(JSON.stringify(p)), p);
+});
+test("a full vault or bag refuses transfers without changing either side", () => {
+  const p = profile();
+  const vault = Array.from({ length: 60 }, () => loot(p, 12));
+  while (p.bag.length < 40) add(p, loot(p, 1));
+  const state = JSON.stringify([p, vault]);
+  assert.equal(transfer(p, vault, 1, true), false);
+  assert.equal(transfer(p, vault, 0, false), false);
+  assert.equal(JSON.stringify([p, vault]), state);
 });

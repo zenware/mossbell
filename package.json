@@ -5,6 +5,7 @@
   "scripts": {
     "build": "tsc --noEmit && node build.mjs",
     "test": "node --test test.mjs",
+    "pace": "node pace.mjs",
     "serve": "python3 -m http.server 8080"
   },
   "devDependencies": {

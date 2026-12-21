@@ -1,4 +1,4 @@
-# Mossbell 0.4
+# Mossbell 0.5
 
 [Play The Bellkeeper’s Trail](https://zenware.github.io/mossbell/)
 
@@ -8,7 +8,7 @@ A solo browser action RPG. Start as a Traveler in Willowbell. You can fight with
 
 Walk out of Willowbell through one of three portals. Every road works in both directions. You arrive beside the return gate, so you can turn around immediately. The map records places you’ve visited and marks unknown exits. Suggested levels are optional.
 
-Four towns along the roads have trainers. Explore buildings and talk to the people inside. You can decline training or switch classes for free later. Your weapon adapts, skill ranks are refunded and other progress stays with you.
+Training opens at level 3. Four towns along the roads have trainers. Explore buildings and talk to the people inside. You can decline training or switch classes for free later. Switching refunds skill ranks and removes incompatible weapons from active use. You keep the items.
 
 Towns heal you on arrival. A road cart charges 500 GP per trip between towns you’ve already visited. Walking is free.
 
@@ -17,7 +17,7 @@ Towns heal you on arrival. A road cart charges 500 GP per trip between towns you
 | Action | Touch | Keyboard |
 | --- | --- | --- |
 | Move | Left / right | A / D or arrow keys |
-| Climb | Hold up at a ladder, down to descend | W / S |
+| Climb | Hold up or down on a rope or ladder | W / S |
 | Jump | Hold ↑ on the right for height, press again in the air | Space |
 | Drop through | Hold down and jump | S + Space |
 | Attack | Hold crossed swords | X or J |
@@ -30,20 +30,40 @@ Towns heal you on arrival. A road cart charges 500 GP per trip between towns you
 Health, energy and experience run from top to bottom. Skills use 12, 20 or 35 energy, which regenerates automatically. Menu includes automatic basic attacks, left-handed mode, sound, and FPS and simulation timing.
 
 - Knight charges, stuns and hits groups. Ranger fires from range and backflips. Mage blinks and freezes. Rogue moves quickly and can ambush foes.
-- Collect bells for healing and XP. Earn three attribute points and one skill rank per level up to level 20. Spend or reset points in Build.
-- Claim optional rewards in Quests. After eight kills, equip the boots in Bag. Follow gold sparks over the third platform with three full jumps, timing the next jump at each apex.
-- Fern sells gear in Willowbell. Equip or sell loot in Bag. Weapon materials change with power. Rarity is separate.
+- Find the local quest giver in each town. Accept the hunt, defeat the named animals on the specified trail and return for your reward. Check Quests for progress.
+- The first town’s Cloud boots grant an extra jump. Look for gold sparks above the middle of each trail. Explore high places to discover the hidden Belltower. Only that map contains collectible bells.
+- Any class can find any weapon. Swords, bows, staves and daggers require the corresponding class. Weapon cores work with every fighting style. Check Bag for level requirements, material and rarity.
+- Outfitting shops sell plain equipment. Each training town stocks only its own specialty weapon. Monsters can drop stronger equipment with perks.
 - Step out of the marked area while a spider winds up or a sprout tunnels. Their target stays fixed.
 - Coins and gear need to land before pickup. A full bag leaves gear on the ground. Loose drops stay when you backtrack, but disappear on reload or character change.
 - Defeat the Cap King and Sky Warden and collect the royal reward. The world stays open afterward.
 
+## Building a character
+
+Earn three attribute points and one skill rank per level up to level 20. Build shows the current class’s bonuses and lets you reset for free. Skill ranks accumulate before training.
+
+| Attribute | Effect |
+| --- | --- |
+| Strength | Health and physical attack, strongest for Knights |
+| Dexterity | Critical chance and physical attack, strongest for Rangers and Rogues |
+| Intelligence | Mage attack and energy regeneration for everyone |
+| Vitality | Four health per point |
+| Agility | Movement and basic attack speed |
+| Luck | Critical damage and chance of higher rarity |
+
 ## Saves
+
+All three local characters share a 60-item bank. Visit any banker to deposit unworn gear or withdraw items. Remove worn gear in Bag first. Bank transfers save the character and vault together. Use one active tab per browser profile. Individual character exports exclude the shared bank.
+
+Old v0.2–0.4 saves load automatically. Old weapons become universal cores and old Power points are refunded. Previous bell counts do not count toward the tower.
 
 Three versioned localStorage slots per browser and origin. Progress saves periodically, on menu open, on travel and when leaving the page. Reloading starts you at the area entrance with fresh health and enemies. Use **Menu → Export save** for backups or to move devices. **Import save** on the title screen uses an empty slot. Private browsing or clearing site data can erase local progress. There is no server, account or multiplayer.
 
 ## Development
 
 Use Node 24 and npm. Run `npm ci`, `npm test`, then `npm run build`. Open index.html directly or run `npm run serve` with Python 3 and visit http://localhost:8080. Commit the rebuilt index.html alongside source changes. GitHub Pages serves the root of main.
+
+Run `npm run pace` for four seeded level 1–20 playthroughs or `node pace.mjs 1` for the Ranger route alone. The script runs actual movement, combat, hit pauses, drops, spending, travel, training and death recovery at 60 ticks per simulated second without rendering. It asserts 30–60 minutes per route. These are continuous hunting runs with no menus, side quests or tower bonus. They measure a repeatable baseline, not human playtime.
 
 - src/world.ts runs the fixed 60 Hz simulation, including enemy behavior, movement, combat and routes.
 - src/profile.ts holds character progression, seeded loot and save validation.

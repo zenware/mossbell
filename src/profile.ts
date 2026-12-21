@@ -43,11 +43,74 @@ export const skills = [
   ],
 ];
 export const slots = ["Weapon", "Coat", "Boots", "Charm"];
-export const stats = ["Power", "Vitality", "Agility", "Luck"];
+export const stats = [
+  "Strength",
+  "Vitality",
+  "Agility",
+  "Luck",
+  "Dexterity",
+  "Intelligence",
+];
 export const perks = ["Extra jump", "Life steal", "Swift", "Double gold"];
 export const rarities = ["Plain", "Fine", "Rare", "Mythic"];
 export const hues = ["#d6e2ee", "#6aeab1", "#7accff", "#f1acff"];
-export type Item = { slot: number; tier: number; power: number; perk: number };
+export type Item = {
+  slot: number;
+  tier: number;
+  power: number;
+  perk: number;
+  weapon?: number;
+  minLevel?: number;
+};
+export const trainingLevel = 3;
+export function requirement(it: Item) {
+  return (
+    (it.weapon === undefined ? "All classes" : jobs[it.weapon]) +
+    " · Lv " +
+    (it.minLevel ?? 1)
+  );
+}
+export function usable(p: Profile, it: Item) {
+  return (
+    p.level >= (it.minLevel ?? 1) &&
+    (it.weapon === undefined || it.weapon === p.job)
+  );
+}
+export function equip(p: Profile, i: number) {
+  const it = p.bag[i];
+  if (!it || !usable(p, it)) return false;
+  p.gear[it.slot] = i;
+  return true;
+}
+export function stock(p: Profile, specialty?: number): Item[] {
+  const level = Math.min(15, Math.floor(p.level / 3) * 3);
+  return [0, 1, 2, 3].map((slot) => ({
+    slot,
+    tier: 0,
+    power: 1 + level / 3,
+    perk: -1,
+    minLevel: Math.max(1, level),
+    ...(slot === 0 && specialty !== undefined
+      ? { weapon: specialty, minLevel: Math.max(trainingLevel, level) }
+      : {}),
+  }));
+}
+export function transfer(
+  p: Profile,
+  bank: Item[],
+  i: number,
+  deposit: boolean,
+) {
+  if (deposit) {
+    if (!p.bag[i] || p.gear.includes(i) || bank.length >= 60) return false;
+    bank.push(remove(p, i));
+  } else {
+    if (!bank[i] || p.bag.length >= 40) return false;
+    p.bag.push(bank.splice(i, 1)[0]);
+  }
+  return true;
+}
+
 // Material follows weapon strength, independently of the rolled rarity.
 export const metals = ["Copper", "Iron", "Steel", "Moonsteel", "Sunforged"];
 export const metalColors = [
@@ -60,15 +123,15 @@ export const metalColors = [
 export function material(power: number) {
   return power < 3 ? 0 : power < 5 ? 1 : power < 8 ? 2 : power < 12 ? 3 : 4;
 }
-export function itemName(job: number, it: Item) {
+export function itemName(it: Item) {
   const type = material(it.power);
   const weapon = [
     metals[type] + " sword",
     ["Ash", "Yew", "Ironwood", "Moonwood", "Sunwood"][type] + " bow",
     ["Amber", "Jade", "Crystal", "Moonstone", "Sunstone"][type] + " staff",
     metals[type] + " daggers",
-    metals[type] + " blade",
-  ][job];
+    metals[type] + " weapon core",
+  ][it.weapon ?? traveler];
   return (
     rarities[it.tier] +
     " " +
@@ -95,14 +158,16 @@ export function profile(name = "Pip", job = traveler) {
     level: 1,
     xp: 0,
     coins: 15,
-    stats: [0, 0, 0, 0],
+    stats: [0, 0, 0, 0, 0, 0],
     skills: [0, 0, 0],
     kills: 0,
     visited: 1,
     bosses: 0,
     quests: 0,
     secrets: 0,
-    bells: Array<number>(9).fill(0),
+    chimes: 0,
+    rang: false,
+    contracts: [-1, -1, -1, -1, -1],
     bag: [{ slot: 0, power: 1, tier: 0, perk: -1 }] as Item[],
     gear: [0, -1, -1, -1],
     seed: 47 + job,
@@ -116,8 +181,15 @@ export function random(p: Profile) {
 export function loot(p: Profile, level: number, rare = false): Item {
   const r = random(p) + p.stats[3] * 0.002;
   const tier = r > 0.97 ? 3 : rare || r > 0.8 ? 2 : r > 0.45 ? 1 : 0;
+  const slot = Math.floor(random(p) * 4);
+  const weapon = slot === 0 ? Math.floor(random(p) * 5) : traveler;
   return {
-    slot: Math.floor(random(p) * 4),
+    slot,
+    ...(weapon < traveler ? { weapon } : {}),
+    minLevel: Math.min(
+      20,
+      Math.max(weapon < traveler ? trainingLevel : 1, level - 2 + tier),
+    ),
     tier,
     power: 1 + Math.floor(level / 3) + tier * 2,
     perk: tier >= 2 ? Math.floor(random(p) * 4) : -1,
@@ -137,8 +209,12 @@ export function value(it: Item) {
 export function sell(p: Profile, n: number) {
   if (!p.bag[n] || p.gear.includes(n)) return;
   p.coins += value(p.bag[n]);
-  p.bag.splice(n, 1);
+  remove(p, n);
+}
+function remove(p: Profile, n: number) {
+  const [item] = p.bag.splice(n, 1);
   p.gear = p.gear.map((i) => (i > n ? i - 1 : i));
+  return item;
 }
 export function perk(p: Profile, id: number) {
   return p.gear.some((i) => p.bag[i]?.perk === id);
@@ -148,14 +224,44 @@ export function power(p: Profile, slot: number) {
 }
 export function maxHP(p: Profile) {
   return (
-    (p.job === 0 ? 74 : 56) + p.level * 6 + p.stats[1] * 4 + power(p, 1) * 5
+    (p.job === 0 ? 74 : 56) +
+    p.level * 6 +
+    p.stats[0] +
+    p.stats[1] * 4 +
+    power(p, 1) * 5
   );
 }
+// STR, DEX, INT per class. Only one rounding step after adding secondary stats.
+const weights = [
+  [1, 0.45, 0],
+  [0.25, 1, 0],
+  [0, 0, 1.15],
+  [0.4, 0.9, 0],
+  [0.65, 0.65, 0],
+];
+export function statHints(p: Profile) {
+  const [str, dex, int] = weights[p.job];
+  const bonus = (a: number) => (a ? "+" + a + " attack · " : "");
+  return [
+    bonus(str) + "+1 HP",
+    "+4 HP",
+    "Run speed · faster basics",
+    "+1.5% crit damage · loot",
+    bonus(dex) + "+0.6% crit chance",
+    bonus(int) + "+0.48 energy/s",
+  ];
+}
 export function attack(p: Profile) {
-  return 7 + p.level * 2 + p.stats[0] + power(p, 0) * 2;
+  const [str, dex, int] = weights[p.job];
+  return (
+    7 +
+    p.level * 2 +
+    Math.floor(str * p.stats[0] + dex * p.stats[4] + int * p.stats[5]) +
+    power(p, 0) * 2
+  );
 }
 export function need(p: Profile) {
-  return 45 + p.level * 15;
+  return 80 + 85 * p.level + 27 * p.level * p.level;
 }
 export function xp(p: Profile, n: number) {
   const old = p.level;
@@ -173,11 +279,29 @@ export function points(p: Profile, skill: boolean) {
     (skill ? p.skills : p.stats).reduce((a, b) => a + b, 0)
   );
 }
-export function total(p: Profile) {
-  return p.bells.reduce(
-    (n, m) => n + m.toString(2).replaceAll("0", "").length,
-    0,
-  );
+export function validateItem(it: Item): Item {
+  const { slot, tier, power, perk, weapon, minLevel } = it;
+  function range(n: number, low: number, high: number) {
+    if (!Number.isInteger(n) || n < low || n > high)
+      throw Error("Invalid item");
+  }
+  range(slot, 0, 3);
+  range(tier, 0, 3);
+  range(power, 1, 30);
+  range(perk, -1, 3);
+  if (weapon !== undefined) {
+    range(slot, 0, 0);
+    range(weapon, 0, 3);
+  }
+  if (minLevel !== undefined) range(minLevel, 1, 20);
+  return {
+    slot,
+    tier,
+    power,
+    perk,
+    ...(weapon !== undefined ? { weapon } : {}),
+    ...(minLevel !== undefined ? { minLevel } : {}),
+  };
 }
 export function parse(raw: string): Profile {
   const a = JSON.parse(raw);
@@ -200,14 +324,14 @@ export function parse(raw: string): Profile {
     fur: 5,
     kind: 5,
     scarf: 4,
-    stage: 12,
+    stage: 13,
     level: 20,
-    xp: 344,
+    xp: 1000000,
     coins: 1e12,
     kills: 1e12,
-    visited: 8191,
+    visited: 16383,
     bosses: 3,
-    quests: 7,
+    quests: 255,
     secrets: 511,
     seed: 2147483646,
   };
@@ -223,14 +347,25 @@ export function parse(raw: string): Profile {
       p.visited & (1 << p.stage),
   );
   check(Array.isArray(a.bag) && a.bag.length <= 40);
-  p.bag = a.bag.map(({ slot, tier, power, perk }: Item) => {
-    int(slot, 3);
-    int(tier, 3);
-    int(power, 30, 1);
-    int(perk, 3, -1);
-    return { slot, tier, power, perk };
-  });
-  for (const k of ["stats", "skills", "gear", "bells"] as const) {
+  p.bag = a.bag.map(validateItem);
+  if (a.stats?.length === 4) {
+    int(a.stats[0], 57);
+    check(
+      a.stats.reduce((n: number, v: number) => n + v, 0) <= 3 * (p.level - 1),
+    );
+    a.stats = [0, ...a.stats.slice(1), 0, 0];
+  } else {
+    int(a.chimes, 255);
+    p.chimes = a.chimes;
+    check(typeof a.rang === "boolean");
+    p.rang = a.rang;
+    check(Array.isArray(a.contracts) && a.contracts.length === 5);
+    p.contracts = a.contracts.map((n: number) => {
+      int(n, 100, -1);
+      return n;
+    });
+  }
+  for (const k of ["stats", "skills", "gear"] as const) {
     check(Array.isArray(a[k]) && a[k].length === p[k].length);
     p[k] = a[k].map((v: number, i: number) => {
       int(
@@ -238,7 +373,8 @@ export function parse(raw: string): Profile {
         k === "gear" ? p.bag.length - 1 : k === "skills" ? 10 : 63,
         k === "gear" ? -1 : 0,
       );
-      if (k === "gear" && v !== -1) check(p.bag[v].slot === i);
+      if (k === "gear" && v !== -1)
+        check(p.bag[v].slot === i && usable(p, p.bag[v]));
       return v;
     });
   }

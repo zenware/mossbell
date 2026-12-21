@@ -10,11 +10,13 @@ import {
   warningTicks,
   strikeEnd,
   beasts,
-  merchant,
-  elder,
+  towns,
+  residents,
+  tower,
 } from "./world.ts";
 import {
   type Profile,
+  profile,
   jobs,
   traveler,
   colors,
@@ -60,7 +62,7 @@ function pine(x: number, y: number, h: number, col: string) {
       box(x - w, y - h + j * h * 0.16 + k, 2 * w + 1, 2, col);
     }
 }
-function tower(x: number, y: number, h: number, r: number) {
+function turret(x: number, y: number, h: number, r: number) {
   box(x - r, y, 2 * r, h, "#9e94b2");
   box(x - r, y, r + 3, h, "#fff2cc");
   box(x - r, y, 2 * r, 4, "#ce8692");
@@ -104,6 +106,24 @@ function terrain(x: number, y: number, w: number, h: number) {
     c.fillStyle = shade;
     c.fillRect(x, y, w, h);
   }
+  const trim = (
+    {
+      3: ["#815748", "#edb577"],
+      4: ["#b0633e", "#ffdf83"],
+      5: ["#207080", "#75efe0"],
+      6: ["#405782", "#83deff"],
+      7: ["#71556e", "#e3adae"],
+      8: ["#ac86a7", "#fff5cf"],
+      13: ["#674063", "#ffaa5a"],
+    } as Record<number, string[]>
+  )[stage];
+  if (trim) {
+    box(x, y, w, 9, trim[0]);
+    box(x, y - 2, w, 4, trim[1]);
+    for (let dx = 2; dx < w - 11; dx += 17)
+      box(x + dx, y + 4, 12, 2, "#ffffff55");
+    return;
+  }
   for (let j = 0; j < w; j += 5) {
     const a = x + j,
       b = 4 + rnd(7);
@@ -125,12 +145,13 @@ function terrain(x: number, y: number, w: number, h: number) {
     }
   }
 }
-function layer(width: number, paint: () => void) {
+function layer(width: number, paint: () => void, extra = 0) {
   const target = document.createElement("canvas");
   target.width = width;
-  target.height = H;
+  target.height = H + extra;
   const old = c;
   c = target.getContext("2d")!;
+  c.translate(0, extra);
   paint();
   c = old;
   return target;
@@ -204,16 +225,83 @@ function landmarks() {
         }
       }
     }
-    if (stage === 4 || stage === 1)
+    if (stage === 4) {
+      oval(x, G, 195, 90 + rnd(42), "#c06a58");
+      oval(x + 90, G, 190, 77, "#ef9a4a");
+      for (let i = 0; i < 3; i++) {
+        const a = x + rnd(145);
+        box(a, G - 61, 11, 61, "#368277");
+        box(a - 13, G - 34, 29, 7, "#368277");
+        box(a - 13, G - 48, 7, 17, "#368277");
+        box(a + 12, G - 43, 7, 16, "#368277");
+        oval(a + 5, G - 62, 7, 5, "#ff7670");
+      }
+    }
+    if (stage === 5) {
+      box(x - 120, G - 46, 240, 46, "#287d93");
+      for (let j = 0; j < 40; j++) {
+        const a = x - 117 + rnd(235);
+        box(a, G - rnd(45), 12, 1, "#84e6db");
+        if (j % 4 === 0) {
+          box(a, G - 56, 2, 56, "#325c64");
+          oval(a, G - 56, 3, 9, "#ebad69");
+        }
+      }
+    }
+    if (stage === 1)
       for (let i = 0; i < 30; i++) {
         const a = x + rnd(95) - 45,
           b = G - 63 - rnd(75);
-        oval(a, b, 18, 13, stage === 4 ? "#c45178" : "#d9783c");
-        oval(a, b - 7, 16, 9, stage === 4 ? "#ff97ad" : "#ffbe49");
+        oval(a, b, 18, 13, "#d9783c");
+        oval(a, b - 7, 16, 9, "#ffbe49");
       }
   }
 }
 
+function altitude() {
+  return stage === tower ? 818 : stage === 2 ? 540 : 0;
+}
+function highlands() {
+  if (stage === 2) {
+    for (let x = 65; x < 1550; x += 158) {
+      box(x - 29, G - 550, 58, 550, "#392d49");
+      box(x - 20, G - 550, 17, 550, "#654158");
+      for (let h = 92; h < 565; h += 92) {
+        const y = G - h;
+        for (let i = 0; i < 9; i++) {
+          const a = x + rnd(160) - 80,
+            b = y + rnd(34);
+          oval(a, b, 46, 23, "#164852");
+          oval(a, b - 11, 38, 19, "#23735c");
+          oval(a, b - 18, 30, 13, "#398c5a");
+        }
+        for (let i = 0; i < 5; i++)
+          box(x + rnd(140) - 70, y + 15, 2, 22 + rnd(47), "#529f68");
+      }
+    }
+  }
+  if (stage === tower) {
+    box(0, G - 815, 500, 815, "#282644");
+    for (let y = G - 16; y > G - 816; y -= 16)
+      for (let x = 0; x < 500; x += 37)
+        box(x + (y % 32 ? 0 : 18), y, 35, 14, "#423559");
+    for (let y = G - 132; y > G - 830; y -= 170)
+      for (const x of [92, 260, 428]) {
+        oval(x, y, 36, 38, ink);
+        box(x - 36, y, 73, 102, ink);
+        oval(x, y, 29, 30, "#836fbe");
+        box(x - 29, y, 59, 96, "#836fbe");
+        for (let i = 0; i < 15; i++) star(x + rnd(50) - 25, y + rnd(88), 1);
+        box(x - 29, y + 38, 59, 50, "#da90a2");
+        box(x - 2, y - 30, 5, 126, ink);
+        box(x - 29, y + 22, 59, 5, ink);
+      }
+    for (const x of [14, 470]) {
+      box(x, G - 805, 15, 805, ink);
+      box(x + 4, G - 805, 4, 805, gold);
+    }
+  }
+}
 function scenery(w: World) {
   stage = w.stage;
   camera = 0;
@@ -253,9 +341,9 @@ function scenery(w: World) {
       }
     }
     for (let i = 140; i < W + 400; i += 287) {
-      tower(i, G - 119, 116, 12);
-      tower(i - 22, G - 92, 88, 8);
-      tower(i + 18, G - 78, 75, 10);
+      turret(i, G - 119, 116, 12);
+      turret(i - 22, G - 92, 88, 8);
+      turret(i + 18, G - 78, 75, 10);
     }
     for (let i = 0; i < W + 400; i += 5)
       pine(i, G, 39 + rnd(26) + Math.round(15 * Math.sin(i / 46)), "#5095a7");
@@ -265,26 +353,32 @@ function scenery(w: World) {
       pine(i, G + 6, 23 + rnd(28), "#317e7f");
     for (let i = 0; i < W + 950; i += 23)
       oval(i, G, 18, 12 + rnd(14), "#245b62");
-    if (stage < 6) for (let i = 8; i < W + 1050; i += 330) tree(i, G);
+    if (stage < 4) for (let i = 8; i < W + 1050; i += 330) tree(i, G);
     landmarks();
   });
-  ground = layer(end + 90, () => {
-    for (const [a, b, y] of w.ledges)
-      terrain(a, G - y, b - a, y ? 19 : H - G + 5);
-    for (let i = 0; i < 45; i++) {
-      const x = rnd(end);
-      box(x, G - 7, 4, 5, cream);
-      oval(x + 2, G - 8, 5, 3, "#b33253");
-      oval(x + 2, G - 10, 4, 2, "#ff6951");
-      box(x, G - 11, 2, 2, cream);
-    }
-    box(122, G - 30, 4, 29, "#644052");
-    box(110, G - 29, 28, 15, ink);
-    box(111, G - 28, 26, 12, "#bb7045");
-    box(112, G - 28, 24, 2, "#ffc477");
-    box(116, G - 23, 13, 3, cream);
-    for (let k = 0; k < 5; k++) box(126 + k, G - 26 + k, 1, 9 - 2 * k, cream);
-  });
+  ground = layer(
+    end + 90,
+    () => {
+      highlands();
+      for (const [a, b, y] of w.ledges)
+        terrain(a, G - y, b - a, y ? 19 : H - G + 5);
+      if (stage < 3)
+        for (let i = 0; i < 45; i++) {
+          const x = rnd(end);
+          box(x, G - 7, 4, 5, cream);
+          oval(x + 2, G - 8, 5, 3, "#b33253");
+          oval(x + 2, G - 10, 4, 2, "#ff6951");
+          box(x, G - 11, 2, 2, cream);
+        }
+      box(122, G - 30, 4, 29, "#644052");
+      box(110, G - 29, 28, 15, ink);
+      box(111, G - 28, 26, 12, "#bb7045");
+      box(112, G - 28, 24, 2, "#ffc477");
+      box(116, G - 23, 13, 3, cream);
+      for (let k = 0; k < 5; k++) box(126 + k, G - 26 + k, 1, 9 - 2 * k, cream);
+    },
+    altitude(),
+  );
 }
 export function resize() {
   const scale = Math.max(1, Math.min(innerWidth / 238, innerHeight / 278));
@@ -424,7 +518,7 @@ function hero(w: World) {
     );
   if (p.kind === 2 || p.kind === 5) {
     oval(-17, -5, 10, 5, ink);
-    oval(-17, -5, 9, 4, pal.w);
+    oval(-17, -5, 9, 4, colors[p.fur]);
     box(-24, -8, 4, 7, p.kind === 2 ? cream : ink);
   }
   c.drawImage(cat, -26, -52);
@@ -483,7 +577,9 @@ export function draw(w: World) {
   );
   camera = changed ? dest : camera + (dest - camera) * 0.13;
   const cam = Math.round(camera);
-  const dy = Math.round(Math.max(0, w.y - G + 92));
+  const dy = Math.round(
+    Math.max(0, w.y - G + (stage === tower || stage === 2 ? 148 : 92)),
+  );
   c.drawImage(sky, 0, 0);
   c.drawImage(far, -Math.round(cam * 0.22), (dy * 0.15) | 0);
   c.drawImage(near, -Math.round(cam * 0.56), (dy * 0.55) | 0);
@@ -494,16 +590,24 @@ export function draw(w: World) {
   }
   c.save();
   c.translate(-cam, dy);
-  c.drawImage(ground, 0, 0);
-  for (const [l, , h] of w.ledges.slice(1)) {
-    for (const a of [l + 8, l + 19]) box(a, G - h, 3, h, "#74404a");
-    for (let n = 3; n < h; n += 7) box(l + 9, G - h + n, 12, 2, "#ecad67");
+  c.drawImage(ground, 0, -altitude());
+  for (const { x, top, base, rope } of w.climbs) {
+    if (rope) {
+      box(x - 2, G - top - 5, 5, top - base + 5, ink);
+      box(x - 1, G - top - 5, 3, top - base + 5, "#fabc67");
+      for (let i = 0; i < top - base; i += 10)
+        box(x - 3, G - top + i, 7, 3, cream);
+    } else {
+      for (const a of [x - 6, x + 5])
+        box(a, G - top - 5, 3, top - base + 5, "#784341");
+      for (let n = 0; n < top - base; n += 7)
+        box(x - 6, G - top + n, 14, 2, "#ffcf89");
+    }
   }
   if (!stage) {
-    for (const [x, col, name] of [
-      [merchant, "#b54551", "Fern · Shop"],
-      [elder, "#206873", "Pipkin · Quests"],
-    ] as const) {
+    for (const { x, role } of residents(0)) {
+      const col =
+        role === "Shop" ? "#b54551" : role === "Bank" ? "#505199" : "#206873";
       box(x - 54, G - 75, 108, 73, ink);
       box(x - 51, G - 72, 102, 67, "#f6bc78");
       for (let i = 0; i < 22; i++)
@@ -516,11 +620,25 @@ export function draw(w: World) {
         box(x + q + 8, G - 44, 2, 18, ink);
       }
       box(x - 16, G - 49, 32, 47, ink);
-      oval(x, G - 17, 13, 16, col);
-      oval(x, G - 33, 14, 12, cream);
-      for (const a of [-6, 5]) box(x + a, G - 36, 3, 5, ink);
-      label(name, x, G - 104);
     }
+    villagers(w);
+  } else if (stage === tower) {
+    const y = G - 680;
+    c.save();
+    c.translate(370, y - 78);
+    c.rotate(Math.sin(w.t * 0.07) * (w.p.rang ? 0.35 : 0.05));
+    box(-2, -32, 4, 35, gold);
+    oval(0, 39, 7, 7, gold);
+    for (let i = 0; i < 36; i++) {
+      const r = 12 + Math.floor((i * i) / 115);
+      box(-r, i, r * 2, 2, ink);
+      box(-r + 2, i, r * 2 - 4, 2, w.p.rang ? cream : "#ffac38");
+      box(-r + 5, i, 4, 2, cream);
+    }
+    box(-26, 32, 52, 5, gold);
+    star(0, 16, 7, cream);
+    c.restore();
+    label(w.p.rang ? "Dawn chorus" : "Six chimes", 370, y - 91);
   } else {
     for (const [a, b, h] of w.clouds) {
       if (G - h + dy < -35) continue;
@@ -955,6 +1073,57 @@ function paintTown(w: World) {
     if (interior) box(125, G, 212, 4, accent);
   });
 }
+const faces = new Map<string, HTMLCanvasElement>();
+function actor(
+  w: World,
+  name: string,
+  x: number,
+  kind: number,
+  role: number,
+  master = false,
+) {
+  let face = faces.get(name);
+  if (!face) {
+    const p = profile(name, master ? w.stage - schoolStart : traveler);
+    p.kind = kind;
+    p.fur = (role + stage * 3) % colors.length;
+    p.scarf = (stage + role) % scarves.length;
+    face = portrait(p);
+    faces.set(name, face);
+  }
+  c.save();
+  c.translate(x, G);
+  if (master) c.scale(1.4, 1.4);
+  const bob = Math.round(Math.sin(w.t * 0.065 + x));
+  oval(0, -1, 18, 3, "#25183066");
+  for (const d of [-1, 1]) {
+    box(d * 6 - 4, -8, 9, 8, ink);
+    box(d * 6 - 3, -6, 7, 4, "#b76646");
+  }
+  c.drawImage(face, -26, -56 + bob);
+  if (master) {
+    const accent = school(w).color;
+    for (const d of [-1, 1]) {
+      star(d * 22, -36 + bob, 4, accent);
+      box(d * 17 - 4, -15, 9, 4, gold);
+    }
+    box(-10, -42 + bob, 20, 3, gold);
+    for (const a of [-9, 0, 8]) box(a, -46 + bob, 3, 6, gold);
+    star(0, -44 + bob, 4, accent);
+  }
+  c.restore();
+}
+function villagers(w: World) {
+  residents(w.stage).forEach(({ x, name, role, kind }, i) => {
+    actor(w, name, x, kind, i);
+    label(
+      name + " · " + role,
+      x,
+      G - (stage ? 62 : 105),
+      role === "Quests" ? gold : cream,
+    );
+  });
+}
 function drawTown(w: World) {
   if (interior !== w.inside || stage !== w.stage) {
     stage = w.stage;
@@ -979,30 +1148,9 @@ function drawTown(w: World) {
   c.drawImage(ground, 0, 0);
   if (interior) {
     const x = trainerX;
-    box(x - 13, G - 30, 27, 30, s.color);
-    box(x - 8, G - 24, 16, 23, ink);
-    oval(x, G - 34, 17, 15, ink);
-    oval(x, G - 35, 15, 13, cream);
-    for (const d of [-7, 4]) box(x + d, G - 37, 3, 6, ink);
-    if (job === 0) {
-      oval(x, G - 45, 19, 12, "#a3aec9");
-      box(x - 1, G - 46, 4, 12, ink);
-      box(x - 11, G - 43, 22, 4, ink);
-      box(x - 3, G - 68, 7, 12, s.color);
-    } else if (job === 1) {
-      oval(x, G - 47, 21, 6, "#477442");
-      oval(x + 7, G - 54, 11, 6, "#528948");
-      box(x - 14, G - 58, 3, 12, cream);
-    } else if (job === 2)
-      for (let i = 0; i < 23; i++)
-        box(x - i, G - 65 + i, i * 2 + 1, 1, "#6681cf");
-    else {
-      oval(x, G - 46, 18, 7, s.color);
-      box(x - 17, G - 47, 35, 3, ink);
-    }
-    if (job !== 0) star(x, G - 47, 4, gold);
-    label(s.teacher, x, G - 70);
-    label(jobs[job], x, G - 84, s.color);
+    actor(w, s.teacher, x, towns[job + 1].kind, job + 1, true);
+    label(s.teacher, x, G - 87);
+    label(jobs[job], x, G - 101, s.color);
   } else {
     for (let i = 0; i < 64; i++) {
       const a = cam + ((i * 113.13 + w.t * 0.18) % W);
@@ -1018,6 +1166,7 @@ function drawTown(w: World) {
       else if (job === 3) box(a, G - 3 - ((i * 17) % 55), 4, 1, "#ffeca766");
     }
     roads(w);
+    villagers(w);
   }
   hero(w);
   for (const a of particles) star(a.x, G - a.y, 1, a.color);
@@ -1025,7 +1174,9 @@ function drawTown(w: World) {
 }
 function roads(w: World) {
   if (w.inside) return;
-  for (const { x, to } of gates[w.stage]) {
+  for (const { x, to, y = 0 } of gates[w.stage]) {
+    c.save();
+    c.translate(0, -y);
     const seen = !!(w.p.visited & (1 << to));
     const color = seen ? "#7fffe9" : "#ffcd77";
     oval(x, G - 25, 20, 28, ink);
@@ -1045,6 +1196,7 @@ function roads(w: World) {
       star(a, G - 60, 4, color);
     }
     label(seen ? areas[to] : "?", x, G - 71, color);
+    c.restore();
   }
   if (w.level) return;
   const x = cartX(w.stage);
@@ -1076,7 +1228,21 @@ function drops(w: World) {
       box(x - 8, y - 10, 17, 17, ink);
       box(x - 6, y - 8, 13, 13, color);
       box(x - 4, y - 6, 9, 9, "#4a2e53");
-      if (d.item.slot === 0) {
+      if (d.item.slot === 0 && d.item.weapon === undefined) {
+        star(x, y - 2, 5, metalColors[material(d.item.power)]);
+      } else if (d.item.weapon === 1) {
+        for (let i = -5; i <= 5; i++)
+          box(x + 2 - Math.floor((i * i) / 6), y - 2 + i, 2, 1, gold);
+        box(x - 3, y - 7, 1, 11, cream);
+        box(x - 5, y - 2, 11, 1, cream);
+      } else if (d.item.weapon === 2) {
+        box(x - 1, y - 6, 2, 10, gold);
+        star(x, y - 6, 4, "#ebb2ff");
+      } else if (d.item.weapon === 3) {
+        for (let i = 0; i < 8; i++)
+          for (const a of [-3, 2])
+            box(x + a - 2 + i * 0.7, y + 2 - i, 2, 2, cream);
+      } else if (d.item.slot === 0) {
         for (let i = 0; i < 10; i++)
           box(x - 5 + i, y + 2 - i, 2, 2, metalColors[material(d.item.power)]);
         for (let i = 0; i < 5; i++) box(x - 5 + i, y - 3 + i, 2, 2, gold);

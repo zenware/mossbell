@@ -14,9 +14,13 @@ import {
   door,
   train,
   levels,
-  merchant,
-  elder,
-  quests,
+  beasts,
+  towns,
+  contact,
+  contract,
+  tower,
+  summit,
+  ring,
   claim,
   create,
   step,
@@ -46,7 +50,14 @@ import {
   attack,
   need,
   points,
-  total,
+  transfer,
+  equip,
+  usable,
+  requirement,
+  statHints,
+  trainingLevel,
+  stock,
+  validateItem,
 } from "./profile.ts";
 import { draw, resize, particles, floats, rings, portrait } from "./art.ts";
 import { enable, music, chime, unlock } from "./sound.ts";
@@ -74,23 +85,63 @@ let jump = false,
   auto = false,
   mirror = false,
   storageOK = true;
-function read(i: number): Profile | null {
+// A bank transfer and its character update commit in one localStorage write.
+// Keep old slots untouched for migration. Reject stale writers from other tabs.
+const bookKey = "mossbell.book.1";
+let snapshot: string | null = null;
+let book: { slots: (string | null)[]; bank: Item[] } = {
+  slots: [null, null, null],
+  bank: [],
+};
+function loadBook() {
   try {
-    const raw = localStorage.getItem(saves[i]);
-    return raw ? parse(raw) : null;
+    snapshot = localStorage.getItem(bookKey);
+    if (snapshot === null)
+      book = { slots: saves.map((k) => localStorage.getItem(k)), bank: [] };
+    else {
+      const data = JSON.parse(snapshot);
+      if (
+        !Array.isArray(data.slots) ||
+        data.slots.length !== 3 ||
+        !Array.isArray(data.bank) ||
+        data.bank.length > 60
+      )
+        throw Error();
+      book = { slots: data.slots, bank: data.bank.map(validateItem) };
+    }
+    storageOK = true;
   } catch {
     storageOK = false;
+  }
+}
+function read(i: number): Profile | null {
+  try {
+    const raw = book.slots[i];
+    return raw ? parse(raw) : null;
+  } catch {
+    // An unreadable slot must not disable saves in the other slots.
     return null;
   }
 }
-function save() {
-  if (slot < 0) return;
+function write(raw: string | null, bank = book.bank) {
+  if (slot < 0 || !storageOK) return false;
   try {
-    localStorage.setItem(saves[slot], JSON.stringify(p));
+    if (localStorage.getItem(bookKey) !== snapshot) throw Error();
+    const slots = book.slots.slice();
+    slots[slot] = raw;
+    const next = JSON.stringify({ slots, bank });
+    localStorage.setItem(bookKey, next);
+    snapshot = next;
+    book = { slots, bank };
+    return true;
   } catch {
     storageOK = false;
-    toast("Local save unavailable · export before leaving");
+    toast("Save changed or unavailable · export before reloading");
+    return false;
   }
+}
+function save() {
+  return write(JSON.stringify(p));
 }
 function toast(s: string) {
   el("toast").textContent = s;
@@ -138,13 +189,20 @@ function start(i: number, a: Profile) {
   resetFX();
   draw(w);
   close();
-  if (!w.stage) toast("Walk right to explore the roads →");
+  if (!w.stage && !p.kills && p.contracts[0] < 0) {
+    toast("Find Pipkin to start a hunt →");
+    delay = 100;
+  }
 }
 function arrive() {
   resetFX();
   draw(w);
   close();
-  toast(areas[w.stage] + (w.level ? " · Lv " + w.level : " · Health restored"));
+  toast(
+    w.stage === tower
+      ? "Climb the tower · gather six chimes"
+      : areas[w.stage] + (w.level ? " · Lv " + w.level : " · Health restored"),
+  );
 }
 function close() {
   clean();
@@ -194,10 +252,20 @@ function portraits(items: (Profile | null)[]) {
   }
 }
 function home() {
+  loadBook();
   const items = saves.map((_, i) => read(i));
   let html =
     '<h1>Mossbell</h1><div class="kicker">The Bellkeeper’s Trail</div><div class="slots">';
   items.forEach((a, i) => {
+    if (!a && book.slots[i] !== null) {
+      html += button(
+        "Slot " + (i + 1) + " · Unreadable save",
+        () => {},
+        "tile",
+        true,
+      );
+      return;
+    }
     html += button(
       '<div data-cat="' +
         i +
@@ -231,15 +299,20 @@ function home() {
   });
   html +=
     "</div>" +
-    button("Import save", () => el("file").click(), "", items.every(Boolean));
+    button(
+      "Import save",
+      () => el("file").click(),
+      "",
+      book.slots.every((s) => s !== null),
+    );
   return (
     html +
     '<small style="margin-top:10px">' +
     (!storageOK
       ? "Storage unavailable or unreadable. Export before closing."
-      : items.every(Boolean)
+      : book.slots.every((s) => s !== null)
         ? "All slots full · manage in Menu"
-        : "Saved on this device · v0.4") +
+        : "Saved on this device · v0.5") +
     "</small>"
   );
 }
@@ -294,7 +367,7 @@ function creation() {
     swatches(colors, "fur") +
     "<small>Scarf</small>" +
     swatches(scarves, "scarf") +
-    "<p>Start as a Traveler. Explore beyond Willowbell to learn a class.</p>" +
+    "<p>Start as a Traveler. Reach level 3 and explore the roads to learn a class.</p>" +
     row(
       button(
         "Begin adventure",
@@ -305,7 +378,7 @@ function creation() {
             return;
           }
           try {
-            if (localStorage.getItem(saves[editing]) !== null) {
+            if (book.slots[editing] !== null) {
               alert("That slot contains a save. Choose a different slot.");
               show("Home");
               return;
@@ -328,16 +401,24 @@ function known(i: number) {
   return !!(p.visited & (1 << i));
 }
 function mapPage() {
-  const routes = gates[p.stage].slice().sort((a, b) => a.x - b.x);
+  const routes = gates[p.stage]
+    .filter((g) => g.to !== tower || known(tower))
+    .sort((a, b) => a.x - b.x);
   return (
     "<h2>" +
     areas[p.stage] +
     "</h2><small>Walk to a portal and press Enter or tap its prompt. You can return through the same gate.</small>" +
     routes
-      .map(({ x, to }) =>
+      .map(({ x, to, y }) =>
         tile(
           "<span>" +
-            (Math.abs(w.x - x) < 46 ? "Here" : x < w.x ? "← Left" : "Right →") +
+            (y && w.y < y - 38
+              ? "↑ Above"
+              : Math.abs(w.x - x) < 46
+                ? "Here"
+                : x < w.x
+                  ? "← Left"
+                  : "Right →") +
             "</span>" +
             (known(to) ? areas[to] : "Unexplored road"),
         ),
@@ -404,14 +485,16 @@ function trainer() {
     "</strong><p>" +
     skills[j][3] +
     "</p>" +
-    (same
-      ? "<p>You already train here.</p>"
-      : p.job === traveler
-        ? ""
-        : "<p>Changing class refunds your skill points. Your weapon adapts and you keep your progress.</p>") +
+    (p.level < trainingLevel
+      ? "<p>Come back at level " + trainingLevel + " to train.</p>"
+      : same
+        ? "<p>You already train here.</p>"
+        : p.job === traveler
+          ? ""
+          : "<p>Changing class refunds your skill points. Incompatible weapons return to your bag.</p>") +
     row(
       button("Leave hall", leaveHall) +
-        (same
+        (same || p.level < trainingLevel
           ? ""
           : button(
               (p.job === traveler ? "Become " : "Switch to ") + jobs[j],
@@ -439,7 +522,14 @@ function leaveHall() {
 }
 function interact() {
   const action = context();
-  if (action === "Enter" || action === "Exit") {
+  if (action === "Ring") {
+    if (!ring(w, fx)) toast("Gather six chimes to ring the summit bell");
+    else {
+      if (sound) chime("portal");
+      save();
+      hud();
+    }
+  } else if (action === "Enter" || action === "Exit") {
     door(w);
     resetFX();
     draw(w);
@@ -475,15 +565,13 @@ function build() {
                 ? i
                   ? "+12% damage per rank"
                   : "Faster cooldown"
-                : ["Attack", "Max health", "Run speed", "Crit and rare drops"][
-                    i
-                  ]) +
+                : statHints(p)[i]) +
               "</small></span>" +
               button(
                 "+",
                 () => {
                   a[i]++;
-                  if (!skill && i === 1) w.hp += 4;
+                  if (!skill) w.hp += i === 1 ? 4 : i === 0 ? 1 : 0;
                   show("Build");
                 },
                 "green",
@@ -530,7 +618,7 @@ function bag() {
     p.coins +
     " gold · " +
     p.bag.length +
-    "/40 items. Make space before picking up more gear.</p>" +
+    "/40 items. Weapon cores adapt to any class.</p>" +
     slots
       .map(
         (name, k) =>
@@ -545,22 +633,28 @@ function bag() {
                 '<span style="color:' +
                   hues[it.tier] +
                   '">' +
-                  itemName(p.job, it) +
+                  itemName(it) +
                   "<small>" +
                   effect(it) +
+                  " · " +
+                  requirement(it) +
                   "</small></span>" +
                   button(
                     on ? "Worn" : "Equip",
                     () => {
-                      p.gear[k] = i;
+                      equip(p, i);
                       w.hp = Math.min(w.hp, maxHP(p));
                       show("Bag");
                     },
                     on ? "on" : "green",
-                    on,
+                    on || !usable(p, it),
                   ) +
                   (on
-                    ? ""
+                    ? button("Remove", () => {
+                        p.gear[k] = -1;
+                        w.hp = Math.min(w.hp, maxHP(p));
+                        show("Bag");
+                      })
                     : button("Sell " + value(it), () => {
                         sell(p, i);
                         show("Bag");
@@ -572,29 +666,74 @@ function bag() {
       .join("<br>")
   );
 }
-function shop() {
-  const stock: Item[] = [0, 1, 2, 3].map((slot) => ({
-    slot,
-    tier: 1,
-    power: 2 + Math.floor(p.level / 3),
-    perk: -1,
-  }));
-  stock.push(
-    { slot: 2, tier: 2, power: 5, perk: 0 },
-    { slot: 0, tier: 2, power: 8, perk: 1 },
-  );
+function bank() {
+  const npc = contact(w);
+  if (npc?.role !== "Bank") return "";
+  if (!storageOK)
+    return "<p>Bank unavailable. Export your save and reload.</p>";
+  function line(it: Item, i: number, deposit: boolean) {
+    if (deposit && p.gear.includes(i)) return "";
+    return tile(
+      '<span style="color:' +
+        hues[it.tier] +
+        '">' +
+        itemName(it) +
+        "<small>" +
+        requirement(it) +
+        " · " +
+        effect(it) +
+        "</small></span>" +
+        button(
+          deposit ? "Deposit" : "Withdraw",
+          () => {
+            const next = parse(JSON.stringify(p)),
+              vault = book.bank.slice();
+            if (
+              transfer(next, vault, i, deposit) &&
+              write(JSON.stringify(next), vault)
+            )
+              p = w.p = next;
+            show("Bank");
+          },
+          "green",
+          deposit ? book.bank.length >= 60 : p.bag.length >= 40,
+        ),
+    );
+  }
   return (
-    "<h2>Fern’s outfitter</h2><p>“See gold dust above the middle of a trail? Jump from a high ledge there. Hold each jump to reach the cloud path.”</p><strong>" +
+    "<h2>" +
+    npc.name +
+    " · Shared bank</h2><small>All three characters in this browser share these items. Individual exports exclude the bank.</small><h3>Vault · " +
+    book.bank.length +
+    "/60</h3>" +
+    (book.bank.map((it, i) => line(it, i, false)).join("") || "<p>Empty</p>") +
+    "<h3>Bag · " +
+    p.bag.length +
+    "/40</h3>" +
+    (p.bag.map((it, i) => line(it, i, true)).join("") ||
+      "<p>Remove worn gear in Bag before depositing it.</p>")
+  );
+}
+function shop() {
+  const npc = contact(w);
+  if (npc?.role !== "Shop") return "";
+  const goods = stock(p, school(w) ? w.stage - schoolStart : undefined);
+  return (
+    "<h2>" +
+    npc.name +
+    "’s outfitter</h2><p>Plain equipment only. Hunt for rarer pieces with perks.</p><strong>" +
     p.coins +
     " gold · Equip purchases in Bag</strong>" +
-    stock
+    goods
       .map((it) => {
-        const price = it.tier === 2 ? 125 : value(it) * 2;
+        const price = value(it) * 2;
         return tile(
           "<span>" +
-            itemName(p.job, it) +
+            itemName(it) +
             "<small>" +
             effect(it) +
+            " · " +
+            requirement(it) +
             "</small></span>" +
             button(
               price + "g",
@@ -612,41 +751,79 @@ function shop() {
   );
 }
 function journal() {
+  const local = contact(w)?.role === "Quests";
   return (
-    "<h2>Pipkin’s requests</h2><p>" +
-    (p.bosses === 3
-      ? "“Listen! The bells of Willowbell are ringing again. The valley is yours to explore.”"
-      : "“Bring the bells back to Willowbell. They’ll sing again when both crowns fall.”") +
-    "</p><strong>" +
-    p.kills +
-    " kills · " +
-    total(p) +
-    "/48 bells · " +
-    ((p.bosses & 1) + (p.bosses >> 1)) +
-    "/2 crowns</strong>" +
-    quests(p)
-      .map((q, i) =>
-        tile(
+    "<h2>Town requests</h2>" +
+    towns
+      .map((t, i) => {
+        const n = p.contracts[i],
+          here = local && w.stage === t.stage;
+        if (!here && n < 0)
+          return known(t.stage)
+            ? "<p>" + areas[t.stage] + " · Speak to " + t.giver + "</p>"
+            : "";
+        const done = n > t.count;
+        return tile(
           "<span>" +
-            q.name +
+            t.name +
             "<small>" +
-            q.goal +
+            t.giver +
             " · " +
-            q.prize +
+            areas[t.stage] +
+            "<br>" +
+            t.targets.map((k) => beasts[k]).join(" or ") +
+            " · " +
+            areas[t.trail] +
+            " · " +
+            Math.max(0, Math.min(t.count, n)) +
+            "/" +
+            t.count +
+            "<br>" +
+            [
+              "Cloud boots · extra jump",
+              "Guard mantle · life steal",
+              "Trail boots · swift",
+              "Tide charm · double gold",
+              "Sun charm · life steal",
+            ][i] +
             "</small></span>" +
-            button(
-              p.quests & (1 << i) ? "Done" : "Claim",
-              () => {
-                claim(w, i, fx);
-                show("Quests");
-              },
-              "green",
-              !!(p.quests & (1 << i)) || !q.done || p.bag.length >= 40,
-            ),
-        ),
-      )
+            (done
+              ? "Done"
+              : here
+                ? button(
+                    n < 0
+                      ? "Accept"
+                      : p.bag.length >= 40
+                        ? "Bag full"
+                        : "Claim",
+                    () => {
+                      contract(w, i, fx);
+                      show("Quests");
+                    },
+                    "green",
+                    n >= 0 && (n < t.count || p.bag.length >= 40),
+                  )
+                : n === t.count
+                  ? "Return"
+                  : ""),
+        );
+      })
       .join("") +
-    "<small>Keep one bag slot free to claim rewards.</small>"
+    tile(
+      "<span>Two crowns<small>Defeat both bosses · " +
+        ((p.bosses & 1) + (p.bosses >> 1)) +
+        "/2 · Royal core</small></span>" +
+        button(
+          p.quests & 4 ? "Done" : "Claim",
+          () => {
+            claim(w, 2, fx);
+            show("Quests");
+          },
+          "green",
+          !!(p.quests & 4) || p.bosses !== 3 || p.bag.length >= 40,
+        ),
+    ) +
+    (p.rang ? "<p>Dawn chorus · +20% monster XP</p>" : "")
   );
 }
 function menu() {
@@ -683,7 +860,7 @@ function menu() {
           show("Home");
         }),
     ) +
-    "<p>Hold attack to swing or shoot. Hold jump for height, tap again in the air. Hold ↑ on a ladder to climb. Press ↓ and jump to drop through a platform.</p><small>A/D move · W/S climb · Space jump · X attack · Shift evade · Q/E skills · Enter interact · Z pick up · M map · B bag · P pause</small>" +
+    "<p>Hold attack to swing or shoot. Hold jump for height, tap again in the air. Hold ↑ or ↓ on ropes and ladders. Press ↓ and jump to drop through a platform.</p><small>A/D move · W/S climb · Space jump · X attack · Shift evade · Q/E skills · Enter interact · Z pick up · M map · B bag · P pause</small>" +
     grid(
       button("Delete character", () => show("Delete")) +
         button("View roads", () => show("Map"), "green"),
@@ -715,6 +892,7 @@ function show(page: string) {
     Build: build,
     Quests: journal,
     Shop: shop,
+    Bank: bank,
     Menu: menu,
   };
   if (page === "Home") main.innerHTML = home();
@@ -748,7 +926,10 @@ function show(page: string) {
       grid(
         button("Cancel", () => show("Menu")) +
           button("Delete save", () => {
-            localStorage.removeItem(saves[slot]);
+            if (!write(null)) {
+              alert("Could not delete. Reload first.");
+              return;
+            }
             slot = -1;
             show("Home");
           }),
@@ -775,7 +956,7 @@ el("file").onchange = async (e) => {
   try {
     if (f.size > 65536) throw Error();
     const a = parse(await f.text());
-    const i = saves.findIndex((k) => localStorage.getItem(k) === null);
+    const i = book.slots.indexOf(null);
     if (i < 0 || screen !== "Home") return;
     start(i, a);
   } catch {
@@ -789,14 +970,10 @@ function context() {
     (!atGate(w) || p.bag.length < 40 || loot.some((d) => d.kind === "coins"))
   )
     return "Pickup";
+  if (summit(w)) return "Ring";
   if (atGate(w)) return "Portal";
   if (atCart(w)) return "Cart";
-  if (school(w)) return interaction(w);
-  if (!p.stage && w.y <= 44) {
-    if (Math.abs(w.x - merchant) < 55) return "Shop";
-    if (Math.abs(w.x - elder) < 55) return "Quests";
-  }
-  return "";
+  return contact(w)?.role ?? interaction(w);
 }
 el("context").onclick = () => {
   interact();
@@ -910,7 +1087,8 @@ let prev = "";
 function hud() {
   const key = [
     w.inside,
-    p.bells[p.stage],
+    p.chimes,
+    p.rang,
     p.stage,
     p.level,
     w.hp,
@@ -944,13 +1122,13 @@ function hud() {
       bar(p.level === 20 ? need(p) : p.xp, need(p), "#ffd56a");
     el("location").textContent =
       (w.inside ? school(w).hall : areas[p.stage]) +
-      (w.level
-        ? " · Lv " +
-          w.level +
-          " · " +
-          w.bells.filter((b) => b.taken).length +
-          "/6"
-        : "");
+      (w.stage === tower
+        ? p.rang
+          ? " · Dawn chorus"
+          : " · " + w.bells.filter((b) => b.taken).length + "/8"
+        : w.level
+          ? " · Lv " + w.level
+          : "");
     el("context").hidden = !context();
     const g = atGate(w);
     el("context").textContent =
@@ -968,7 +1146,9 @@ function hud() {
                 ? "Leave hall"
                 : context() === "Train"
                   ? "Talk · " + school(w).teacher
-                  : "Talk · " + context();
+                  : context() === "Ring"
+                    ? "Ring bell"
+                    : "Talk · " + (contact(w)?.name ?? context());
     el("perf").hidden = !perf;
     el("pause").textContent =
       (p.job !== traveler && points(p, true)) || points(p, false)
@@ -1054,7 +1234,14 @@ function frame(now: number) {
       lag -= 1000 / 60;
     }
     simTime += performance.now() - t;
-    if (sound) music(school(w) ? (w.stage - schoolStart) % 3 : w.stage);
+    if (sound)
+      music(
+        w.stage === tower
+          ? 1
+          : school(w)
+            ? (w.stage - schoolStart) % 3
+            : w.stage,
+      );
     draw(w);
     hud();
     frames++;
