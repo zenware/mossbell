@@ -1,3 +1,4 @@
+import { themes } from "./regions.ts";
 let ctx: AudioContext | undefined,
   beat = 0,
   next = 0;
@@ -158,6 +159,26 @@ export const scores: Score[] = [
     3,
   ],
 ];
+// Related landscapes share a key and instrumentation, with local variations.
+for (let i = scores.length; i < themes.length; i++) {
+  const [root, pulse, bass, tune, voice, meter] = scores[themes[i]];
+  const rotate = (i * 5) % tune.length;
+  const melody = tune
+    .slice(rotate)
+    .concat(tune.slice(0, rotate))
+    .map((n, j) =>
+      n === null ? null : n + (j % 4 === 0 ? 7 : j % 5 === 0 ? -5 : 0),
+    );
+  melody.push(0, i % 2 ? 7 : 12, null, [0, 2, 3, 5, 7, 9, 10, 12][i % 8]);
+  scores.push([
+    root + (i % 5) - 2,
+    pulse * (0.89 + 0.035 * (i % 7)),
+    [...bass].reverse(),
+    melody,
+    voice,
+    meter,
+  ]);
+}
 let region = -1;
 export function music(stage: number) {
   if (!ctx || ctx.state !== "running") return;

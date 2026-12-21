@@ -30,41 +30,31 @@ function play(job, seed = 51) {
     dir = 1,
     frames = 0,
     trained = 0;
-  const path = [
-    [
-      [0, 1],
-      [3, 3],
-      [9, 3],
-      [6, 12],
-      [8, 20],
-    ],
-    [
-      [0, 1],
-      [2, 3],
-      [10, 3],
-      [5, 9],
-      [11, 9],
-      [7, 14],
-      [8, 20],
-    ],
-    [
-      [0, 1],
-      [2, 4],
-      [10, 4],
-      [5, 5],
-      [11, 5],
-      [7, 14],
-      [8, 20],
-    ],
-    [
-      [0, 1],
-      [1, 3],
-      [4, 5],
-      [12, 5],
-      [7, 14],
-      [8, 20],
-    ],
+  // Each bot walks to its hall, then hunts up one escalating branch.
+  const east = [0, 1, 14, 2, 10, 15, 16];
+  const west = [0, 23, 22, 21, 9, 3, 20];
+  const itinerary = [
+    [...west, 31, 32, 33],
+    [...east, 26, 27, 8],
+    [...east, 5, 11, 17, 18, 28, 29, 30],
+    [...west, 19, 12, 4, 18, 28, 29, 30],
   ][job];
+  const path = itinerary.map((id, i) => [
+    id,
+    i === 1
+      ? 3
+      : i === 2
+        ? 4
+        : i === itinerary.length - 4
+          ? 7
+          : i === itinerary.length - 3
+            ? 11
+            : i === itinerary.length - 2
+              ? 15
+              : i === itinerary.length - 1
+                ? 20
+                : 1,
+  ]);
   while (p.level < 20 && frames < 60 * 60 * 90) {
     frames++;
     if (w.freeze) {

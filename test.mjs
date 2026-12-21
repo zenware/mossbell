@@ -1,3 +1,13 @@
+import {
+  mark,
+  marked,
+  branches,
+  circuit,
+  levels,
+  edges,
+  summits,
+  openGates,
+} from "./src/regions.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -63,7 +73,7 @@ function cross(w, n) {
 function setup(w, n) {
   const p = w.p;
   p.stage = n;
-  p.visited |= 1 << n;
+  p.visited = mark(p.visited, n);
   Object.assign(w, create(p));
 }
 const idle = { move: 0, jump: false, attack: false };
@@ -106,7 +116,7 @@ test("trails are bidirectional, cover 12 species and 2 bosses, and reject locked
     if (seen.has(n)) return;
     seen.add(n);
     for (const m of w.mobs) found.add(m.kind);
-    for (const dest of routes[n]) {
+    for (const { to: dest } of openGates(n, w.p.towerFrom)) {
       assert.ok(routes[dest].includes(n));
       cross(w, dest);
       assert.equal(w.stage, dest);
@@ -119,7 +129,8 @@ test("trails are bidirectional, cover 12 species and 2 bosses, and reject locked
   assert.equal(found.size, beasts.length);
 });
 test("quests only pay once and cloud boots unlock a hidden route in every wilderness", () => {
-  for (let stage = 1; stage <= 8; stage++) {
+  for (let stage = 1; stage < areas.length; stage++) {
+    if (levels[stage] <= 0) continue;
     const p = profile();
     const w = create(p);
     w.x = 375;
@@ -131,13 +142,14 @@ test("quests only pay once and cloud boots unlock a hidden route in every wilder
     assert.equal(p.bag.length, 2);
     p.gear[2] = 1;
     assert.ok(perk(p, 0));
+    w.mobs = []; // Isolate the platform geometry from combat knockback.
     w.x = 628;
     w.y = w.ledges[3][2];
     tick(w, 1);
     assert.ok(w.ground, "stage " + stage);
     for (let i = 0; i < 3; i++) fullJump(w);
     tick(w, 50);
-    assert.equal(w.y, 282);
+    assert.equal(w.y, 282, "stage " + stage);
     for (const target of [875, 1050]) {
       tick(w, 1, { jump: true });
       for (let j = 0; j < 155; j++)
@@ -146,7 +158,7 @@ test("quests only pay once and cloud boots unlock a hidden route in every wilder
           jump: j === 28,
         });
     }
-    assert.equal(p.secrets, 1 << stage);
+    assert.equal(p.secrets, 2 ** stage, "stage " + stage);
     pickup(w);
     assert.equal(p.bag.length, 3);
     const len = p.bag.length;
@@ -202,7 +214,7 @@ test("both bosses can be defeated, respawn and award crowns; identical inputs re
     p.stats[0] = 36;
     p.stats[1] = 21;
     const w = create(p);
-    for (const n of [1, 4, 12, 7, 8]) {
+    for (const n of [1, 14, 24, 25, 7, 25, 24, 14, 2, 10, 15, 16, 26, 27, 8]) {
       cross(w, n);
       if (n !== 7 && n !== 8) continue;
       const boss = w.mobs.at(-1);
@@ -367,20 +379,34 @@ test("weapon material visibly advances independently of rarity", () => {
 });
 test("new Travelers reach every school and return through real gates, with no recall or fare", () => {
   for (const path of [
-    [3, 9],
-    [2, 10],
-    [2, 10, 5, 11],
-    [1, 4, 12],
+    [23, 22, 21, 9],
+    [1, 14, 2, 10],
+    [1, 14, 2, 10, 15, 16, 5, 11],
+    [23, 22, 21, 9, 3, 20, 19, 12],
   ]) {
     const w = create();
-    assert.ok(!routes[0].some((n) => n >= 9));
+    assert.ok(routes[0].every((n) => levels[n] > 0));
     assert.ok(!travel(w, 1));
     const legs = [...path, ...path.slice(0, -1).reverse(), 0];
     for (const dest of legs) {
       if (!w.level && w.hp < maxHP(w.p)) tick(w, 1500);
       const from = w.stage,
         g = gates[from].find((g) => g.to === dest);
+      if (from === 22) {
+        const dir = Math.sign(g.x - w.x);
+        const climb = dir > 0 ? 119 : 1372;
+        for (let f = 0; f < 120 && Math.abs(w.x - climb) > 5; f++)
+          tick(w, 1, { move: dir });
+        tick(w, 88, { up: true });
+        assert.equal(w.y, 169);
+        for (let f = 0; f < 650 && dir * (w.x - (dir > 0 ? 660 : 830)) < 0; f++)
+          tick(w, 1, { move: dir });
+        tick(w, 1, { jump: true, move: dir });
+        tick(w, 32, { move: dir });
+        tick(w, 1, { jump: true, move: dir });
+      }
       for (let n = 0; n < 1200 && atGate(w)?.to !== dest && w.hp; n++) {
+        if (w.hp < 24) drink(w);
         const move = Math.sign(g.x - w.x);
         tick(w, 1, {
           move,
@@ -389,6 +415,7 @@ test("new Travelers reach every school and return through real gates, with no re
             w.ground && w.mobs.some((m) => m.hp && Math.abs(m.x - w.x) < 77),
         });
       }
+      if (edges.has(from) && w.hp < maxHP(w.p)) tick(w, 1500);
       assert.ok(
         travel(w, dest),
         "blocked " + from + " to " + dest + " at " + w.x + " hp " + w.hp,
@@ -404,6 +431,8 @@ test("cart charges once, only at a stop and only between known towns", () => {
   w.x = cartX(0);
   w.p.coins = fare;
   assert.ok(!ride(w, 10));
+  cross(w, 1);
+  cross(w, 14);
   cross(w, 2);
   cross(w, 10);
   assert.ok(!ride(w, 0));
@@ -487,7 +516,11 @@ test("different classes scale from different stats", () => {
 });
 test("climb the canopy, ascend and descend the tower, ring it only once", () => {
   const w = create();
-  cross(w, 2);
+  cross(w, 1);
+  cross(w, 14);
+  cross(w, 24);
+  cross(w, 25);
+  cross(w, 7);
   w.mobs = [];
   function walk(x) {
     for (let i = 0; i < 900 && Math.abs(w.x - x) > 3; i++)
@@ -516,7 +549,7 @@ test("climb the canopy, ascend and descend the tower, ring it only once", () => 
   assert.deepEqual(parse(JSON.stringify(w.p)), w.p);
   for (const a of w.climbs.slice().reverse()) climb(a, false);
   walk(48);
-  assert.ok(travel(w, 2));
+  assert.ok(travel(w, 7));
   assert.equal(w.y, 460);
   assert.ok(travel(w, tower));
   assert.ok(w.bells.every((b) => b.taken));
@@ -567,6 +600,8 @@ test("walking off an edge has six ticks of grace before consuming the air jump",
 });
 test("a road, town or cart never resets wounds or combat delay", () => {
   const w = create();
+  cross(w, 1);
+  cross(w, 14);
   cross(w, 2);
   w.x = w.mobs[0].x;
   w.immune = 0;
@@ -677,4 +712,119 @@ test("0.5 saves migrate hand slots and retain item rolls", () => {
   assert.deepEqual(migrated.bag, p.bag);
   assert.match(itemName(migrated.bag[0]), /stick/);
   assert.deepEqual(parse(JSON.stringify(migrated)), migrated);
+});
+test("five towns form a cycle with three trails between them and one branch per midpoint", () => {
+  assert.equal(circuit.length, 20);
+  assert.equal(branches.length, 5);
+  assert.equal(
+    new Set([...circuit, ...branches.flatMap((b) => b.slice(1)), tower]).size,
+    areas.length,
+  );
+  for (const [i, id] of circuit.entries()) {
+    assert.ok(routes[id].includes(circuit[(i + 1) % 20]));
+    assert.equal(routes[id].length, i % 4 === 2 ? 3 : 2);
+    if (i % 4 === 0) assert.equal(levels[id], 0);
+    else if (i % 2 === 1) assert.ok(edges.has(id) && levels[id] <= 2);
+    else {
+      const branch = branches[(i - 2) / 4];
+      assert.equal(branch[0], id);
+      assert.deepEqual(
+        branch.map((n) => levels[n]),
+        [4, 7, 11, 16],
+      );
+      for (let j = 1; j < branch.length; j++)
+        assert.ok(routes[branch[j - 1]].includes(branch[j]));
+    }
+  }
+});
+test("each summit has a climbable secret gate that remembers its return address across reloads", () => {
+  for (const summit of summits) {
+    let w = create();
+    setup(w, summit);
+    w.mobs = [];
+    function walk(x) {
+      for (let f = 0; f < 900 && Math.abs(w.x - x) > 3; f++)
+        tick(w, 1, { move: Math.sign(x - w.x) });
+      tick(w, 8);
+    }
+    for (const a of w.climbs.slice(5)) {
+      walk(a.x);
+      tick(w, Math.ceil((a.top - a.base) / 2), { up: true });
+      assert.equal(w.y, a.top, areas[summit]);
+    }
+    walk(1240);
+    assert.ok(travel(w, tower));
+    w = create(parse(JSON.stringify(w.p)));
+    assert.equal(atGate(w).to, summit);
+    assert.equal(openGates(w.stage, w.p.towerFrom).length, 1);
+    assert.ok(travel(w, summit));
+    assert.equal(w.y, 460);
+    assert.ok(marked(w.p.visited, summit));
+  }
+});
+test("the last region and its cache do not alias the first 32 bits", () => {
+  const p = profile();
+  for (let n = 0; n < areas.length; n++) p.visited = mark(p.visited, n);
+  p.stage = 35;
+  p.secrets = mark(0, 35);
+  assert.ok(!marked(p.secrets, 3));
+  assert.deepEqual(parse(JSON.stringify(p)), p);
+  assert.equal(mark(p.secrets, 35), p.secrets);
+});
+test("town gates shelter an idle player and have ladders at both ends", () => {
+  for (const id of edges) {
+    const w = create();
+    setup(w, id);
+    for (const x of [48, 1440]) {
+      w.x = x;
+      w.immune = 0;
+      w.hp = 12;
+      w.p.rest = 0;
+      w.shots.push({ x, y: 18, v: 0, vy: 0, hostile: true, dmg: 60, ttl: 1 });
+      tick(w, 60);
+      assert.ok(w.hp > 12);
+      assert.ok(w.climbs.some((a) => !a.rope && Math.abs(a.x - x) < 100));
+    }
+  }
+});
+test("class hand gear is most common near its own town, without excluding other drops", () => {
+  for (let job = 0; job < 4; job++) {
+    for (const id of routes[schoolStart + job]) {
+      const middle = routes[id].find((n) => levels[n] === 4);
+      const p = profile("Survey"),
+        q = profile("Survey");
+      let adjacent = 0,
+        far = 0,
+        hands = 0;
+      const types = new Set();
+      for (let n = 0; n < 10000; n++) {
+        const item = loot(p, levels[id], false, 0, id),
+          other = loot(q, levels[middle], false, 0, middle);
+        if (item.slot === 0 || item.slot === 4) {
+          hands++;
+          types.add(item.weapon);
+          if (item.weapon === job) adjacent++;
+          if (other.weapon === job) far++;
+        }
+      }
+      assert.equal(types.size, 5);
+      assert.ok(adjacent / hands > 0.44 && adjacent / hands < 0.51);
+      assert.ok(adjacent > far);
+    }
+  }
+});
+test("Slime Tree has elevated slimes and a continuous slime farming route", () => {
+  const w = create();
+  for (const n of [1, 14, 24, 25, 7]) {
+    setup(w, n);
+    assert.ok(w.mobs.some((m) => m.kind === 0));
+    if (n === 24) {
+      assert.ok(w.mobs.every((m) => m.kind === 0));
+      tick(w, 120);
+      assert.equal(
+        w.mobs.filter((m) => m.floor > 0 && m.y >= m.floor).length,
+        4,
+      );
+    }
+  }
 });

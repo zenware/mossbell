@@ -1,3 +1,4 @@
+import { marked, circuit, branches, edges } from "./regions.ts";
 import {
   areas,
   gates,
@@ -16,6 +17,7 @@ import {
   train,
   levels,
   beasts,
+  packs,
   towns,
   contact,
   contract,
@@ -319,7 +321,7 @@ function home() {
       ? "Storage unavailable or unreadable. Export before closing."
       : book.slots.every((s) => s !== null)
         ? "All slots full · manage in Menu"
-        : "Saved on this device · v0.6") +
+        : "Saved on this device · v0.7") +
     "</small>"
   );
 }
@@ -405,140 +407,153 @@ function creation() {
   );
 }
 function known(i: number) {
-  return !!(p.visited & (1 << i));
+  return marked(p.visited, i);
 }
-// Coordinates follow the three roads. Only draw the explored frontier.
-const atlas = [
-  [62, 126],
-  [192, 126],
-  [192, 38],
-  [192, 214],
-  [320, 126],
-  [448, 38],
-  [490, 214],
-  [712, 126],
-  [712, 214],
-  [320, 214],
-  [320, 38],
-  [580, 38],
-  [448, 126],
-  [62, 38],
-];
+let focusArea = 0;
 function mapPage() {
   const visible = (id: number) =>
-    known(id) || (id !== tower && gates[id].some((g) => known(g.to)));
-  let lines = "",
-    icons = "";
-  const palette = [
-    "#ffce6b",
-    "#ffa566",
-    "#7ad594",
-    "#ffbe76",
-    "#f6b464",
-    "#63dbde",
-    "#9aa9ff",
-    "#e298f8",
-    "#8ac8ff",
-    "#ff7962",
-    "#8bd56b",
-    "#68dbea",
-    "#ffb459",
-    "#ffcc64",
-  ];
-  const portrait = innerWidth < 580;
-  const points = portrait
-    ? atlas.map(([x, y]) => [61 + (y - 38) * 1.32, 36 + (x - 62) * 0.72])
-    : atlas;
-  points.forEach(([x, y], i) => {
-    if (!visible(i)) return;
-    for (const { to } of gates[i]) {
-      if (to < i || !visible(to) || (!known(i) && !known(to))) continue;
-      const [u, v] = points[to];
-      lines +=
-        '<path d="M' +
-        x +
-        " " +
-        y +
-        " C" +
-        (x + u) / 2 +
-        " " +
-        y +
-        " " +
-        (x + u) / 2 +
-        " " +
-        v +
-        " " +
-        u +
-        " " +
-        v +
-        '" stroke="' +
-        (known(i) && known(to) ? "#b1d7b0" : "#938cae") +
-        '" stroke-width="3" stroke-dasharray="5 5" fill="none"/>';
-    }
-    const color = palette[i],
-      here = p.stage === i;
-    const pin = !known(i)
-      ? '<text y="5" font-size="18">?</text>'
-      : !levels[i]
-        ? '<path d="M-10 -1L0 -11L10 -1V10H3V2H-3V10H-10Z"/>'
-        : i === tower
-          ? '<path d="M-6 8V-8H6V8H10V11H-10V8Z"/>'
-          : i === 2
-            ? '<path d="M0 -13L10 1H6L12 7H2V12H-2V7H-12L-6 1H-10Z"/>'
-            : '<path d="M-13 8L-3 -10L3 0L7 -6L14 8Z"/>';
-    icons +=
-      '<g transform="translate(' +
+    known(id) || gates[id].some((g) => g.to !== tower && known(g.to));
+  const colors = ["#ffbf64", "#90e9a4", "#72d6ff", "#f9ac6a", "#fc8993"];
+  let roads = "",
+    pins = "";
+  function position(i: number, r: number) {
+    const theta = (i * Math.PI) / 10 - Math.PI / 2;
+    return [50 + Math.cos(theta) * r, 50 + Math.sin(theta) * r];
+  }
+  function line(a: number[], b: number[], lit: boolean) {
+    roads +=
+      '<path d="M' +
+      a.join(" ") +
+      " L" +
+      b.join(" ") +
+      '" stroke="' +
+      (lit ? "#f7d692" : "#7586a0") +
+      '" stroke-width=".83" ' +
+      (lit ? "" : 'stroke-dasharray="1.1 1.3"') +
+      "/>";
+  }
+  function pin(id: number, i: number, r: number) {
+    const [x, y] = position(i, r),
+      town = !levels[id],
+      seen = known(id);
+    const color = colors[Math.floor(i / 4)];
+    const name = seen ? areas[id] : "Unexplored";
+    const icon = seen
+      ? town
+        ? '<svg viewBox="0 0 20 20"><path fill="currentColor" d="M1 9 10 1 19 9H17V18H12V12H8V18H3V9Z"/></svg>'
+        : levels[id]
+      : "?";
+    const action =
+      actions.push(() => {
+        focusArea = id;
+        show("Map");
+      }) - 1;
+    pins +=
+      '<button aria-label="' +
+      name +
+      '" data-id="' +
+      action +
+      '" class="pin' +
+      (town && seen ? " village" : "") +
+      (p.stage === id ? " here" : "") +
+      (focusArea === id ? " selected" : "") +
+      '" style="left:' +
       x +
-      " " +
+      "%;top:" +
       y +
-      ')" fill="#fff5da">' +
-      (here
-        ? '<circle r="24" fill="#ffda5333" stroke="#ffdc62" stroke-width="3"/>'
-        : "") +
-      '<circle r="17" fill="#24243c" stroke="' +
-      (known(i) ? color : "#847da4") +
-      '" stroke-width="2"/><g fill="' +
-      color +
+      "%;color:" +
+      (seen ? color : "#b6bed5") +
       '">' +
-      pin +
-      "</g>" +
-      (known(i)
-        ? '<text y="37" stroke="#19182d" stroke-width="5" paint-order="stroke" fill="' +
-          (here ? "#ffe481" : "#fff8df") +
-          '">' +
-          areas[i] +
-          "</text>"
-        : "") +
-      "</g>";
+      icon +
+      "</button>";
+    if (seen && town) {
+      const [u, v] = position(i, 45);
+      pins +=
+        '<b style="left:' +
+        Math.min(87, Math.max(13, u)) +
+        "%;top:" +
+        (i === 4 || i === 16 ? 22 : v) +
+        '%">' +
+        name +
+        "</b>";
+    }
+  }
+  circuit.forEach((id, i) => {
+    const next = circuit[(i + 1) % 20];
+    line(position(i, 36), position(i + 1, 36), known(id) && known(next));
+    if (visible(id)) pin(id, i, 36);
+    if (i % 4 !== 2) return;
+    const branch = branches[(i - 2) / 4];
+    for (let n = 1; n <= 3; n++) {
+      if (!visible(branch[n])) continue;
+      line(
+        position(i, 36 - 9 * (n - 1)),
+        position(i, 36 - 9 * n),
+        known(branch[n - 1]) && known(branch[n]),
+      );
+      pin(branch[n], i, 36 - 9 * n);
+    }
   });
-  const open = gates[p.stage]
-    .filter((g) => g.to !== tower || known(tower))
+  const id = focusArea;
+  const exits = gates[id]
+    .filter((g) => g.to !== tower)
     .sort((a, b) => a.x - b.x);
+  const found = known(id);
+  const info =
+    id === tower
+      ? "<h3>Off the chart</h3><p>Return through the portal at the foot of the climb.</p>"
+      : !found
+        ? "<h3>Unexplored road</h3><p>Walk through a portal to discover this area.</p>"
+        : "<small>" +
+          (id === p.stage ? "YOU ARE HERE" : "EXPLORED") +
+          "</small><h3>" +
+          areas[id] +
+          "</h3><p>" +
+          (levels[id]
+            ? "Level " +
+              levels[id] +
+              (edges.has(id) ? " · Rest at either gate" : "")
+            : "Town · Bank and outfitter") +
+          "</p>" +
+          (levels[id]
+            ? "<small>" +
+              [...new Set(packs[id])].map((k) => beasts[k]).join(" · ") +
+              "</small>"
+            : "") +
+          exits
+            .map(
+              ({ x, to }, k) =>
+                '<div class="road"><strong>' +
+                (p.stage === id &&
+                !w.inside &&
+                w.y <= 38 &&
+                Math.abs(w.x - x) < 46
+                  ? "Here"
+                  : exits.length === 3 && k === 1
+                    ? "Fork"
+                    : x < 100
+                      ? "←"
+                      : "→") +
+                "</strong> " +
+                (known(to) ? areas[to] : "Unexplored") +
+                "</div>",
+            )
+            .join("");
   return (
-    '<div id="atlas"><svg role="img" aria-label="Explored roads" viewBox="0 0 ' +
-    (portrait ? "354 560" : "774 268") +
-    '" text-anchor="middle" font-size="' +
-    (portrait ? 11 : 13) +
-    '" font-weight="bold">' +
-    lines +
-    icons +
-    "</svg></div><small>Gold ring · You &nbsp; ⌂ Town &nbsp; ? Unexplored</small>" +
-    open
-      .map(({ x, to, y }) =>
-        tile(
-          "<span>" +
-            (y && w.y < y - 38
-              ? "↑ Above"
-              : Math.abs(w.x - x) < 46
-                ? "Here"
-                : x < w.x
-                  ? "← Left"
-                  : "Right →") +
-            "</span>" +
-            (known(to) ? areas[to] : "Unexplored road"),
-        ),
-      )
-      .join("")
+    '<div class="chart"><div id="atlas"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="36" fill="none" stroke="#101a2a" stroke-width="3"/>' +
+    roads +
+    "</svg>" +
+    pins +
+    '</div><div class="guide">' +
+    info +
+    "<small>Tap a stop to inspect it. Numbers show enemy levels.</small>" +
+    (id !== p.stage
+      ? button("Find me", () => {
+          focusArea = p.stage;
+          show("Map");
+        })
+      : "") +
+    "</div></div>"
   );
 }
 function cartPage() {
@@ -1008,6 +1023,7 @@ function menu() {
 }
 function show(page: string) {
   const scroll = page === screen ? main.scrollTop : 0;
+  if (page === "Map" && screen !== "Map") focusArea = p.stage;
   screen = page;
   clean();
   enable(false);

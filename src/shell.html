@@ -527,17 +527,102 @@
     main.map {
       width: min(775px, 100%);
     }
-    #atlas {
-      overflow-x: auto;
-      touch-action: pan-x pan-y;
-      border: 1px solid #756992;
-      border-radius: 16px;
-      background: radial-gradient(ellipse at center, #304f54, #1e1d39 84%);
+    .chart {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(185px, 34%);
+      gap: 14px;
+      align-items: center;
+      margin-top: 8px;
     }
-    #atlas svg {
-      display: block;
+    #atlas {
+      position: relative;
+      aspect-ratio: 1;
+      max-width: 100%;
+      width: min(100%, max(286px, calc(100dvh - 125px)));
+      margin: auto;
+      border-radius: 20px;
+      background:
+        repeating-radial-gradient(
+          circle,
+          transparent 0 14px,
+          #70bfb60d 15px 16px
+        ),
+        radial-gradient(circle, #254751, #23344a 53%, #14162b 75%);
+      box-shadow: inset 0 0 0 1px #707797;
+      container-type: inline-size;
+    }
+    #atlas > svg {
       width: 100%;
-      touch-action: pan-x pan-y;
+      height: 100%;
+    }
+    #atlas b,
+    .pin,
+    .pin:active {
+      position: absolute;
+      translate: -50% -50%;
+    }
+    #atlas b {
+      font-size: clamp(10px, 3.1cqw, 14px);
+      white-space: nowrap;
+      text-shadow: 0 1px 4px #080f21;
+      pointer-events: none;
+    }
+    .pin {
+      background: #181e35;
+      border-radius: 50%;
+      width: 7.7%;
+      min-height: 0;
+      aspect-ratio: 1;
+      padding: 0;
+      display: grid;
+      place-items: center;
+      line-height: 1;
+      border: 1.5px solid currentColor;
+      font-size: clamp(10px, 3.5cqw, 15px);
+      box-shadow: 0 2px #151226;
+    }
+    .pin.village {
+      width: 9%;
+      border-radius: 33%;
+    }
+    .pin svg {
+      width: 72%;
+    }
+    .pin.here {
+      box-shadow:
+        0 0 0 2px #ffcf55,
+        0 0 10px #ffcf55;
+    }
+    .pin.selected {
+      background: #fff3bc;
+      color: #24223c !important;
+    }
+    .guide h3 {
+      margin: 3px 0;
+      font-size: 19px;
+    }
+    .guide p {
+      font-size: 13px;
+    }
+    .guide small {
+      margin: 8px 0;
+    }
+    .road {
+      padding: 7px 0;
+      border-top: 1px solid #ffffff24;
+      font-size: 13px;
+    }
+    .road strong {
+      display: inline-block;
+      min-width: 36px;
+    }
+    @media (max-width: 580px) {
+      .chart {
+        display: block;
+      }
+      .guide {
+        margin: 14px 4px;
+      }
     }
     @media (max-width: 440px) {
       header button {

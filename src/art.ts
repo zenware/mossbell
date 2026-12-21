@@ -1,10 +1,10 @@
+import { openGates, edges, marked, themes, summits } from "./regions.ts";
 import {
   type World,
   school,
   schoolStart,
   trainerX,
   end,
-  gates,
   areas,
   cartX,
   warningTicks,
@@ -118,7 +118,7 @@ function terrain(x: number, y: number, w: number, h: number) {
       8: ["#ac86a7", "#fff5cf"],
       13: ["#674063", "#ffaa5a"],
     } as Record<number, string[]>
-  )[stage];
+  )[themes[stage]];
   if (trim) {
     box(x, y, w, 9, trim[0]);
     box(x, y - 2, w, 4, trim[1]);
@@ -165,7 +165,7 @@ let sky: HTMLCanvasElement,
 // Baked landmarks keep the cost of drawing distant scenery independent of density.
 function landmarks() {
   for (let x = 98; x < W + 980; x += 235) {
-    if (stage === 3) {
+    if (themes[stage] === 3) {
       box(x - 18, G - 94, 36, 94, "#cb956e");
       box(x - 14, G - 94, 21, 94, "#ffe0af");
       for (let i = 0; i < 24; i++)
@@ -182,7 +182,7 @@ function landmarks() {
       c.restore();
       oval(x, G - 79, 7, 7, "#673752");
     }
-    if (stage === 5) {
+    if (themes[stage] === 5) {
       const h = 70 + rnd(74);
       box(x - 12, G - h, 24, h, "#eed5bd");
       box(x, G - h, 13, h, "#b78291");
@@ -191,7 +191,7 @@ function landmarks() {
       for (let i = 0; i < 7; i++)
         oval(x + rnd(60) - 30, G - h - 12 - rnd(13), 5, 4, cream);
     }
-    if (stage === 6) {
+    if (themes[stage] === 6) {
       for (let i = 0; i < 7; i++) {
         const a = x + rnd(125),
           h = 35 + rnd(103);
@@ -203,9 +203,9 @@ function landmarks() {
         star(a, G - h + 4, 3);
       }
     }
-    if (stage === 8 || stage === 7) {
-      const y = G - (stage === 8 ? 86 + rnd(54) : 0);
-      if (stage === 8)
+    if (themes[stage] === 8 || themes[stage] === 7) {
+      const y = G - (themes[stage] === 8 ? 86 + rnd(54) : 0);
+      if (themes[stage] === 8)
         for (let i = 0; i < 28; i++)
           box(
             x - 60 + i * 2,
@@ -216,18 +216,18 @@ function landmarks() {
           );
       for (const dx of [-38, 0, 38]) {
         const a = x + dx,
-          h = stage === 7 ? 125 : 45 + rnd(50);
+          h = themes[stage] === 7 ? 125 : 45 + rnd(50);
         box(a - 12, y - h, 24, h, "#978aa7");
         box(a - 10, y - h, 9, h, "#e5ccba");
         box(a - 15, y - h, 30, 7, "#ffdc9b");
         box(a - 15, y - 6, 30, 6, "#dac0b2");
-        if (stage === 7) {
+        if (themes[stage] === 7) {
           box(a - 5, y - h + 17, 10, 23, "#663b76");
           box(a - 3, y - h + 19, 5, 17, gold);
         }
       }
     }
-    if (stage === 4) {
+    if (themes[stage] === 4) {
       oval(x, G, 195, 90 + rnd(42), "#c06a58");
       oval(x + 90, G, 190, 77, "#ef9a4a");
       for (let i = 0; i < 3; i++) {
@@ -239,7 +239,7 @@ function landmarks() {
         oval(a + 5, G - 62, 7, 5, "#ff7670");
       }
     }
-    if (stage === 5) {
+    if (themes[stage] === 5) {
       box(x - 120, G - 46, 240, 46, "#287d93");
       for (let j = 0; j < 40; j++) {
         const a = x - 117 + rnd(235);
@@ -250,7 +250,7 @@ function landmarks() {
         }
       }
     }
-    if (stage === 1)
+    if (themes[stage] === 1)
       for (let i = 0; i < 30; i++) {
         const a = x + rnd(95) - 45,
           b = G - 63 - rnd(75);
@@ -261,10 +261,14 @@ function landmarks() {
 }
 
 function altitude() {
-  return stage === tower ? 818 : stage === 2 ? 540 : 0;
+  return themes[stage] === tower
+    ? 818
+    : themes[stage] === 2 || summits.includes(stage)
+      ? 540
+      : 0;
 }
 function highlands() {
-  if (stage === 2) {
+  if (themes[stage] === 2) {
     for (let x = 65; x < 1550; x += 158) {
       box(x - 29, G - 550, 58, 550, "#392d49");
       box(x - 20, G - 550, 17, 550, "#654158");
@@ -282,7 +286,31 @@ function highlands() {
       }
     }
   }
-  if (stage === tower) {
+  if (summits.includes(stage) && themes[stage] !== 2) {
+    for (let h = 115; h <= 520; h += 85) {
+      const color =
+        stage === 30 ? "#d08742" : stage === 33 ? "#815341" : "#635594";
+      box(1100, G - h, 320, 12, color);
+      for (const x of [1110, 1328, 1410]) {
+        box(x, G - h, 12, 85, color);
+        box(x + 2, G - h, 3, 85, "#ffeec755");
+        star(x + 6, G - h + 8, 4, gold);
+      }
+    }
+  }
+  if (stage === 24) {
+    box(1180, G - 560, 130, 560, "#58394a");
+    for (let i = 0; i < 24; i++)
+      box(1182 + rnd(118), G - 550, 3 + rnd(4), 520, "#955444");
+    for (let i = 0; i < 5; i++) {
+      const x = 1245 + (i % 2 ? 80 : -80),
+        y = G - 120 - 85 * i;
+      oval(x, y + 9, 78, 16, "#87464a");
+      for (let n = 0; n < 12; n++)
+        oval(x - 76 + rnd(150), y + 12 + rnd(10), 21, 9, "#79bb49");
+    }
+  }
+  if (themes[stage] === tower) {
     box(0, G - 815, 500, 815, "#282644");
     for (let y = G - 16; y > G - 816; y -= 16)
       for (let x = 0; x < 500; x += 37)
@@ -355,7 +383,7 @@ function scenery(w: World) {
       pine(i, G + 6, 23 + rnd(28), "#317e7f");
     for (let i = 0; i < W + 950; i += 23)
       oval(i, G, 18, 12 + rnd(14), "#245b62");
-    if (stage < 4) for (let i = 8; i < W + 1050; i += 330) tree(i, G);
+    if (themes[stage] < 4) for (let i = 8; i < W + 1050; i += 330) tree(i, G);
     landmarks();
   });
   ground = layer(
@@ -364,7 +392,7 @@ function scenery(w: World) {
       highlands();
       for (const [a, b, y] of w.ledges)
         terrain(a, G - y, b - a, y ? 19 : H - G + 5);
-      if (stage < 3)
+      if (themes[stage] < 3)
         for (let i = 0; i < 45; i++) {
           const x = rnd(end);
           box(x, G - 7, 4, 5, cream);
@@ -676,12 +704,12 @@ export function draw(w: World) {
   camera = changed ? dest : camera + (dest - camera) * 0.13;
   const cam = Math.round(camera);
   const dy = Math.round(
-    Math.max(0, w.y - G + (stage === tower || stage === 2 ? 148 : 92)),
+    Math.max(0, w.y - G + (stage === tower || w.canopy ? 148 : 92)),
   );
   c.drawImage(sky, 0, 0);
   c.drawImage(far, -Math.round(cam * 0.22), (dy * 0.15) | 0);
   c.drawImage(near, -Math.round(cam * 0.56), (dy * 0.55) | 0);
-  if (stage === 6) {
+  if (themes[stage] === 6) {
     box(0, 0, W, H, "#13205099");
   } else if (stage % 3) {
     box(0, 0, W, H, stage % 3 === 1 ? "#f05c6a3a" : "#2b146c88");
@@ -744,7 +772,7 @@ export function draw(w: World) {
       box(a, G - h, b - a, 8, cream);
       for (let x = a + 6; x < b; x += 15) oval(x, G - h + 5, 7, 5, cream);
     }
-    if (!(w.p.secrets & (1 << stage))) {
+    if (!marked(w.p.secrets, stage)) {
       star(700, G - 124, 4, gold);
       for (let j = 1; j < 7; j++)
         star(700 + Math.sin(w.t * 0.04 + j) * 4, G - 124 - 22 * j, 2, gold);
@@ -1370,10 +1398,10 @@ function drawTown(w: World) {
 }
 function roads(w: World) {
   if (w.inside) return;
-  for (const { x, to, y = 0 } of gates[w.stage]) {
+  for (const { x, to, y = 0 } of openGates(w.stage, w.p.towerFrom)) {
     c.save();
     c.translate(0, -y);
-    const seen = !!(w.p.visited & (1 << to));
+    const seen = marked(w.p.visited, to);
     const color = seen ? "#7fffe9" : "#ffcd77";
     oval(x, G - 25, 20, 28, ink);
     oval(x, G - 25, 17, 25, color);
@@ -1393,6 +1421,19 @@ function roads(w: World) {
     }
     label(seen ? areas[to] : "?", x, G - 71, color);
     c.restore();
+  }
+  if (edges.has(w.stage)) {
+    for (const x of [122, end - 74]) {
+      box(x - 37, G - 90, 78, 4, "#96ffe7");
+      for (let i = 0; i < 6; i++)
+        star(
+          x - 33 + i * 13,
+          G - 90 - ((w.t * 0.22 + i * 11) % 32),
+          1,
+          "#acffe7",
+        );
+      label("Rest", x, G - 99, "#a7ffe9");
+    }
   }
   if (w.level) return;
   const x = cartX(w.stage);

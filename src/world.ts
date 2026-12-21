@@ -1,4 +1,27 @@
 import {
+  areas,
+  levels,
+  schoolStart,
+  tower,
+  edges,
+  end,
+  gates,
+  openGates,
+  mark,
+  marked,
+  themes,
+  summits,
+} from "./regions.ts";
+export {
+  areas,
+  levels,
+  schoolStart,
+  tower,
+  end,
+  gates,
+  routes,
+} from "./regions.ts";
+import {
   profile,
   stat,
   heldArm,
@@ -21,7 +44,7 @@ import {
 // Stage numbers 0–8 and job numbers 0–3 are part of the existing save format.
 export const schools = [
   {
-    town: "Ironward",
+    town: areas[schoolStart + 0],
     theme: "Fortress city",
     hall: "Lion Barracks",
     teacher: "Captain Orla",
@@ -31,7 +54,7 @@ export const schools = [
     line: "Plant your feet. Let them come close, then break their guard.",
   },
   {
-    town: "Briarholt",
+    town: areas[schoolStart + 1],
     theme: "Ancient forest",
     hall: "Yew Lodge",
     teacher: "Rowan",
@@ -41,7 +64,7 @@ export const schools = [
     line: "Watch the leaves. Loose your arrows before the wind turns.",
   },
   {
-    town: "Tideglass",
+    town: areas[schoolStart + 2],
     theme: "Rainy canals",
     hall: "Tidal Observatory",
     teacher: "Mira",
@@ -51,7 +74,7 @@ export const schools = [
     line: "What looks like a puddle may be a door. Let me show you.",
   },
   {
-    town: "Saffron Reach",
+    town: areas[schoolStart + 3],
     theme: "Desert bazaar",
     hall: "Veiled Lantern",
     teacher: "Kestrel",
@@ -61,62 +84,7 @@ export const schools = [
     line: "A footprint in sand lasts longer than a good ambush.",
   },
 ];
-export const schoolStart = 9;
-export const areas = [
-  "Willowbell",
-  "Honeyleaf Hill",
-  "Whisper Woods",
-  "Old Mill Road",
-  "Saffron Dunes",
-  "Reedwater Marsh",
-  "Crystal Mine",
-  "Mooncap Keep",
-  "Sky Ruins",
-  ...schools.map((s) => s.town),
-  "Hidden Belltower",
-];
-export const levels = [
-  0,
-  1,
-  2,
-  3,
-  5,
-  7,
-  9,
-  12,
-  16,
-  ...schools.map(() => 0),
-  -1,
-];
-export const end = 1440,
-  fare = 500;
-export const tower = 13;
-export type Gate = { x: number; to: number; y?: number };
-// Each road creates both endpoints. Entry puts you at its matching return gate.
-export const gates: Gate[][] = areas.map(() => []);
-function road(
-  from: number,
-  to: number,
-  x = from >= schoolStart ? 909 : end,
-  back = 48,
-) {
-  gates[from].push({ x, to });
-  gates[to].push({ x: back, to: from });
-}
-road(0, 1, 662);
-road(0, 2, 1040);
-road(0, 3);
-road(1, 4);
-road(10, 5);
-road(9, 6);
-schools.forEach((t, i) => road(t.trail, schoolStart + i));
-road(12, 7);
-road(11, 7, 909, 390);
-road(7, 8);
-road(6, 8, end, 420);
-gates[2].push({ x: 1240, y: 460, to: tower });
-gates[tower].push({ x: 48, to: 2 });
-export const routes = gates.map((list) => list.map((g) => g.to));
+export const fare = 500;
 export const cartX = (stage: number) => (stage === 0 ? 514 : 185);
 export type Drop = {
   stage: number;
@@ -142,16 +110,43 @@ export const beasts = [
   "Cap King",
   "Sky Warden",
 ];
-const packs = [
+export const packs = [
   [],
   [0, 2, 0, 9, 1, 2],
   [0, 1, 5, 0, 1, 1],
   [4, 4, 8, 6, 4, 6],
   [6, 7, 8, 6, 9, 7],
   [7, 5, 11, 7, 1, 11],
-  [8, 10, 3, 5, 10, 8],
-  [1, 11, 2, 6, 0, 12],
+  [10, 10, 3, 5, 10, 8],
+  [0, 1, 0, 1, 0, 12],
   [7, 3, 10, 11, 7, 13],
+  [],
+  [],
+  [],
+  [],
+  [],
+  [0, 1, 0, 5, 1, 0],
+  [0, 1, 7, 0, 1, 7],
+  [7, 0, 7, 11, 7, 5],
+  [7, 1, 0, 7, 2, 7],
+  [6, 7, 8, 6, 7, 6],
+  [6, 4, 6, 8, 4, 6],
+  [4, 6, 4, 8, 4, 4],
+  [4, 6, 10, 4, 6, 4],
+  [10, 6, 10, 3, 10, 8],
+  [2, 0, 2, 1, 0, 2],
+  [0, 0, 0, 0, 0, 0],
+  [0, 1, 0, 0, 1, 0],
+  [7, 7, 11, 7, 7, 7],
+  [7, 3, 7, 7, 11, 7],
+  [6, 6, 6, 8, 6, 6],
+  [6, 8, 6, 8, 6, 8],
+  [6, 10, 8, 6, 8, 6],
+  [4, 4, 4, 4, 4, 4],
+  [4, 6, 4, 4, 6, 4],
+  [4, 4, 10, 4, 4, 4],
+  [10, 10, 6, 10, 10, 8],
+  [10, 3, 10, 10, 8, 10],
 ];
 
 export const merchant = 205,
@@ -170,29 +165,43 @@ export const heights = [
 const coyoteTicks = 6; // 100 ms after stepping off a ledge at 60 Hz.
 export function create(p = profile()) {
   const stage = p.stage,
-    level = levels[stage];
+    level = levels[stage],
+    theme = themes[stage],
+    canopy = theme === 2 || summits.includes(stage);
   const ledges = [
     [0, end + 70, 0],
-    ...(heights[stage] ?? []).map((h, i) => {
-      const x = 155 + 182 * i + ((stage * i * 19) % 59);
+    ...(heights[theme] ?? []).map((h, i) => {
+      const x = 155 + 182 * i + ((theme * i * 19) % 59);
       // Long mill galleries, short dune outcrops, reed beds and mine galleries.
-      const width = [118, 118, 118, 158, 86, 149, 142, 117, 108][stage];
-      return [x, x + width, h];
+      const width = [118, 118, 118, 158, 86, 149, 142, 117, 108][theme];
+      return [x, x + width, canopy && i === 5 ? 120 : h];
     }),
   ];
   // Each upper floor overlaps the previous floor at its climb point.
   if (stage === tower)
     for (let i = 0; i < 8; i++)
       ledges.push([i % 2 ? 215 : 120, i % 2 ? 410 : 320, (i + 1) * 85]);
-  if (stage === 2)
+  if (canopy)
     for (let i = 0; i < 4; i++)
       ledges.push([i % 2 ? 1210 : 1110, i % 2 ? 1410 : 1310, 205 + i * 85]);
   const climbs = ledges.slice(1).map(([l, , top], i) => {
-    const upper = stage === tower || (stage === 2 && i >= 6);
+    const upper = stage === tower || (canopy && i >= 6);
     const x =
-      stage === 2 && i === 6 ? 1150 : upper ? l + (i % 2 ? 68 : 125) : l + 14;
+      canopy && i === 6 ? 1150 : upper ? l + (i % 2 ? 68 : 125) : l + 14;
     return { x, top, base: upper ? top - 85 : 0, rope: (i + stage) % 2 === 0 };
   });
+  if (stage === 22) {
+    // Two spans leave a gap over the fork. Jump it or drop to the side road.
+    ledges.push([83, 675, 169], [815, 1412, 169]);
+    for (const x of [119, 1372])
+      climbs.push({ x, base: 0, top: 169, rope: false });
+  }
+  if (edges.has(stage)) {
+    for (const x of [122, end - 74]) {
+      ledges.push([x - 42, x + 44, 86]);
+      climbs.push({ x, top: 86, base: 0, rope: false });
+    }
+  }
   const bells = (stage === tower ? ledges.slice(1) : []).map(
     ([a, b, y], i) => ({
       x: (a + b) / 2,
@@ -200,15 +209,22 @@ export function create(p = profile()) {
       taken: !!(p.chimes & (1 << i)),
     }),
   );
-  const mobs = (packs[stage] ?? []).map((kind, i) => {
+  const population = [...(packs[stage] ?? [])];
+  if (stage === 24) population.push(0, 0, 0, 0);
+  const mobs = population.map((kind, i) => {
     const boss = kind >= 12,
       life = (19 + level * 8) * (boss ? 9 : 1);
-    const x = [262, 455, 650, 833, 1040, 1280][i];
+    const perch = i >= 6 ? ledges[i + 1] : undefined;
+    const x = perch
+      ? (perch[0] + perch[1]) / 2
+      : [262, 455, 650, 833, 1040, 1280][i];
+    const floor = perch?.[2] ?? 0;
     return {
       kind,
       home: x,
+      floor,
       x,
-      y: kind === 5 ? 100 : 0,
+      y: kind === 5 ? 100 : floor,
       vy: 0,
       phase: 0,
       origin: x,
@@ -235,6 +251,7 @@ export function create(p = profile()) {
   return {
     p,
     stage,
+    canopy,
     inside: false,
     level,
     ledges,
@@ -242,7 +259,7 @@ export function create(p = profile()) {
     clouds,
     bells,
     mobs,
-    x: 80,
+    x: stage === 0 ? 110 : 80,
     y: 0,
     vx: 0,
     vy: 0,
@@ -294,7 +311,7 @@ export type Input = {
 export type FX = (kind: string, x: number, y: number, text?: string) => void;
 export function atGate(w: World) {
   if (w.inside) return;
-  return gates[w.stage].find(
+  return openGates(w.stage, w.p.towerFrom).find(
     (g) => Math.abs(g.x - w.x) <= 45 && Math.abs(w.y - (g.y ?? 0)) <= 38,
   );
 }
@@ -306,7 +323,7 @@ export function atCart(w: World) {
 function arrive(w: World, n: number, x: number) {
   const { p, hp, drops } = w;
   p.stage = n;
-  p.visited |= 1 << n;
+  p.visited = mark(p.visited, n);
   Object.assign(w, create(p), { x, drops, immune: 90 });
   w.hp = hp || Math.ceil(maxHP(p) * 0.35);
   w.dir = x > 850 ? -1 : 1;
@@ -314,6 +331,7 @@ function arrive(w: World, n: number, x: number) {
 export function travel(w: World, n: number) {
   if (!w.hp || atGate(w)?.to !== n) return false;
   const back = gates[n].find((g) => g.to === w.stage)!;
+  if (n === tower) w.p.towerFrom = w.stage;
   arrive(w, n, back.x);
   w.y = back.y ?? 0;
   return true;
@@ -324,7 +342,7 @@ export function ride(w: World, n: number) {
     !atCart(w) ||
     n === w.stage ||
     levels[n] !== 0 ||
-    !(w.p.visited & (1 << n)) ||
+    !marked(w.p.visited, n) ||
     w.p.coins < fare
   )
     return false;
@@ -333,7 +351,7 @@ export function ride(w: World, n: number) {
   return true;
 }
 export function rescue(w: World) {
-  if (!w.hp) arrive(w, 0, 80);
+  if (!w.hp) arrive(w, 0, 110);
 }
 function drop(
   w: World,
@@ -464,7 +482,7 @@ export function secret(w: World) {
     w.y >= 298 &&
     w.y < 338 &&
     Math.abs(w.x - 1050) < 26 &&
-    !(w.p.secrets & (1 << w.stage))
+    !marked(w.p.secrets, w.stage)
   );
 }
 export const towns = [
@@ -609,8 +627,11 @@ const recoil = [
   1.4, 0.8, 0.35, 1.2, 0.48, 0, 0.65, 1, 0.55, 0, 0.15, 0.8, 0.06, 0.06,
 ];
 const impact = [2, 2, 2, 2.2, 5.8, 3.8, 3, 2, 4, 3, 5, 2.6, 6, 5];
+export function sheltered(w: World) {
+  return edges.has(w.stage) && (w.x <= 135 || w.x >= end - 95);
+}
 function hurt(w: World, dmg: number, x: number, fx: FX, force = 3) {
-  if (w.immune || !w.hp) return;
+  if (w.immune || !w.hp || sheltered(w)) return;
   w.p.rest = 300;
   const block = w.p.bag[w.p.gear[4]]?.form === "shield";
   if (block) dmg = Math.ceil(dmg * 0.8);
@@ -676,7 +697,7 @@ function hit(
   if (m.boss || random(p) < 0.43)
     drop(w, m.x + 10, m.y, {
       kind: "gear",
-      item: loot(p, w.level, m.boss, m.kind),
+      item: loot(p, w.level, m.boss, m.kind, w.stage),
     });
   gain(w, reward, fx);
 }
@@ -829,7 +850,7 @@ function enemy(w: World, m: Mob, fx: FX) {
       Object.assign(m, {
         x: m.home,
         hp: m.life,
-        y: m.kind === 5 ? 100 : 0,
+        y: m.kind === 5 ? 100 : m.floor,
         vy: 0,
         phase: 0,
         push: 0,
@@ -874,8 +895,8 @@ function enemy(w: World, m: Mob, fx: FX) {
     switch (k) {
       case 0:
       case 12:
-        if (!m.y && t % 60 === 0) m.vy = m.boss ? 4.8 : 2.9;
-        if (m.y) m.x += dir * 1.3;
+        if (m.y === m.floor && t % 60 === 0) m.vy = m.boss ? 4.8 : 2.9;
+        if (m.y > m.floor) m.x += dir * 1.3;
         if (m.boss && cycle === 0) {
           fire(-2, 0);
           fire(2, 0);
@@ -932,10 +953,14 @@ function enemy(w: World, m: Mob, fx: FX) {
   }
 
   if (k === 0 || k === 8 || k === 12) {
-    m.y = Math.max(0, m.y + m.vy);
+    m.y = Math.max(m.floor, m.y + m.vy);
+    if (m.floor) m.x = Math.max(m.home - 78, Math.min(m.home + 78, m.x));
     m.vy = Math.max(-6, m.vy - 0.21);
   }
-  m.x = Math.min(end - 10, Math.max(150, m.x));
+  m.x = Math.min(
+    edges.has(w.stage) ? end - 123 : end - 10,
+    Math.max(edges.has(w.stage) ? 165 : 150, m.x),
+  );
   if (
     dangerous &&
     m.y >= 0 &&
@@ -1056,9 +1081,12 @@ export function step(w: World, i: Input, fx: FX = () => {}) {
     }
   });
   if (secret(w)) {
-    p.secrets |= 1 << w.stage;
+    p.secrets = mark(p.secrets, w.stage);
     drop(w, 1040, 298, { kind: "coins", amount: 75 });
-    drop(w, 1060, 298, { kind: "gear", item: loot(p, w.level + 5, true) });
+    drop(w, 1060, 298, {
+      kind: "gear",
+      item: loot(p, w.level + 5, true, -1, w.stage),
+    });
     fx("portal", w.x, w.y + 32, "Cache opened");
     gain(w, 100, fx);
   }

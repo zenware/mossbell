@@ -1,4 +1,4 @@
-# Mossbell 0.6
+# Mossbell 0.7
 
 [Play The Bellkeeper’s Trail](https://zenware.github.io/mossbell/)
 
@@ -6,7 +6,11 @@ A solo browser action RPG. Start as a Traveler in Willowbell. You can fight with
 
 ## Finding your way
 
-Walk out of Willowbell through one of three portals. Every road works in both directions. You arrive beside the return gate, so you can turn around immediately. The map draws discovered roads and marks the current area in gold. It rotates the network for portrait screens. Suggested levels are optional.
+Five towns share a circular road. Leave Willowbell to the left or right and cross three hunting maps to reach another town. Every portal has a return gate. Tap a stop on the map to inspect the area's exits and local monsters. The gold ring marks your position.
+
+Near each town the trails are level 1–2, with a safe resting area and ladder at both ends. The level 4 midpoint has a third portal leading to progressively harder level 7, 11 and 16 hunts. Levels are recommendations. Look for the same creatures at higher levels. Some slimes live high in the canopy.
+
+The Belltower stays off the atlas even after discovery. Its exit takes you back to the route you entered from, including after reloading.
 
 Training opens at level 3. Four towns along the roads have trainers. Explore buildings and talk to the people inside. You can decline training or switch classes for free later. Switching refunds skill ranks and removes incompatible weapons from active use. You keep the items.
 
@@ -34,7 +38,7 @@ Health, energy and experience run from top to bottom. Skills use 12, 20 or 35 en
 - Find the local quest giver in each town. Accept the hunt, defeat the named animals on the specified trail and return for your reward. Check Quests for progress.
 - The first town’s Cloud boots grant an extra jump. Look for gold sparks above the middle of each trail. Explore high places to discover the hidden Belltower. Only that map contains collectible bells.
 - Any class can find any weapon. Sticks, simple swords, axes and clubs work for everyone. Check Bag for level requirements, material and rarity.
-- Outfitting shops sell plain equipment. Each training town stocks only its own specialty weapons alongside armor and potions. Monsters can drop stronger equipment with perks.
+- Outfitting shops sell plain equipment. Each training town stocks only its own specialty weapons alongside armor and potions. Monsters can drop stronger equipment with perks. On the trails immediately outside a training town, its class accounts for 47.2% of hand gear rolls. Other classes remain possible. The 36% everyday weapon share stays constant.
 - Step out of the marked area while a spider winds up or a sprout tunnels. Their target stays fixed.
 - Coins and gear need to land before pickup. A full bag leaves gear on the ground. Loose drops stay when you backtrack, but disappear on reload or character change.
 - Defeat the Cap King and Sky Warden and collect the royal reward. The world stays open afterward.
@@ -69,7 +73,7 @@ Earn three attribute points and one skill rank per level up to level 20. Build s
 
 All three local characters share a 60-item bank. Visit any banker to deposit unworn gear or withdraw items. Remove worn gear in Bag first. Bank transfers save the character and vault together. Use one active tab per browser profile. Individual character exports exclude the shared bank.
 
-Old v0.2–0.5 saves load automatically. Universal legacy weapons become sticks with their existing power, rarity and perk. Remove one to use the class practice weapon. Legacy Power points are refunded. Previous bell counts do not count toward the tower.
+Old v0.2–0.6 saves load automatically. Universal legacy weapons become sticks with their existing power, rarity and perk. Remove one to use the class practice weapon. Legacy Power points are refunded. Previous bell counts do not count toward the tower. An old character saved inside the tower exits at Mooncap Keep.
 
 Three versioned localStorage slots per browser and origin. Progress saves periodically, on menu open, on travel and when leaving the page. Reloading starts you at the area entrance with saved health and fresh enemies. Use **Menu → Export save** for backups or to move devices. **Import save** on the title screen uses an empty slot. Private browsing or clearing site data can erase local progress. There is no server, account or multiplayer.
 
@@ -79,9 +83,10 @@ Use Node 24 and npm. Run `npm ci`, `npm test`, then `npm run build`. Open index.
 
 Run `npm run pace` for four seeded level 1–20 playthroughs or `node pace.mjs 1` for the Ranger route alone. The script runs actual movement, combat, hit pauses, drops, spending, travel, training and death recovery at 60 ticks per simulated second without rendering. It asserts 30–60 minutes per route. These are continuous hunting runs with no menus, side quests or tower bonus. They measure a repeatable baseline, not human playtime.
 
+- src/regions.ts defines the loop, hunting branches, gate pairs, encounter levels and local equipment preferences.
 - src/world.ts runs the fixed 60 Hz simulation, including enemy behavior, movement, combat and routes.
 - src/profile.ts holds character progression, seeded loot and save validation.
 - src/art.ts renders procedural pixel scenery and layered character sprites on Canvas 2D.
-- src/sound.ts synthesizes 14 regional themes and pitch- and time-varied attacks with Web Audio. Sound variation is independent of simulation randomness.
+- src/sound.ts synthesizes 36 area scores using 14 themes and local variations and pitch- and time-varied attacks with Web Audio. Sound variation is independent of simulation randomness.
 - src/game.ts handles controls, menus, persistence, timing and effects.
 - src/shell.html supplies the layout. The build inlines JavaScript without external assets or runtime dependencies.

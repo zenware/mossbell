@@ -1,3 +1,4 @@
+import { areas, neighbors, edges, marked, summits } from "./regions.ts";
 export const jobs = ["Knight", "Ranger", "Mage", "Rogue", "Traveler"];
 export const traveler = 4;
 export const species = ["Cat", "Rabbit", "Fox", "Bear", "Mouse", "Raccoon"];
@@ -238,6 +239,7 @@ export function profile(name = "Pip", job = traveler) {
     kind: 0,
     scarf: 0,
     stage: 0,
+    towerFrom: summits[0],
     level: 1,
     xp: 0,
     coins: 15,
@@ -269,13 +271,24 @@ export function loot(
   level: number,
   rare = false,
   source = -1,
+  stage = p.stage,
 ): Item {
   const r = random(p) + stat(p, 3) * 0.002;
   const tier = r > 0.97 ? 3 : rare || r > 0.8 ? 2 : r > 0.45 ? 1 : 0;
   const slot = Math.floor(random(p) * 4);
   // A common weapon roll reflects the creature, even for fully trained heroes.
   const roll = slot === 0 ? random(p) : 1;
-  const weapon = roll < 0.64 ? Math.floor(roll / 0.16) : traveler;
+  let weapon = roll < 0.64 ? Math.floor(roll / 0.16) : traveler;
+  // Preserve the 36% ordinary share. Bias only the specialty portion.
+  const local = neighbors[stage];
+  if (weapon !== traveler && local.length) {
+    const bias = edges.has(stage) ? 0.65 : 0.35;
+    const u = roll / 0.64;
+    weapon =
+      u < bias
+        ? local[Math.floor((u / bias) * local.length)]
+        : Math.floor(((u - bias) / (1 - bias)) * 4);
+  }
   const pool = paths[weapon];
   const ordinaryByCreature = [0, 3, 1, 0, 2, 1, 2, 0, 3, 0, 3, 1, 2, 1][source];
   const key =
@@ -435,15 +448,15 @@ export function parse(raw: string): Profile {
     fur: 5,
     kind: 5,
     scarf: 4,
-    stage: 13,
+    stage: areas.length - 1,
     level: 20,
     xp: 1000000,
     coins: 1e12,
     kills: 1e12,
-    visited: 16383,
+    visited: 2 ** areas.length - 1,
     bosses: 3,
     quests: 255,
-    secrets: 511,
+    secrets: 2 ** areas.length - 1,
     seed: 2147483646,
   };
   for (const k of Object.keys(limits) as (keyof typeof limits)[]) {
@@ -455,9 +468,13 @@ export function parse(raw: string): Profile {
       p.level &&
       p.xp < need(p) &&
       p.visited & 1 &&
-      p.visited & (1 << p.stage),
+      marked(p.visited, p.stage),
   );
   check(Array.isArray(a.bag) && a.bag.length <= 40);
+  if (a.towerFrom !== undefined) {
+    check(summits.includes(a.towerFrom));
+    p.towerFrom = a.towerFrom;
+  }
   p.bag = a.bag.map(validateItem);
   if (a.gear?.length === 4) a.gear.push(-1);
   for (const key of ["potions", "health", "rest"] as const)

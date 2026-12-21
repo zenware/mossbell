@@ -1,0 +1,104 @@
+// IDs 0–13 are already in saved characters. Keep geography separate from IDs.
+export const tower = 13;
+export const schoolStart = 9;
+export const end = 1440;
+export const circuit = [
+  0, 1, 14, 2, 10, 15, 16, 5, 11, 17, 18, 4, 12, 19, 20, 3, 9, 21, 22, 23,
+];
+export const branches = [
+  [14, 24, 25, 7],
+  [16, 26, 27, 8],
+  [18, 28, 29, 30],
+  [20, 31, 32, 33],
+  [22, 6, 34, 35],
+];
+export const summits = branches.map((b) => b[3]);
+export const areas = [
+  "Willowbell",
+  "Honeyleaf Hill",
+  "Whisper Woods",
+  "Old Mill Road",
+  "Saffron Dunes",
+  "Reedwater Marsh",
+  "Crystal Mine",
+  "Mooncap Keep",
+  "Sky Ruins",
+  "Ironward",
+  "Briarholt",
+  "Tideglass",
+  "Saffron Reach",
+  "Hidden Belltower",
+  "Mossy Fork",
+  "Fernbank",
+  "Mist Crossing",
+  "Glass Pools",
+  "Salt Flats",
+  "Red Mesa",
+  "Boar Pass",
+  "Forge Road",
+  "Stonebridge",
+  "Orchard Lane",
+  "Slime Tree",
+  "Jelly Crown",
+  "Wisp Fen",
+  "Storm Spires",
+  "Scarab Run",
+  "Mirror Cavern",
+  "Amber Vault",
+  "Bristle Den",
+  "Tusk Ridge",
+  "Iron Tusk Peak",
+  "Golem Works",
+  "Quartz Summit",
+];
+export const themes = [
+  0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 2, 2, 5, 5, 4, 4, 3, 3, 6, 1, 2,
+  2, 5, 8, 4, 6, 4, 3, 3, 3, 6, 6,
+];
+export type Gate = { x: number; to: number; y?: number };
+export const gates: Gate[][] = areas.map(() => []);
+export const levels = areas.map(() => 0);
+levels[tower] = -1;
+export const neighbors: number[][] = areas.map(() => []);
+export const edges = new Set<number>();
+function road(a: number, b: number, x: number, y = 0) {
+  gates[a].push({ x, to: b, y });
+  gates[b].push({ x: 48, to: a });
+}
+for (const [i, id] of circuit.entries()) {
+  const town = i % 4 === 0;
+  const next = circuit[(i + 1) % circuit.length];
+  road(id, next, town && id !== 0 ? 909 : end);
+  if (town) continue;
+  const adjacent = i % 2 === 1;
+  levels[id] = adjacent ? (i === 1 || i === 19 ? 1 : 2) : 4;
+  if (adjacent) edges.add(id);
+  for (const d of adjacent ? [i % 4 === 1 ? -1 : 1] : [-2, 2]) {
+    const t = circuit[(i + d) % circuit.length];
+    if (t) neighbors[id].push(t - schoolStart);
+  }
+}
+for (const branch of branches) {
+  const [middle, a, b, c] = branch;
+  road(middle, a, 750);
+  road(a, b, end);
+  road(b, c, end);
+  road(c, tower, 1240, 460);
+  for (const [i, id] of [a, b, c].entries()) {
+    levels[id] = [7, 11, 16][i];
+    neighbors[id] = neighbors[middle];
+  }
+}
+export const routes = gates.map((gs) => gs.map((g) => g.to));
+export function openGates(stage: number, origin: number) {
+  return stage === tower
+    ? gates[tower].filter((g) => g.to === origin)
+    : gates[stage];
+}
+// Number bitsets remain JSON compatible beyond the 32-bit bitwise limit.
+export function marked(mask: number, id: number) {
+  return Math.floor(mask / 2 ** id) % 2 === 1;
+}
+export function mark(mask: number, id: number) {
+  return marked(mask, id) ? mask : mask + 2 ** id;
+}
