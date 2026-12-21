@@ -1,4 +1,5 @@
-import { type World, end, ready } from "./world.ts";
+import { type World, end, beasts, merchant, elder } from "./world.ts";
+import { type Profile, colors, scarves, hues } from "./profile.ts";
 export const canvas = document.querySelector("canvas")!;
 let c = canvas.getContext("2d")!;
 let W = 0,
@@ -115,13 +116,89 @@ let sky: HTMLCanvasElement,
   far: HTMLCanvasElement,
   near: HTMLCanvasElement,
   ground: HTMLCanvasElement;
+// Baked landmarks keep the cost of drawing distant scenery independent of density.
+function landmarks() {
+  for (let x = 98; x < W + 980; x += 235) {
+    if (stage === 3) {
+      box(x - 18, G - 94, 36, 94, "#cb956e");
+      box(x - 14, G - 94, 21, 94, "#ffe0af");
+      for (let i = 0; i < 24; i++)
+        box(x - i, G - 115 + i, i * 2 + 1, 2, "#bf474e");
+      c.save();
+      c.translate(x, G - 79);
+      c.rotate(0.46);
+      for (let i = 0; i < 4; i++) {
+        box(-2, -61, 4, 61, "#774454");
+        box(2, -60, 12, 42, cream);
+        box(4, -57, 8, 3, "#d2ae81");
+        c.rotate(Math.PI / 2);
+      }
+      c.restore();
+      oval(x, G - 79, 7, 7, "#673752");
+    }
+    if (stage === 5) {
+      const h = 70 + rnd(74);
+      box(x - 12, G - h, 24, h, "#eed5bd");
+      box(x, G - h, 13, h, "#b78291");
+      oval(x, G - h, 51, 26, "#733867");
+      oval(x, G - h - 9, 50, 25, "#eb636b");
+      for (let i = 0; i < 7; i++)
+        oval(x + rnd(60) - 30, G - h - 12 - rnd(13), 5, 4, cream);
+    }
+    if (stage === 6) {
+      for (let i = 0; i < 7; i++) {
+        const a = x + rnd(125),
+          h = 35 + rnd(103);
+        for (let j = 0; j < h; j++) {
+          const r = Math.min(12, Math.floor(j * 0.48));
+          box(a - r, G - h + j, 2 * r + 1, 1, "#459ec4");
+          box(a - r, G - h + j, r, 1, "#87ecf4");
+        }
+        star(a, G - h + 4, 3);
+      }
+    }
+    if (stage === 8 || stage === 7) {
+      const y = G - (stage === 8 ? 86 + rnd(54) : 0);
+      if (stage === 8)
+        for (let i = 0; i < 28; i++)
+          box(
+            x - 60 + i * 2,
+            y + i,
+            120 - i * 4,
+            2,
+            i < 6 ? "#ffc788" : "#7778ad",
+          );
+      for (const dx of [-38, 0, 38]) {
+        const a = x + dx,
+          h = stage === 7 ? 125 : 45 + rnd(50);
+        box(a - 12, y - h, 24, h, "#978aa7");
+        box(a - 10, y - h, 9, h, "#e5ccba");
+        box(a - 15, y - h, 30, 7, "#ffdc9b");
+        box(a - 15, y - 6, 30, 6, "#dac0b2");
+        if (stage === 7) {
+          box(a - 5, y - h + 17, 10, 23, "#663b76");
+          box(a - 3, y - h + 19, 5, 17, gold);
+        }
+      }
+    }
+    if (stage === 4 || stage === 1)
+      for (let i = 0; i < 30; i++) {
+        const a = x + rnd(95) - 45,
+          b = G - 63 - rnd(75);
+        oval(a, b, 18, 13, stage === 4 ? "#c45178" : "#d9783c");
+        oval(a, b - 7, 16, 9, stage === 4 ? "#ff97ad" : "#ffbe49");
+      }
+  }
+}
+
 function scenery(w: World) {
   stage = w.stage;
+  camera = 0;
   seed = 39 + stage * 11;
   sky = layer(W, () => {
     const g = c.createLinearGradient(0, 0, 0, G);
-    g.addColorStop(0, ["#3785de", "#9057ac", "#17184a"][stage]);
-    g.addColorStop(0.65, ["#80e0f6", "#ff9a88", "#564eac"][stage]);
+    g.addColorStop(0, ["#3785de", "#9057ac", "#17184a"][stage % 3]);
+    g.addColorStop(0.65, ["#80e0f6", "#ff9a88", "#564eac"][stage % 3]);
     g.addColorStop(1, cream);
     c.fillStyle = g;
     c.fillRect(0, 0, W, H);
@@ -129,7 +206,7 @@ function scenery(w: World) {
       y = G * 0.29;
     for (let j = 46; j >= 23; j -= 6) oval(x, y, j, j, "#fff5bb24");
     oval(x, y, 21, 21, "#fff9d4");
-    if (stage === 2)
+    if (stage % 3 === 2)
       for (let j = 0; j < 90; j++) box(rnd(W), rnd(G), 1, 1, cream);
   });
   far = layer(W + 400, () => {
@@ -140,7 +217,7 @@ function scenery(w: World) {
           a = j + rnd(88),
           b = y - rnd(16);
         oval(a, b, r + 6, r, "#ffe7ce");
-        oval(a, b - 4, r + 3, r, stage === 2 ? "#adb3e4" : "#fff9e7");
+        oval(a, b - 4, r + 3, r, stage % 3 === 2 ? "#adb3e4" : "#fff9e7");
       }
       box(j, y + 16, 108, 3, "#fff6e2");
     }
@@ -165,7 +242,8 @@ function scenery(w: World) {
       pine(i, G + 6, 23 + rnd(28), "#317e7f");
     for (let i = 0; i < W + 950; i += 23)
       oval(i, G, 18, 12 + rnd(14), "#245b62");
-    for (let i = 8; i < W + 1050; i += 330) tree(i, G);
+    if (stage < 6) for (let i = 8; i < W + 1050; i += 330) tree(i, G);
+    landmarks();
   });
   ground = layer(end + 90, () => {
     for (const [a, b, y] of w.ledges)
@@ -229,7 +307,51 @@ const pal: Record<string, string> = {
   b: "#26748a",
   g: gold,
 };
-const cat = layerCat();
+let camera = 0;
+export function portrait(p: Profile) {
+  pal.w = colors[p.fur];
+  pal.r = scarves[p.scarf];
+  pal.b =
+    p.gear[1] >= 0
+      ? hues[p.bag[p.gear[1]].tier]
+      : ["#4785a5", "#48a56c", "#9659cb", "#6a598a"][p.job];
+  const t = layerCat(),
+    ctx = t.getContext("2d")!;
+  const out = document.createElement("canvas");
+  out.width = 52;
+  out.height = 56;
+  const g = out.getContext("2d")!;
+  function rect(x: number, y: number, a: number, b: number, color: string) {
+    g.fillStyle = color;
+    g.fillRect(x, y, a, b);
+  }
+  if ([1, 3, 4].includes(p.kind)) {
+    ctx.clearRect(0, 0, 38, 6);
+    for (const x of [10, 32]) {
+      let h = p.kind === 1 ? 22 : p.kind === 4 ? 15 : 11;
+      rect(x - 2, 25 - h, 12, h, ink);
+      rect(x, 27 - h, 8, h - 3, pal.w);
+      rect(x + 2, 29 - h, 4, h - 5, pal.p);
+    }
+  }
+  g.drawImage(t, 7, 16);
+  if (p.kind === 5) {
+    for (const x of [14, 29]) {
+      rect(x, 27, 11, 8, "#574360");
+      rect(x + 4, 28, 3, 6, cream);
+    }
+  }
+  if (p.kind === 2) {
+    rect(12, 32, 8, 4, cream);
+    rect(34, 32, 9, 4, cream);
+    rect(24, 33, 5, 3, ink);
+  }
+  if (p.gear[3] >= 0) rect(24, 41, 5, 5, hues[p.bag[p.gear[3]].tier]);
+  return out;
+}
+let cat: HTMLCanvasElement,
+  key = "";
+
 function layerCat() {
   const t = document.createElement("canvas");
   t.width = 38;
@@ -246,6 +368,19 @@ function layerCat() {
   return t;
 }
 function hero(w: World) {
+  const p = w.p;
+  const id = [
+    p.job,
+    p.kind,
+    p.scarf,
+    p.fur,
+    ...p.gear.map((i) => p.bag[i]?.tier),
+  ].join();
+  if (key !== id) {
+    key = id;
+    cat = portrait(p);
+  }
+  const metal = hues[p.bag[p.gear[0]]?.tier ?? 0];
   c.save();
   c.translate(Math.round(w.x), G - Math.round(w.y));
   c.scale(w.dir, 1);
@@ -253,7 +388,13 @@ function hero(w: World) {
     hop = w.ground ? (run ? Math.sin(w.t * 0.35) * 3 : 0) : 4;
   for (const d of [-1, 1]) {
     box(d * 6 - 4, -8 - Math.max(0, d * hop), 9, 8, ink);
-    box(d * 6 - 3, -6 - Math.max(0, d * hop), 6, 4, "#ad5d48");
+    box(
+      d * 6 - 3,
+      -6 - Math.max(0, d * hop),
+      6,
+      4,
+      p.gear[2] >= 0 ? hues[p.bag[p.gear[2]].tier] : "#ad5d48",
+    );
   }
   c.translate(0, -4 - Math.round(Math.abs(hop) * 0.6 + Math.sin(w.t * 0.09)));
   for (let j = 0; j < 16; j++)
@@ -262,18 +403,40 @@ function hero(w: World) {
       -12 + Math.sin(w.t * 0.2 + j * 0.22) * 2 - j * 0.28,
       2,
       6,
-      "#e93f3a",
+      scarves[p.scarf],
     );
-  c.drawImage(cat, -19, -36);
+  if (p.kind === 2 || p.kind === 5) {
+    oval(-17, -5, 10, 5, ink);
+    oval(-17, -5, 9, 4, pal.w);
+    box(-24, -8, 4, 7, p.kind === 2 ? cream : ink);
+  }
+  c.drawImage(cat, -26, -52);
   c.translate(14, -7);
-  c.rotate(w.slash > 10 ? (20 - w.slash) * 0.29 - 0.6 : 0.75);
-  box(-3, -24, 7, 24, ink);
-  box(-2, -23, 5, 18, "#75cde1");
-  box(-2, -22, 2, 17, "#efffff");
-  box(-6, -6, 13, 4, ink);
-  box(-5, -5, 11, 2, gold);
+  if (p.job === 1) {
+    for (let i = -14; i <= 14; i++)
+      box(2 + Math.sqrt(196 - i * i) * 0.65, i - 7, 3, 2, metal);
+    box(2, -21, 1, 29, cream);
+    box(0, -8, 17, 2, gold);
+  } else if (p.job === 2) {
+    box(1, -25, 4, 33, "#894d42");
+    oval(3, -26, 6, 6, ink);
+    oval(3, -26, 5, 5, metal);
+    star(3, -27, 3, "#bd64ed");
+  } else {
+    c.rotate(w.slash ? (12 - w.slash) * 0.23 - 0.6 : 0.75);
+    if (p.job === 3) {
+      box(-19, 3, 14, 4, metal);
+      c.scale(0.8, 0.72);
+    }
+
+    box(-3, -24, 7, 24, ink);
+    box(-2, -23, 5, 18, metal);
+    box(-2, -22, 2, 17, "#efffff");
+    box(-6, -6, 13, 4, ink);
+    box(-5, -5, 11, 2, gold);
+  }
   c.restore();
-  if (w.slash > 10) {
+  if (w.slash > 4 && (p.job === 0 || p.job === 3)) {
     for (let j = -28; j <= 28; j++) {
       const r = Math.sqrt(37 ** 2 - j * j);
       box(w.x + w.dir * r - 3, G - w.y - 17 + j, 6, 2, cream);
@@ -290,20 +453,72 @@ export const particles: {
 }[] = [];
 export function draw(w: World) {
   if (stage !== w.stage) scenery(w);
-  const cam = Math.round(Math.max(0, Math.min(end + 70 - W, w.x - W * 0.4)));
+  const dest = Math.max(
+    0,
+    Math.min(end + 70 - W, w.x - W * 0.5 + w.dir * W * 0.09),
+  );
+  camera += (dest - camera) * 0.13;
+  const cam = Math.round(camera);
   const dy = Math.round(Math.max(0, w.y - G + 92));
   c.drawImage(sky, 0, 0);
   c.drawImage(far, -Math.round(cam * 0.22), (dy * 0.15) | 0);
   c.drawImage(near, -Math.round(cam * 0.56), (dy * 0.55) | 0);
-  if (stage) {
-    box(0, 0, W, H, stage === 1 ? "#f05c6a3a" : "#2b146c88");
+  if (stage === 6) {
+    box(0, 0, W, H, "#13205099");
+  } else if (stage % 3) {
+    box(0, 0, W, H, stage % 3 === 1 ? "#f05c6a3a" : "#2b146c88");
   }
   c.save();
   c.translate(-cam, dy);
-  const open = ready(w);
+  const open = true;
   oval(end, G - 26, 19, 28, open ? "#4fffee" : "#453863");
   oval(end, G - 26, 15, 26, open ? "#faffc9" : "#31294e");
   c.drawImage(ground, 0, 0);
+  for (const [l, , h] of w.ledges.slice(1)) {
+    for (const a of [l + 8, l + 19]) box(a, G - h, 3, h, "#74404a");
+    for (let n = 3; n < h; n += 7) box(l + 9, G - h + n, 12, 2, "#ecad67");
+  }
+  if (!stage) {
+    for (const [x, col, name] of [
+      [merchant, "#b54551", "Fern · Shop"],
+      [elder, "#206873", "Pipkin · Quests"],
+    ] as const) {
+      box(x - 54, G - 75, 108, 73, ink);
+      box(x - 51, G - 72, 102, 67, "#f6bc78");
+      for (let i = 0; i < 22; i++)
+        box(x - 61 + i, G - 75 - i, 122 - i * 2, 3, col);
+      for (let i = 0; i < 10; i++)
+        box(x - 60 + i * 12, G - 74, 12, 15, i % 2 ? col : cream);
+      for (const q of [-40, 22]) {
+        box(x + q, G - 46, 18, 23, ink);
+        box(x + q + 2, G - 44, 14, 18, gold);
+        box(x + q + 8, G - 44, 2, 18, ink);
+      }
+      box(x - 16, G - 49, 32, 47, ink);
+      oval(x, G - 17, 13, 16, col);
+      oval(x, G - 33, 14, 12, cream);
+      for (const a of [-6, 5]) box(x + a, G - 36, 3, 5, ink);
+      label(name, x, G - 104);
+    }
+  } else {
+    for (const [a, b, h] of w.clouds) {
+      if (G - h + dy < -35) continue;
+      for (let x = a + 9; x < b; x += 16) oval(x, G - h + 9, 12, 9, "#aba9d9");
+      box(a, G - h, b - a, 8, cream);
+      for (let x = a + 6; x < b; x += 15) oval(x, G - h + 5, 7, 5, cream);
+    }
+    if (!(w.p.secrets & (1 << stage))) {
+      star(700, G - 124, 4, gold);
+      for (let j = 1; j < 7; j++)
+        star(700 + Math.sin(w.t * 0.04 + j) * 4, G - 124 - 22 * j, 2, gold);
+      box(1037, G - 315, 26, 17, ink);
+      box(1039, G - 313, 22, 13, gold);
+      box(1047, G - 309, 5, 6, ink);
+    }
+    if (w.y >= 280) label("Cloud path", 695, G - 300);
+  }
+  label("Trails", end, G - 80);
+
   for (let j = 0; j < 42; j++)
     box(
       cam + ((j * 147.37 + w.t * 0.18) % W),
@@ -331,20 +546,61 @@ export function draw(w: World) {
     if (m.hp > 0) {
       c.save();
       c.translate(Math.round(m.x), G - Math.round(m.y));
+      if (m.y < 0) {
+        box(-7, -3, 14, 4, "#884552");
+        c.restore();
+        continue;
+      }
       if (m.boss) c.scale(2, 2);
+      const tint = [
+        "#278bce",
+        "#ed4c38",
+        "#af8546",
+        "#895cc8",
+        "#a35a51",
+        "#38334c",
+        "#388f6d",
+        "#ab75ce",
+        "#c2772b",
+        "#4baf61",
+        "#778099",
+        "#c43d84",
+        "#cf4f89",
+        "#8259d4",
+      ][m.kind];
+      if ([3, 7, 13].includes(m.kind))
+        for (const a of [-1, 1])
+          oval(a * 15, -13 + Math.round(5 * Math.sin(w.t * 0.2)), 8, 4, tint);
+
       const h = 10 + Math.round(Math.sin(w.t / 10 + m.home));
       oval(0, -h, 14, h, ink);
-      oval(
-        0,
-        -h,
-        12,
-        h - 1,
-        m.flash ? "white" : m.boss ? "#c85492" : "#269bdd",
-      );
-      oval(0, -h - 3, 11, h - 5, m.boss ? "#ff88b6" : "#6ae4ff");
+      oval(0, -h, 12, h - 1, m.flash ? "white" : tint);
+      oval(0, -h - 3, 11, h - 5, "#ffffff42");
       box(-9, -h - 5, 4, 2, cream);
       for (const j of [-6, 4]) box(j, -h, 2, 5, ink);
       box(-2, -h + 4, 3, 1, ink);
+      if (m.kind === 1) {
+        oval(0, -19, 16, 6, tint);
+        box(2, -24, 4, 4, cream);
+      }
+      if (m.kind === 2) oval(8, -11, 9, 9, "#864657");
+      if (m.kind === 4 || m.kind === 6)
+        for (const a of [-11, 8]) box(a, -22, 4, 10, cream);
+      if (m.kind === 5)
+        for (const a of [-19, -16, 14, 17]) box(a, -9, 3, 9, ink);
+      if (m.kind === 8) {
+        box(-13, -18, 27, 6, gold);
+        box(-2, -15, 5, 6, cream);
+      }
+      if (m.kind === 9) oval(4, -22, 7, 3, "#87cf39");
+      if (m.kind === 10) box(-15, -22, 30, 10, "#5f566b");
+      if (m.kind === 11) {
+        box(13, -28, 3, 28, gold);
+        star(14, -28, 4);
+      }
+      if (m.stun) star(0, -28, 4, gold);
+      if ((m.kind === 4 || m.kind === 10) && m.t % 120 > 45 && m.t % 120 < 80)
+        label("!", 0, -29, "#ffbc52");
       if (m.boss) {
         box(-7, -h * 2 - 5, 14, 6, gold);
         for (const j of [-7, -1, 5]) box(j, -h * 2 - 8, 3, 5, gold);
@@ -354,8 +610,41 @@ export function draw(w: World) {
         box(-11, -2 * h - 12, (22 * m.hp) / m.life, 1, "#ff685c");
       }
       c.restore();
+      if (m.boss || Math.abs(m.x - w.x) < 110)
+        label(beasts[m.kind], m.x, G - m.y - (m.boss ? 80 : 40));
     }
+  for (const b of w.shots) {
+    oval(b.x, G - b.y, 5, 5, b.hostile ? "#e53848" : "#5bcbea");
+    star(b.x, G - b.y, 3, cream);
+  }
+  for (const f of floats) label(f.text, f.x, G - f.y, f.color);
+  for (const ring of rings) {
+    c.strokeStyle = "#fff2a8";
+    c.lineWidth = 3;
+    c.beginPath();
+    c.arc(ring.x, G - ring.y, ring.r, 0, Math.PI * 2);
+    c.stroke();
+  }
   if (w.immune % 6 < 4) hero(w);
   for (const p of particles) star(p.x, G - p.y, p.n > 10 ? 2 : 1, p.color);
   c.restore();
+}
+
+export const floats: {
+  x: number;
+  y: number;
+  text: string;
+  color: string;
+  n: number;
+}[] = [];
+export const rings: { x: number; y: number; r: number }[] = [];
+function label(str: string, x: number, y: number, col = cream) {
+  c.font = "bold 10px sans-serif";
+  c.textAlign = "center";
+  c.fillStyle = col;
+  c.strokeStyle = ink;
+  c.lineWidth = 3;
+  c.lineJoin = "round";
+  c.strokeText(str, x, y);
+  c.fillText(str, x, y);
 }

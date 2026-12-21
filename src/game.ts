@@ -1,57 +1,726 @@
-import { areas, create, step, count, bossAlive, ready, end } from "./world.ts";
-import { draw, particles, resize } from "./art.ts";
-import { enable, chime, music, unlock } from "./sound.ts";
+import {
+  areas,
+  levels,
+  routes,
+  merchant,
+  elder,
+  end,
+  quests,
+  claim,
+  create,
+  step,
+  travel,
+  type FX,
+} from "./world.ts";
+import {
+  profile,
+  parse,
+  type Profile,
+  type Item,
+  colors,
+  scarves,
+  species,
+  jobs,
+  skills,
+  stats,
+  slots,
+  hues,
+  itemName,
+  effect,
+  sell,
+  value,
+  add,
+  maxHP,
+  attack,
+  need,
+  points,
+  total,
+} from "./profile.ts";
+import { draw, resize, particles, floats, rings, portrait } from "./art.ts";
+import { enable, music, chime, unlock } from "./sound.ts";
 const el = (id: string) => document.getElementById(id)!;
-const dialog = document.querySelector("dialog")!;
+const main = document.querySelector("main")!;
+const saves = [0, 1, 2].map((i) => "mossbell.v2." + i);
+const held = new Map<string, string>();
 let w = create(),
+  p = w.p,
+  slot = -1,
+  screen = "Home",
+  draft = profile(),
   sound = true,
-  started = false,
-  jump = false,
+  perf = false,
+  delay = 0,
+  last = performance.now(),
+  lag = 0,
+  frames = 0,
+  sample = last,
+  simTime = 0;
+let jump = false,
+  release = false,
   tap = false,
-  previous = performance.now(),
-  lag = 0;
-let best = 0;
-try {
-  best = Number(localStorage.getItem("mossbell.best")) || 0;
-} catch {}
-function effect(kind: string, x: number, y: number) {
-  if (sound) chime(kind);
-  if (kind === "portal") particles.length = 0;
-  for (let i = 0; i < (kind === "slash" ? 0 : kind === "jump" ? 4 : 16); i++)
+  skill = 0,
+  auto = false,
+  mirror = false,
+  storageOK = true;
+function read(i: number): Profile | null {
+  try {
+    const raw = localStorage.getItem(saves[i]);
+    return raw ? parse(raw) : null;
+  } catch {
+    storageOK = false;
+    return null;
+  }
+}
+function save() {
+  if (slot < 0) return;
+  try {
+    localStorage.setItem(saves[slot], JSON.stringify(p));
+  } catch {
+    storageOK = false;
+    toast("Local save unavailable · export before leaving");
+  }
+}
+function toast(s: string) {
+  el("toast").textContent = s;
+  delay = 170;
+}
+const fx: FX = (k, x, y, text) => {
+  if (sound) chime(k === "nova" ? "slash" : k);
+  if (text) {
+    if (text.length > 12) toast(text);
+    else
+      floats.push({
+        text,
+        x,
+        y,
+        n: 48,
+        color: k === "hurt" ? "#ff9d85" : k === "hit" ? "#fff6d0" : "#ffda67",
+      });
+  }
+  if (k === "nova") rings.push({ x, y, r: 10 });
+  for (let i = 0; i < (k === "slash" ? 2 : k === "jump" ? 5 : 13); i++)
     particles.push({
       x,
       y,
       vx: Math.random() * 4 - 2,
       vy: Math.random() * 3,
       n: 24,
-      color:
-        kind === "hurt" ? "#ff5555" : kind === "bell" ? "#ffdb39" : "#fff9cc",
+      color: k === "hurt" ? "#ff5555" : k === "bell" ? "#ffdb39" : "#fff9cc",
     });
-}
-const held = new Map<string, string>();
-function refresh() {
-  for (const b of document.querySelectorAll<HTMLButtonElement>("footer button"))
-    b.classList.toggle("down", [...held.values()].includes(b.id));
-}
-function release(key: string) {
-  held.delete(key);
-  refresh();
-}
-function clear() {
+};
+function clean() {
   held.clear();
-  jump = tap = false;
-  refresh();
+  jump = release = tap = false;
+  skill = 0;
+  document.querySelectorAll(".held").forEach((b) => b.classList.remove("held"));
 }
-function press(key: string, id: string) {
-  if (dialog.open) return;
-  if (!started) {
-    started = true;
-    if (sound) sound = enable(true);
+function resetFX() {
+  particles.length = floats.length = rings.length = 0;
+  el("toast").textContent = "";
+  delay = 0;
+}
+function start(i: number, a: Profile) {
+  slot = i;
+  p = a;
+  w = create(p);
+  resetFX();
+  draw(w);
+  close();
+  if (!p.stage) toast("Visit Fern’s shop or open Map to explore");
+}
+function go(n: number) {
+  travel(w, n);
+  resetFX();
+  draw(w);
+  close();
+  toast(
+    n
+      ? n >= 7
+        ? "Defeat the guardian beyond the last ladder"
+        : "Bells heal you · Hold ↑ at ladders"
+      : "Willowbell · Health restored",
+  );
+}
+function close() {
+  clean();
+  screen = "";
+  el("shade").hidden = true;
+  el("hud").hidden = false;
+  main.replaceChildren();
+  if (sound) sound = enable(true);
+  save();
+  lag = 0;
+  last = performance.now();
+  hud();
+}
+const actions: (() => void)[] = [];
+function button(label: string, run: () => void, cls = "", disabled = false) {
+  return (
+    '<button class="' +
+    cls +
+    '" data-id="' +
+    (actions.push(run) - 1) +
+    '" ' +
+    (disabled ? "disabled" : "") +
+    ">" +
+    label +
+    "</button>"
+  );
+}
+main.onclick = (e) => {
+  const b = (e.target as HTMLElement).closest<HTMLButtonElement>(
+    "button[data-id]",
+  );
+  if (b && !b.disabled) actions[Number(b.dataset.id)]();
+};
+function row(s: string) {
+  return '<div class="row">' + s + "</div>";
+}
+function tile(s: string) {
+  return '<div class="tile">' + s + "</div>";
+}
+function grid(s: string) {
+  return '<div class="grid">' + s + "</div>";
+}
+function portraits(items: (Profile | null)[]) {
+  for (const node of document.querySelectorAll<HTMLElement>("[data-cat]")) {
+    const a = items[Number(node.dataset.cat)];
+    if (a) node.replaceChildren(portrait(a));
   }
-  held.set(key, id);
-  refresh();
-  if (id === "jump") jump = true;
+}
+function home() {
+  const items = saves.map((_, i) => read(i));
+  let html =
+    '<h1>Mossbell</h1><div class="kicker">The Bellkeeper’s Trail</div><div class="slots">';
+  items.forEach((a, i) => {
+    html += button(
+      '<div data-cat="' +
+        i +
+        '">' +
+        (a ? "" : "<b>＋</b>") +
+        "</div><span>" +
+        (a
+          ? "<b>" +
+            a.name +
+            "</b><small>Lv " +
+            a.level +
+            " " +
+            jobs[a.job] +
+            " · " +
+            areas[a.stage] +
+            "</small>"
+          : "<b>New character</b><small>Slot 0" + (i + 1) + "</small>") +
+        "</span>›",
+      () => {
+        if (a) start(i, a);
+        else {
+          slot = -1;
+          editing = i;
+          draft = profile(["Pip", "Maple", "Juniper"][i]);
+          draft.seed = 1 + Math.floor(Math.random() * 2147483646);
+          show("Create");
+        }
+      },
+      "tile",
+    );
+  });
+  html +=
+    "</div>" +
+    button("Import save", () => el("file").click(), "", items.every(Boolean));
+  return (
+    html +
+    '<small style="margin-top:10px">' +
+    (!storageOK
+      ? "Storage unavailable or unreadable. Export before closing."
+      : items.every(Boolean)
+        ? "All slots full · manage in Menu"
+        : "Saved on this device · v0.2") +
+    "</small>"
+  );
+}
+let editing = 0;
+function creation() {
+  function swatches(list: string[], field: "fur" | "scarf") {
+    return (
+      "<section>" +
+      list
+        .map((color, i) =>
+          button(
+            "",
+            () => {
+              draft[field] = i;
+              show("Create");
+            },
+            "swatch" + (i === draft[field] ? " on" : ""),
+          ).replace(
+            "data-id",
+            'aria-label="' +
+              field +
+              " " +
+              (i + 1) +
+              '" style="background:' +
+              color +
+              '" data-id',
+          ),
+        )
+        .join("") +
+      "</section>"
+    );
+  }
+  return (
+    row("<h2>New character</h2>" + button("Back", () => show("Home"))) +
+    row(
+      '<div id="preview" data-cat="0"></div><div class="grow"><input aria-label="Name" id="name" maxlength="16" value="' +
+        draft.name +
+        '"><select aria-label="Species" style="margin-top:9px" id="species">' +
+        species
+          .map(
+            (a, i) =>
+              "<option " +
+              (draft.kind === i ? "selected" : "") +
+              ">" +
+              a +
+              "</option>",
+          )
+          .join("") +
+        "</select></div>",
+    ) +
+    "<small>Fur</small>" +
+    swatches(colors, "fur") +
+    "<small>Scarf</small>" +
+    swatches(scarves, "scarf") +
+    grid(
+      jobs
+        .map((j, i) =>
+          button(
+            j,
+            () => {
+              draft.job = i;
+              show("Create");
+            },
+            draft.job === i ? "on" : "",
+          ),
+        )
+        .join(""),
+    ) +
+    "<strong>" +
+    skills[draft.job].slice(0, 3).join(" · ") +
+    "</strong><p>" +
+    skills[draft.job][3] +
+    "</p>" +
+    row(
+      button(
+        "Begin adventure",
+        () => {
+          draft.name = draft.name.trim();
+          if (!/^[\p{L}\p{N} _-]{1,16}$/u.test(draft.name)) {
+            alert("Enter a name using letters, numbers, spaces, _ or -");
+            return;
+          }
+          try {
+            if (localStorage.getItem(saves[editing]) !== null) {
+              alert("That slot contains a save. Choose a different slot.");
+              show("Home");
+              return;
+            }
+          } catch {
+            storageOK = false;
+          }
+          start(editing, draft);
+        },
+        "primary",
+      ) +
+        button(sound ? "Sound on" : "Muted", () => {
+          sound = !sound;
+          show("Create");
+        }),
+    )
+  );
+}
+function mapPage() {
+  return (
+    "<p>Follow a trail or revisit any discovered area. Returning to town heals you.</p>" +
+    grid(
+      areas
+        .map((a, i) => {
+          const known = !!(p.visited & (1 << i)),
+            direct = routes[p.stage].includes(i);
+          return button(
+            a +
+              "<br>" +
+              (!i ? "Town" : "Lv " + levels[i] + (i >= 7 ? " ♛" : "")) +
+              " · " +
+              (p.stage === i
+                ? "Here"
+                : direct
+                  ? "Trail"
+                  : known
+                    ? "Return"
+                    : "Unseen"),
+            () => go(i),
+            p.stage === i ? "on" : direct ? "green" : "",
+            p.stage === i || (!known && !direct),
+          );
+        })
+        .join(""),
+    ) +
+    "<small>From here · " +
+    routes[p.stage].map((n) => areas[n]).join(" / ") +
+    "</small>"
+  );
+}
+function build() {
+  function list(skill: boolean) {
+    const a = skill ? p.skills : p.stats,
+      left = points(p, skill);
+    return (
+      "<h3>" +
+      (skill ? "Skills" : "Attributes") +
+      " · " +
+      left +
+      " free</h3>" +
+      a
+        .map((v, i) =>
+          tile(
+            "<span>" +
+              (skill ? skills[p.job][i] : stats[i]) +
+              " · " +
+              v +
+              "<small>" +
+              (skill
+                ? i
+                  ? "+12% damage per rank"
+                  : "Faster cooldown"
+                : ["Attack", "Max health", "Run speed", "Crit and rare drops"][
+                    i
+                  ]) +
+              "</small></span>" +
+              button(
+                "+",
+                () => {
+                  a[i]++;
+                  if (!skill && i === 1) w.hp += 4;
+                  show("Build");
+                },
+                "green",
+                !left || (skill && v >= 10),
+              ),
+          ),
+        )
+        .join("")
+    );
+  }
+  return (
+    row(
+      '<div data-cat="0"></div><span>' +
+        p.name +
+        " · Lv " +
+        p.level +
+        " " +
+        jobs[p.job] +
+        "<small>" +
+        attack(p) +
+        " attack · " +
+        maxHP(p) +
+        " HP · " +
+        p.xp +
+        " / " +
+        need(p) +
+        " XP</small></span>" +
+        button("Reset", () => {
+          p.stats.fill(0);
+          p.skills.fill(0);
+          w.hp = Math.min(w.hp, maxHP(p));
+          show("Build");
+        }),
+    ) +
+    list(false) +
+    list(true)
+  );
+}
+function bag() {
+  return (
+    "<p>" +
+    p.coins +
+    " gold · " +
+    p.bag.length +
+    "/40 items. Excess loot sells automatically.</p>" +
+    slots
+      .map(
+        (name, k) =>
+          "<strong>" +
+          name +
+          "</strong>" +
+          p.bag
+            .map((it, i) => {
+              if (it.slot !== k) return "";
+              const on = p.gear[k] === i;
+              return tile(
+                '<span style="color:' +
+                  hues[it.tier] +
+                  '">' +
+                  itemName(p.job, it) +
+                  "<small>" +
+                  effect(it) +
+                  "</small></span>" +
+                  button(
+                    on ? "Worn" : "Equip",
+                    () => {
+                      p.gear[k] = i;
+                      w.hp = Math.min(w.hp, maxHP(p));
+                      show("Bag");
+                    },
+                    on ? "on" : "green",
+                    on,
+                  ) +
+                  (on
+                    ? ""
+                    : button("Sell " + value(it), () => {
+                        sell(p, i);
+                        show("Bag");
+                      })),
+              );
+            })
+            .join(""),
+      )
+      .join("<br>")
+  );
+}
+function shop() {
+  const stock: Item[] = [0, 1, 2, 3].map((slot) => ({
+    slot,
+    tier: 1,
+    power: 2 + Math.floor(p.level / 3),
+    perk: -1,
+  }));
+  stock.push(
+    { slot: 2, tier: 2, power: 5, perk: 0 },
+    { slot: 0, tier: 2, power: 8, perk: 1 },
+  );
+  return (
+    "<h2>Fern’s outfitter</h2><p>“See gold dust above the middle of a trail? Jump from a high ledge there. Hold each jump to reach the cloud path.”</p><strong>" +
+    p.coins +
+    " gold · Equip purchases in Bag</strong>" +
+    stock
+      .map((it) => {
+        const price = it.tier === 2 ? 125 : value(it) * 2;
+        return tile(
+          "<span>" +
+            itemName(p.job, it) +
+            "<small>" +
+            effect(it) +
+            "</small></span>" +
+            button(
+              price + "g",
+              () => {
+                p.coins -= price;
+                add(p, it);
+                show("Shop");
+              },
+              "green",
+              p.coins < price || p.bag.length >= 40,
+            ),
+        );
+      })
+      .join("")
+  );
+}
+function journal() {
+  return (
+    "<h2>Pipkin’s requests</h2><p>" +
+    (p.bosses === 3
+      ? "“Listen! The bells of Willowbell are ringing again. The valley is yours to explore.”"
+      : "“Bring the bells back to Willowbell. They’ll sing again when both crowns fall.”") +
+    "</p><strong>" +
+    p.kills +
+    " kills · " +
+    total(p) +
+    "/48 bells · " +
+    ((p.bosses & 1) + (p.bosses >> 1)) +
+    "/2 crowns</strong>" +
+    quests(p)
+      .map((q, i) =>
+        tile(
+          "<span>" +
+            q.name +
+            "<small>" +
+            q.goal +
+            " · " +
+            q.prize +
+            "</small></span>" +
+            button(
+              p.quests & (1 << i) ? "Done" : "Claim",
+              () => {
+                claim(w, i, fx);
+                show("Quests");
+              },
+              "green",
+              !!(p.quests & (1 << i)) || !q.done || p.bag.length >= 40,
+            ),
+        ),
+      )
+      .join("") +
+    "<small>Keep one bag slot free to claim rewards.</small>"
+  );
+}
+function menu() {
+  return (
+    "<h2>" +
+    p.name +
+    " · " +
+    jobs[p.job] +
+    "</h2><p>" +
+    skills[p.job][3] +
+    "</p>" +
+    grid(
+      button(sound ? "Mute sound" : "Enable sound", () => {
+        sound = !sound;
+        show("Menu");
+      }) +
+        button(perf ? "Hide metrics" : "Show metrics", () => {
+          perf = !perf;
+          show("Menu");
+        }) +
+        button(auto ? "Auto attack on" : "Auto attack off", () => {
+          auto = !auto;
+          show("Menu");
+        }) +
+        button(mirror ? "Left-handed" : "Right-handed", () => {
+          mirror = !mirror;
+          el("hud").classList.toggle("mirror", mirror);
+          show("Menu");
+        }) +
+        button("Export save", download) +
+        button("Characters", () => {
+          save();
+          slot = -1;
+          show("Home");
+        }),
+    ) +
+    "<p>Hold attack to swing or shoot. Hold jump for height, tap again in the air. Hold ↑ on a ladder to climb. Press ↓ and jump to drop through a platform.</p><small>A/D move · W/S climb · Space jump · X attack · Shift evade · Q/E skills · M map · B bag · P pause</small>" +
+    grid(
+      button("Delete character", () => show("Delete")) +
+        button("Return to town", () => go(0), "green"),
+    )
+  );
+}
+function show(page: string) {
+  const scroll = page === screen ? main.scrollTop : 0;
+  screen = page;
+  clean();
+  enable(false);
+  if (slot >= 0) save();
+  el("hud").hidden = true;
+  el("shade").hidden = false;
+  actions.length = 0;
+  main.className = page === "Home" ? "home" : "";
+  const nav =
+    "<nav>" +
+    button("Play", close, "green") +
+    ["Map", "Bag", "Build", "Quests", "Menu"]
+      .map((a) => button(a, () => show(a), a === page ? "on" : ""))
+      .join("") +
+    "</nav>";
+  const pages: Record<string, () => string> = {
+    Map: mapPage,
+    Bag: bag,
+    Build: build,
+    Quests: journal,
+    Shop: shop,
+    Menu: menu,
+  };
+  if (page === "Home") main.innerHTML = home();
+  else if (page === "Create") {
+    main.innerHTML = creation();
+    el("name").oninput = (e) =>
+      (draft.name = (e.target as HTMLInputElement).value.replace(
+        /[^\p{L}\p{N} _-]/gu,
+        "",
+      ));
+    el("species").onchange = (e) => {
+      draft.kind = (e.target as HTMLSelectElement).selectedIndex;
+      show("Create");
+    };
+  } else if (page === "Fall")
+    main.innerHTML =
+      "<h2>Rescued by Pipkin</h2><p>Your loot and progress are safe.</p>" +
+      button("Wake in Willowbell", () => go(0), "primary");
+  else if (page === "Delete")
+    main.innerHTML =
+      "<h2>Delete " +
+      p.name +
+      " permanently?</h2>" +
+      grid(
+        button("Cancel", () => show("Menu")) +
+          button("Delete save", () => {
+            localStorage.removeItem(saves[slot]);
+            slot = -1;
+            show("Home");
+          }),
+      );
+  else main.innerHTML = nav + pages[page]();
+  if (page !== "Home") portraits([page === "Create" ? draft : p]);
+  else portraits(saves.map((_, i) => read(i)));
+  main.scrollTop = scroll;
+}
+function download() {
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(
+    new Blob([JSON.stringify(p)], { type: "application/json" }),
+  );
+  link.download = p.name + ".json";
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+}
+el("file").onchange = async (e) => {
+  const field = e.target as HTMLInputElement,
+    f = field.files?.[0];
+  field.value = "";
+  if (!f) return;
+  try {
+    if (f.size > 65536) throw Error();
+    const a = parse(await f.text());
+    const i = saves.findIndex((k) => localStorage.getItem(k) === null);
+    if (i < 0 || screen !== "Home") return;
+    start(i, a);
+  } catch {
+    alert(
+      "Unable to import this save. Choose a valid Mossbell v0.2 JSON file.",
+    );
+  }
+};
+function context() {
+  if (w.y > 44) return "";
+  if (!p.stage) {
+    if (Math.abs(w.x - merchant) < 55) return "Shop";
+    if (Math.abs(w.x - elder) < 55) return "Quests";
+    if (w.x < 134) return "Map";
+  }
+  return w.x > end - 45 ? "Map" : "";
+}
+el("context").onclick = () => {
+  if (context()) show(context());
+};
+el("pause").onclick = () => show("Menu");
+el("map").onclick = () => show("Map");
+el("bag").onclick = () => show("Bag");
+const buttons = ["dash", "one", "two"];
+function press(k: string, id: string) {
+  if (screen || held.has(k)) return;
+  held.set(k, id);
+  el(id).classList.add("held");
+  if (id === "jump") {
+    jump = true;
+    release = false;
+  }
   if (id === "attack") tap = true;
+  if (buttons.includes(id)) skill = buttons.indexOf(id) + 1;
+}
+function lift(k: string) {
+  const id = held.get(k);
+  held.delete(k);
+  if (id === "jump") release = true;
+  if (id && ![...held.values()].includes(id)) el(id).classList.remove("held");
 }
 for (const b of document.querySelectorAll<HTMLButtonElement>("footer button")) {
   b.onpointerdown = (e) => {
@@ -59,163 +728,224 @@ for (const b of document.querySelectorAll<HTMLButtonElement>("footer button")) {
     b.setPointerCapture(e.pointerId);
     press(String(e.pointerId), b.id);
   };
-  b.onlostpointercapture =
-    b.onpointerup =
+  b.onpointerup =
     b.onpointercancel =
-      (e) => release(String(e.pointerId));
+    b.onlostpointercapture =
+      (e) => lift(String(e.pointerId));
   b.onpointermove = (e) => {
     const k = String(e.pointerId),
-      old = held.get(k),
+      from = held.get(k),
       to = document
         .elementFromPoint(e.clientX, e.clientY)
         ?.closest("button")?.id;
-    if (
-      (old === "left" || old === "right") &&
-      (to === "left" || to === "right") &&
-      to !== old
-    )
+    const pad = ["left", "right", "up", "down"];
+    if (from && to && from !== to && pad.includes(from) && pad.includes(to)) {
+      lift(k);
       press(k, to);
+    }
   };
 }
 const keys: Record<string, string> = {
-  ArrowLeft: "left",
   KeyA: "left",
-  ArrowRight: "right",
+  ArrowLeft: "left",
   KeyD: "right",
+  ArrowRight: "right",
+  KeyW: "up",
+  ArrowUp: "up",
+  KeyS: "down",
+  ArrowDown: "down",
   Space: "jump",
-  ArrowUp: "jump",
-  KeyW: "jump",
   KeyX: "attack",
   KeyJ: "attack",
+  ShiftLeft: "dash",
+  ShiftRight: "dash",
+  KeyQ: "one",
+  KeyE: "two",
 };
 window.onkeydown = (e) => {
-  if ((e.code === "Escape" || e.code === "KeyP") && !e.repeat) {
+  if (e.repeat || slot < 0 || screen === "Fall") return;
+  if (e.code === "KeyP" || e.code === "Escape") {
     e.preventDefault();
-    if (!dialog.open) pause();
-    else if (!w.done && w.hp) resume();
+    if (screen) close();
+    else show("Menu");
     return;
   }
-  if (keys[e.code] && !dialog.open) {
+  if (screen) return;
+  if (e.code === "KeyM") show("Map");
+  if (e.code === "KeyB") show("Bag");
+  if (e.code === "Enter" && context()) show(context());
+  if (keys[e.code]) {
     e.preventDefault();
-    if (!e.repeat) press(e.code, keys[e.code]);
+    press(e.code, keys[e.code]);
   }
 };
+window.onkeyup = (e) => lift(e.code);
+window.onblur = clean;
+window.onpagehide = save;
 window.addEventListener(
   "touchend",
   () => {
-    if (sound && started && !dialog.open) unlock();
+    if (sound && !screen) unlock();
   },
   { passive: true },
 );
-window.onkeyup = (e) => release(e.code);
-window.oncontextmenu = (e) => e.preventDefault();
-window.onblur = clear;
 document.onvisibilitychange = () => {
-  if (document.hidden && started && !dialog.open) pause();
+  if (document.hidden && !screen) show("Menu");
 };
-el("audio").onclick = () => {
-  started = true;
-  sound = enable(!sound);
-  hud();
-};
-function pause() {
-  clear();
-  enable(false);
-  best = Math.max(best, w.score);
-  try {
-    localStorage.setItem("mossbell.best", String(best));
-  } catch {}
-  el("score").textContent = "SCORE " + w.score + "   /   BEST " + best;
-  document.querySelector("h1")!.textContent = w.done
-    ? "Bells restored!"
-    : !w.hp
-      ? "Out of hearts"
-      : "Mossbell";
-  document.querySelector("p")!.textContent = w.done
-    ? "All eighteen bells are ringing. The valley is awake again."
-    : !w.hp
-      ? "Pick up bells to heal. Hold the sword button to keep swinging."
-      : "Collect six bells per area and enter the gate on the right. Defeat the crowned slime in the keep. Tap jump twice to double jump. Hold the sword to attack. Keyboard controls are A/D, Space, X and P.";
-  el("resume").hidden = w.done || !w.hp;
-  dialog.showModal();
+function bar(v: number, max: number, col: string) {
+  return (
+    '<meter style="--t:' +
+    col +
+    '" min="0" max="' +
+    max +
+    '" value="' +
+    v +
+    '"></meter>'
+  );
 }
-function resume() {
-  dialog.close();
-  clear();
-  lag = 0;
-  previous = performance.now();
-  if (sound && started) enable(true);
-}
-dialog.oncancel = (e) => e.preventDefault();
-el("resume").onclick = resume;
-el("pause").onclick = pause;
-el("restart").onclick = () => {
-  w = create();
-  particles.length = 0;
-  started = true;
-  resume();
-};
-let last = "";
+let prev = "";
 function hud() {
-  const n = count(w);
-  const pending = w.bells.find((b) => !b.taken);
-  const goal = pending?.x ?? (bossAlive(w) ? w.mobs[5].x : end);
-  const arrow = goal < w.x ? "← " : " →";
-  const msg = ready(w)
-    ? "Enter the gate " + arrow
-    : n === 6
-      ? "Defeat the crowned slime " + arrow
-      : w.t < 280 && w.stage === 0
-        ? matchMedia("(pointer: coarse)").matches
-          ? "Collect 6 bells • Tap ↑ twice to jump higher"
-          : "A / D to move   •   Space twice to jump   •   X to attack"
-        : "Bell " + (n + 1) + " of 6 " + arrow;
-  const key = [w.stage, w.hp, n, msg, sound].join();
-  if (last === key) return;
-  last = key;
-  el("hp").textContent = "♥".repeat(w.hp) + "♡".repeat(5 - w.hp);
-  el("bells").textContent = n + "/6";
-  el("area").innerHTML =
-    "<small>TRAIL  0" + (w.stage + 1) + "</small>" + areas[w.stage];
-  el("hint").textContent = msg;
-  el("mute").style.display = sound ? "none" : "";
+  const key = [
+    p.bells[p.stage],
+    p.stage,
+    p.level,
+    w.hp,
+    Math.floor(w.energy),
+    p.xp,
+    p.coins,
+    p.job,
+    context(),
+    perf,
+    maxHP(p),
+    points(p, true),
+  ].join();
+  if (key !== prev) {
+    prev = key;
+    el("vitals").innerHTML =
+      row(
+        "<span>Lv " +
+          p.level +
+          "</span><span>♥ " +
+          w.hp +
+          "/" +
+          maxHP(p) +
+          "</span><strong>" +
+          p.coins +
+          "g</strong>",
+      ) +
+      bar(w.hp, maxHP(p), "#ff716e") +
+      bar(w.energy, 100, "#5ed7ea") +
+      bar(p.level === 20 ? need(p) : p.xp, need(p), "#ffd56a");
+    el("location").textContent =
+      areas[p.stage] +
+      (p.stage
+        ? " · Lv " +
+          w.level +
+          " · " +
+          w.bells.filter((b) => b.taken).length +
+          "/6"
+        : "");
+    el("context").hidden = !context();
+    el("context").textContent =
+      context() === "Map" ? "Explore trails ›" : "Talk · " + context();
+    el("perf").hidden = !perf;
+    el("pause").textContent =
+      points(p, true) || points(p, false) ? "☰ +" : "☰";
+  }
+  buttons.forEach((b, k) => {
+    const n = w.cool[k + 1],
+      label = n ? (n / 60).toFixed(1) : skills[p.job][k];
+    if (el(b).textContent !== label) el(b).textContent = label;
+    el(b).classList.toggle("cool", n > 0 || w.energy < [12, 20, 35][k]);
+  });
+}
+function tick() {
+  const crowns = p.bosses,
+    level = p.level;
+  if (w.freeze) {
+    w.freeze--;
+    return;
+  }
+  const down = [...held.values()];
+  step(
+    w,
+    {
+      move: +down.includes("right") - +down.includes("left"),
+      jump,
+      attack:
+        tap ||
+        down.includes("attack") ||
+        (auto &&
+          w.mobs.some(
+            (m) =>
+              m.hp &&
+              Math.abs(w.x - m.x) < [70, 220, 220, 55][p.job] &&
+              Math.abs(w.y - m.y) < 50,
+          )),
+      release,
+      up: down.includes("up"),
+      down: down.includes("down"),
+      skill,
+    },
+    fx,
+  );
+  jump = release = tap = false;
+  skill = 0;
+  if (!w.hp) {
+    show("Fall");
+    return;
+  }
+  if (crowns !== p.bosses) {
+    toast(
+      p.bosses === 3
+        ? "Both crowns won! Claim your reward in Quests."
+        : "First crown won! Check Quests.",
+    );
+    save();
+  } else if (p.level !== level || w.t % 180 === 0) save();
+  if (delay && !--delay) el("toast").textContent = "";
+  for (let j = particles.length - 1; j >= 0; j--) {
+    const a = particles[j];
+    a.x += a.vx;
+    a.y += a.vy;
+    a.vy -= 0.14;
+    if (--a.n <= 0) particles.splice(j, 1);
+  }
+  for (let j = floats.length - 1; j >= 0; j--) {
+    const a = floats[j];
+    a.y += 0.6;
+    if (!--a.n) floats.splice(j, 1);
+  }
+  for (let j = rings.length - 1; j >= 0; j--)
+    if ((rings[j].r += 8) > 138) rings.splice(j, 1);
 }
 function frame(now: number) {
-  lag += Math.min(100, Math.max(0, now - previous));
-  previous = now;
-  if (!dialog.open) {
-    if (started) {
-      while (lag >= 1000 / 60) {
-        const down = [...held.values()];
-        step(
-          w,
-          {
-            move:
-              Number(down.includes("right")) - Number(down.includes("left")),
-            jump,
-            attack: tap || down.includes("attack"),
-          },
-          effect,
-        );
-        jump = tap = false;
-        lag -= 1000 / 60;
-        for (let j = particles.length - 1; j >= 0; j--) {
-          const p = particles[j];
-          p.x += p.vx;
-          p.y += p.vy;
-          p.vy -= 0.14;
-          if (--p.n <= 0) particles.splice(j, 1);
-        }
-        if (!w.hp || w.done) {
-          pause();
-          break;
-        }
-      }
-      if (sound) music(w.stage);
-    } else lag = 0;
+  lag += Math.min(100, Math.max(0, now - last));
+  last = now;
+  if (!screen) {
+    const t = performance.now();
+    while (lag >= 1000 / 60 && !screen) {
+      tick();
+      lag -= 1000 / 60;
+    }
+    simTime += performance.now() - t;
+    if (sound) music(w.stage);
     draw(w);
     hud();
-  } else lag = 0;
+    frames++;
+    if (now - sample > 750) {
+      el("perf").textContent =
+        Math.round((frames * 1000) / (now - sample)) +
+        " fps · sim " +
+        (simTime / frames).toFixed(2) +
+        " ms/frame";
+      frames = simTime = 0;
+      sample = now;
+    }
+  } else {
+    lag = frames = simTime = 0;
+    sample = now;
+  }
   requestAnimationFrame(frame);
 }
 window.onresize = () => {
@@ -223,4 +953,6 @@ window.onresize = () => {
   draw(w);
 };
 resize();
+draw(w);
+show("Home");
 requestAnimationFrame(frame);
