@@ -35,150 +35,142 @@ function tone(
   s.start(at);
   s.stop(at + length);
 }
-// Each map has a tonic, pulse (seconds), bass line, melody, voice and meter.
-// Notes are semitone offsets, null leaves space for the accompaniment.
-type Score = [
-  number,
-  number,
-  number[],
-  (number | null)[],
-  OscillatorType,
-  number,
+// All pitches, including the passing notes, are scale degrees from the tonic.
+export const modes = {
+  Ionian: [0, 2, 4, 5, 7, 9, 11],
+  Dorian: [0, 2, 3, 5, 7, 9, 10],
+  Phrygian: [0, 1, 3, 5, 7, 8, 10],
+  Lydian: [0, 2, 4, 6, 7, 9, 11],
+  Mixolydian: [0, 2, 4, 5, 7, 9, 10],
+  Aeolian: [0, 2, 3, 5, 7, 8, 10],
+};
+type Style = {
+  mode: keyof typeof modes;
+  chords: number[];
+  accents: number[];
+  figure: number[];
+  voice: OscillatorType;
+  color: number;
+};
+const folk: Style = {
+  mode: "Ionian",
+  chords: [0, 3, 5, 4],
+  accents: [0, 3],
+  figure: [0, 2, 4, 7, 4, 2],
+  voice: "sine",
+  color: 2,
+};
+const jig: Style = {
+  mode: "Dorian",
+  chords: [0, 6, 0, 3],
+  accents: [0, 3],
+  figure: [0, 4, 7, 2, 4, 7],
+  voice: "triangle",
+  color: 5,
+};
+const march: Style = {
+  mode: "Mixolydian",
+  chords: [0, 6, 3, 0],
+  accents: [0, 2, 4, 6],
+  figure: [0, 4, 2, 4, 7, 4, 2, 4],
+  voice: "square",
+  color: 6,
+};
+const dunes: Style = {
+  mode: "Phrygian",
+  chords: [0, 1, 0, 1],
+  accents: [0, 3, 6],
+  figure: [0, 4, 2, 7, 4, 2, 0, 4],
+  voice: "triangle",
+  color: 1,
+};
+const boat: Style = {
+  mode: "Lydian",
+  chords: [0, 1, 4, 0],
+  accents: [0, 3],
+  figure: [0, 4, 7, 9, 7, 4],
+  voice: "sine",
+  color: 3,
+};
+const mine: Style = {
+  mode: "Aeolian",
+  chords: [0, 5, 2, 6],
+  accents: [0, 4],
+  figure: [0, 4, 7, 4, 0, 2, 7, 4],
+  voice: "triangle",
+  color: 5,
+};
+const settings: [Style, number, number][] = [
+  [folk, 48, 0.205],
+  [folk, 50, 0.165],
+  [jig, 45, 0.157],
+  [march, 43, 0.184],
+  [dunes, 46, 0.166],
+  [boat, 47, 0.245],
+  [mine, 42, 0.23],
+  [{ ...mine, accents: [0, 3, 5] }, 41, 0.15],
+  [{ ...boat, chords: [0, 4, 1, 0] }, 51, 0.18],
+  [march, 45, 0.155],
+  [jig, 50, 0.179],
+  [boat, 49, 0.261],
+  [dunes, 45, 0.148],
+  [{ ...folk, figure: [0, 4, 7, 9, 7, 4] }, 48, 0.32],
 ];
-export const scores: Score[] = [
-  [
-    48,
-    0.18,
-    [0, 5, 7, 0],
-    [4, 7, 12, null, 11, 7, 4, 2, 0, null, 4, 7, 9, 7, 4, null],
-    "sine",
-    4,
-  ],
-  [
-    50,
-    0.145,
-    [0, 7, 9, 5],
-    [7, 9, 12, 9, 7, null, 4, 7, 2, 4, 7, null],
-    "triangle",
-    3,
-  ],
-  [
-    45,
-    0.218,
-    [0, 3, 5, -2],
-    [12, null, 7, 10, 5, null, 3, 7, 2, null, 0, null],
-    "sine",
-    6,
-  ],
-  [
-    43,
-    0.16,
-    [0, 0, 5, 7],
-    [0, 7, 4, 7, 12, null, 11, 9, 7, 4, 2, null, 7, 2, 4, null],
-    "triangle",
-    4,
-  ],
-  [
-    46,
-    0.158,
-    [0, 1, 5, 0],
-    [0, 1, 4, 5, 7, 8, 7, null, 5, 4, 1, 0, 7, 4, 1, null],
-    "triangle",
-    4,
-  ],
-  [
-    47,
-    0.242,
-    [0, 5, 3, 10],
-    [7, null, 10, 14, null, 12, 10, null, 7, 5, 3, null],
-    "sine",
-    3,
-  ],
-  [
-    42,
-    0.2,
-    [0, -2, 3, -5],
-    [0, null, 12, 7, null, 3, 10, null, 7, 2, null, 14],
-    "triangle",
-    6,
-  ],
-  [
-    41,
-    0.139,
-    [0, 3, 7, 8],
-    [0, 3, 7, 12, 10, 7, 3, 7, 8, null, 7, 5, 3, 2, 0, null],
-    "triangle",
-    4,
-  ],
-  [
-    51,
-    0.174,
-    [0, 7, 5, 9],
-    [7, 12, 16, null, 14, 12, 19, null, 16, 14, 9, null],
-    "sine",
-    3,
-  ],
-  [
-    43,
-    0.142,
-    [0, 5, 0, 7],
-    [0, 0, 7, null, 12, 7, 4, null, 5, 5, 9, 7, 12, 11, 7, null],
-    "square",
-    4,
-  ],
-  [
-    50,
-    0.206,
-    [0, -3, 5, 7],
-    [4, 7, null, 9, 12, 14, 16, null, 12, 9, 7, null],
-    "triangle",
-    6,
-  ],
-  [
-    49,
-    0.255,
-    [0, 5, -2, 3],
-    [12, 14, 15, null, 10, 7, 5, null, 3, 7, 10, null, 14, 10, 7, null],
-    "sine",
-    4,
-  ],
-  [
-    45,
-    0.15,
-    [0, 1, 7, 5],
-    [7, 8, 7, 4, 1, null, 0, 4, 5, 8, 7, null],
-    "triangle",
-    3,
-  ],
-  [
-    48,
-    0.32,
-    [0, 7, 5, 0],
-    [12, null, null, 19, null, 16, 14, null, 7, null, 12, null],
-    "sine",
-    3,
-  ],
-];
-// Related landscapes share a key and instrumentation, with local variations.
-for (let i = scores.length; i < themes.length; i++) {
-  const [root, pulse, bass, tune, voice, meter] = scores[themes[i]];
-  const rotate = (i * 5) % tune.length;
-  const melody = tune
-    .slice(rotate)
-    .concat(tune.slice(0, rotate))
-    .map((n, j) =>
-      n === null ? null : n + (j % 4 === 0 ? 7 : j % 5 === 0 ? -5 : 0),
-    );
-  melody.push(0, i % 2 ? 7 : 12, null, [0, 2, 3, 5, 7, 9, 10, 12][i % 8]);
-  scores.push([
-    root + (i % 5) - 2,
-    pulse * (0.89 + 0.035 * (i % 7)),
-    [...bass].reverse(),
-    melody,
-    voice,
-    meter,
-  ]);
+export function compose(stage: number) {
+  const theme = themes[stage];
+  const [style, base, speed] = settings[theme];
+  const { mode, figure, accents, chords, color } = style;
+  const scale = modes[mode];
+  function pitch(n: number) {
+    return 12 * Math.floor(n / 7) + scale[((n % 7) + 7) % 7];
+  }
+  let seed = stage + 129;
+  function draw() {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return seed / 4294967296;
+  }
+  const meter = figure.length,
+    pulse = speed * (0.95 + 0.1 * draw());
+  // Repeat a two-bar question, varying the answer and resolving the final bar.
+  const motif = Array.from({ length: meter * 2 }, (_, i) =>
+    accents.includes(i % meter)
+      ? Math.floor(draw() * 3) * 2
+      : draw() < 0.32
+        ? null
+        : Math.floor(draw() * 7),
+  );
+  const melody: (number | null)[] = [],
+    bass: number[] = [],
+    arp: number[] = [],
+    grace: (number | null)[] = [];
+  for (let bar = 0; bar < 8; bar++) {
+    const chord = bar === 7 ? 0 : chords[bar % 4];
+    const root = chord > 4 ? chord - 7 : chord;
+    bass.push(pitch(style === mine ? 0 : root));
+    for (let j = 0; j < meter; j++) {
+      const interval = motif[(bar % 2) * meter + j];
+      let n = interval === null ? null : root + interval;
+      if (j === 0 && bar % 2 === 0) n = 0;
+      if (j === 1 && bar % 2 === 0) n = color;
+      if (bar % 4 === 2 && j > 1 && n !== null) n += 2;
+      if (bar % 4 === 3 && j >= meter - 3)
+        n = bar === 7 ? (j === meter - 3 ? 0 : null) : meter - j;
+      if (theme === 13 && j % 3) n = null;
+      melody.push(n === null ? null : pitch(n));
+      arp.push(pitch(root + figure[j]));
+      grace.push(
+        n !== null &&
+          j > 0 &&
+          (style === jig || style === dunes) &&
+          draw() < 0.28
+          ? pitch(n + 1)
+          : null,
+      );
+    }
+  }
+  return { style, base, pulse, meter, melody, bass, arp, grace, theme };
 }
+export const scores = themes.map((_, stage) => compose(stage));
 let region = -1;
 export function music(stage: number) {
   if (!ctx || ctx.state !== "running") return;
@@ -187,34 +179,37 @@ export function music(stage: number) {
     beat = 0;
     next = ctx.currentTime + 0.04;
   }
-  const [base, pulse, bass, tune, voice, meter] = scores[stage];
-  if (next < ctx.currentTime) next = ctx.currentTime;
+  const { style, base, pulse, meter, melody, bass, arp, grace, theme } =
+    scores[stage];
+  next = Math.max(next, ctx.currentTime);
   while (next < ctx.currentTime + 0.14) {
-    const bar = Math.floor(beat / meter),
-      root = base + bass[bar % bass.length];
-    if (beat % meter === 0)
-      tone(root - 12, next, pulse * meter, 0.072, "triangle");
-    const offset = tune[beat % tune.length];
-    if (offset !== null) {
-      const note = base + 12 + offset;
-      tone(note, next, pulse * 2.3, voice === "square" ? 0.013 : 0.046, voice);
-      if (stage === 13 || stage === 11)
-        tone(note + 12, next + 0.026, pulse * 3, 0.014);
+    const i = beat % melody.length,
+      j = i % meter;
+    const accent = style.accents.includes(j);
+    if (!j)
+      tone(base + bass[i / meter] - 12, next, pulse * meter, 0.068, "triangle");
+    if (accent && (style === march || style === dunes)) {
+      tone(j === 0 ? 39 : 52, next, 0.11, 0.057, "triangle");
+      tone(78, next, 0.032, 0.012, "square");
     }
-    if (beat % 2 === 1)
+    if ((style === boat || j % 2) && theme !== 13)
+      tone(base + arp[i], next, pulse * 2, 0.025, "triangle");
+    const n = melody[i],
+      g = grace[i];
+    if (n !== null) {
+      const at = next + (g === null ? 0 : 0.048);
+      if (g !== null) tone(base + 12 + g, next, 0.063, 0.028, style.voice);
+      const vol = style.voice === "square" ? 0.012 : 0.05;
       tone(
-        root +
-          [
-            7,
-            12,
-            7,
-            stage === 0 || stage === 1 || stage === 9 || stage === 10 ? 4 : 3,
-          ][(beat >> 1) % 4],
-        next,
-        pulse * 1.6,
-        0.023,
-        "triangle",
+        base + 12 + n,
+        at,
+        pulse * (accent ? 2.7 : 1.6),
+        accent ? vol : vol * 0.72,
+        style.voice,
       );
+      if (theme === 13 || style === boat)
+        tone(base + 24 + n, at + 0.023, pulse * 3, 0.014);
+    }
     beat++;
     next += pulse;
   }

@@ -1,3 +1,4 @@
+import { pattern } from "./wardrobe.ts";
 import { openGates, edges, marked, themes, summits } from "./regions.ts";
 import {
   type World,
@@ -448,13 +449,18 @@ const pal: Record<string, string> = {
   g: gold,
 };
 let camera = 0;
+function dye(p: Profile, k: number, fallback = cream) {
+  const it = p.bag[p.gear[k]];
+  return it?.design ? pattern(it.design)[2] : it ? hues[it.tier] : fallback;
+}
 export function portrait(p: Profile) {
   pal.w = colors[p.fur];
   pal.r = scarves[p.scarf];
-  pal.b =
-    p.gear[1] >= 0
-      ? hues[p.bag[p.gear[1]].tier]
-      : ["#4785a5", "#48a56c", "#9659cb", "#6a598a", "#ae7845"][p.job];
+  pal.b = dye(
+    p,
+    1,
+    ["#4785a5", "#48a56c", "#9659cb", "#6a598a", "#ae7845"][p.job],
+  );
   const t = layerCat(),
     ctx = t.getContext("2d")!;
   const out = document.createElement("canvas");
@@ -486,7 +492,75 @@ export function portrait(p: Profile) {
     rect(34, 32, 9, 4, cream);
     rect(24, 33, 5, 3, ink);
   }
-  if (p.gear[3] >= 0) rect(24, 41, 5, 5, hues[p.bag[p.gear[3]].tier]);
+  if (p.gear[6] >= 0) rect(17, 47, 18, 3, dye(p, 6));
+  for (const x of [10, 38]) {
+    if (p.gear[8] >= 0) {
+      rect(x - 1, 32, 6, 7, ink);
+      rect(x, 33, 4, 4, dye(p, 8));
+    }
+    if (p.gear[7] >= 0) rect(x + 1, 43, 4, 4, dye(p, 7));
+  }
+  if (p.gear[9] >= 0) rect(38, 41, 6, 2, dye(p, 9));
+  if (p.gear[3] >= 0) rect(24, 41, 5, 5, dye(p, 3));
+  const hat = p.bag[p.gear[5]]?.design;
+  if (hat) {
+    const color = dye(p, 5);
+    function patch(x: number, y: number, w: number, h: number, c: string) {
+      rect(x - 2, y - 2, w + 4, h + 4, ink);
+      rect(x, y, w, h, c);
+    }
+    if (hat === "bunny")
+      for (const x of [17, 29]) {
+        patch(x, 3, 6, 16, color);
+        rect(x + 2, 5, 2, 9, pal.p);
+      }
+    if (hat === "birthday" || hat === "point" || hat === "santa") {
+      for (let j = 0; j < 9; j++) {
+        const x = 26 + (hat === "santa" ? 9 - j : hat === "point" ? j - 9 : 0);
+        rect(x - j - 4, 2 + j * 2, 8 + j * 2, 4, ink);
+        rect(
+          x - j - 2,
+          4 + j * 2,
+          4 + j * 2,
+          2,
+          hat === "birthday" && j % 3 === 1 ? gold : color,
+        );
+      }
+      if (hat !== "point")
+        patch(
+          hat === "santa" ? 34 : 24,
+          2,
+          5,
+          5,
+          hat === "santa" ? cream : gold,
+        );
+    } else {
+      patch(16, 11, 20, 9, color);
+      patch(12, 15, 28, 7, color);
+      if (hat === "propeller") {
+        rect(25, 5, 3, 10, ink);
+        patch(15, 4, 23, 2, gold);
+        rect(24, 3, 5, 5, pal.r);
+        rect(23, 15, 6, 7, pal.r);
+      }
+      if (hat === "feather" || hat === "helm")
+        for (let j = 0; j < 6; j++)
+          rect(12 + j * 2, 4 + j * 2, 5, 4, hat === "helm" ? pal.r : cream);
+      if (hat === "hood" || hat === "helm")
+        for (const x of [7, 39]) patch(x, 20, 6, 11, color);
+      if (hat === "band") rect(20, 8, 5, 4, color);
+    }
+    const wide = hat === "point" || hat === "straw";
+    patch(
+      wide ? 5 : 11,
+      20,
+      wide ? 42 : 30,
+      4,
+      hat === "santa" ? cream : color,
+    );
+    if (hat === "helm" || hat === "point") rect(24, 19, 5, 6, gold);
+    if (hat === "straw") rect(13, 16, 26, 4, pal.r);
+  }
   return out;
 }
 let cat: HTMLCanvasElement,
@@ -514,7 +588,7 @@ function hero(w: World) {
     p.kind,
     p.scarf,
     p.fur,
-    ...p.gear.map((i) => p.bag[i]?.tier),
+    ...p.gear.map((i) => p.bag[i]?.design ?? p.bag[i]?.tier),
   ].join();
   if (portraitKey !== id) {
     portraitKey = id;
@@ -527,15 +601,18 @@ function hero(w: World) {
   c.scale(w.dir, 1);
   const run = Math.abs(w.vx) > 0.35,
     hop = w.ground ? (run ? Math.sin(w.t * 0.35) * 3 : 0) : 4;
+  if (p.gear[10] >= 0) {
+    const cloth = dye(p, 10);
+    for (let j = 0; j < 16; j++) {
+      const x = -11 - j + (run ? -j * 0.5 : 0);
+      const y = -20 + j + Math.sin(w.t * 0.14 + j * 0.25) * 2;
+      box(x - 2, y - 2, 18, 5, ink);
+      box(x, y, 14, 2, j === 14 ? gold : cloth);
+    }
+  }
   for (const d of [-1, 1]) {
     box(d * 6 - 4, -8 - Math.max(0, d * hop), 9, 8, ink);
-    box(
-      d * 6 - 3,
-      -6 - Math.max(0, d * hop),
-      6,
-      4,
-      p.gear[2] >= 0 ? hues[p.bag[p.gear[2]].tier] : "#ad5d48",
-    );
+    box(d * 6 - 3, -6 - Math.max(0, d * hop), 6, 4, dye(p, 2, "#ad5d48"));
   }
   c.translate(0, -4 - Math.round(Math.abs(hop) * 0.6 + Math.sin(w.t * 0.09)));
   for (let j = 0; j < 16; j++)
@@ -1502,7 +1579,30 @@ function drops(w: World) {
       } else if (d.item.slot === 2) {
         box(x - 3, y - 5, 4, 8, color);
         box(x - 2, y, 7, 3, color);
-      } else star(x, y - 2, 4, color);
+      } else if (d.item.slot === 5) {
+        box(x - 5, y, 11, 2, color);
+        box(x - 3, y - 5, 7, 5, color);
+        box(x - 1, y - 7, 3, 2, gold);
+      } else if (d.item.slot === 6) {
+        box(x - 4, y - 6, 9, 4, color);
+        for (const a of [-4, 2]) box(x + a, y - 2, 3, 5, color);
+      } else if (d.item.slot === 7) {
+        box(x - 3, y - 6, 6, 9, color);
+        box(x + 3, y - 3, 2, 4, color);
+        box(x - 3, y + 1, 6, 2, gold);
+      } else if (d.item.slot === 8) {
+        for (const a of [-3, 3]) {
+          box(x + a - 1, y - 6, 2, 5, gold);
+          star(x + a, y, 3, color);
+        }
+      } else if (d.item.slot === 10) {
+        for (let j = 0; j < 5; j++)
+          box(x - j, y - 6 + j * 2, 1 + j * 2, 2, color);
+      } else {
+        oval(x, y - 2, 5, 5, color);
+        oval(x, y - 2, 3, 3, "#4a2e53");
+        if (d.item.slot === 3) star(x, y + 1, 3, gold);
+      }
       if (w.t % 42 < 19) star(x + 7, y - 10, 2);
     }
   }

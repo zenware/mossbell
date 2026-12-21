@@ -1,3 +1,14 @@
+import {
+  slots,
+  wearSlots,
+  party,
+  designs,
+  pattern,
+  choose,
+  jewelry,
+  type Design,
+} from "./wardrobe.ts";
+export { slots } from "./wardrobe.ts";
 import { areas, neighbors, edges, marked, summits } from "./regions.ts";
 export const jobs = ["Knight", "Ranger", "Mage", "Rogue", "Traveler"];
 export const traveler = 4;
@@ -43,7 +54,7 @@ export const skills = [
     "Visit a training hall to learn a class. Until then, use your wooden stick.",
   ],
 ];
-export const slots = ["Main hand", "Coat", "Boots", "Charm", "Off hand"];
+
 export const stats = [
   "Strength",
   "Vitality",
@@ -53,7 +64,7 @@ export const stats = [
   "Intelligence",
 ];
 export const perks = ["Extra jump", "Life steal", "Swift", "Double gold"];
-export const rarities = ["Plain", "Fine", "Rare", "Mythic"];
+
 export const hues = ["#d6e2ee", "#6aeab1", "#7accff", "#f1acff"];
 // Hand gear is identified independently of the character carrying it.
 // Columns are class, bonus stat, grip and handling.
@@ -95,11 +106,50 @@ export function twoHands(it: Item) {
 export function bonus(it: Item) {
   return 1 + it.tier + Math.floor(it.power / 4);
 }
+export function wearer(it: Item) {
+  return it.design ? pattern(it.design)[4] : it.weapon;
+}
+export function wearableBonus(it: Item) {
+  if (!it.design) return 0;
+  if (jewelry.includes(it.slot)) {
+    if (["spore", "comet", "crown"].includes(it.design))
+      return it.tier === 3 ? 6 : 5;
+    return Math.min(
+      6,
+      1 + Math.floor(((it.minLevel ?? 1) - 1) / 4) + Number(it.tier >= 2),
+    );
+  }
+  return 1 + Math.floor(it.power / 6);
+}
+export function defense(it: Item) {
+  if (
+    !it.design ||
+    jewelry.includes(it.slot) ||
+    pattern(it.design)[3] === undefined
+  )
+    return 0;
+  return it.slot === 1 ? it.power + 3 : 1 + Math.floor(it.power / 3);
+}
+export function armor(p: Profile) {
+  let total = 0;
+  for (const k of wearSlots) {
+    const it = p.bag[p.gear[k]];
+    if (it) total += defense(it);
+  }
+  return total;
+}
 export function stat(p: Profile, i: number) {
   let n = p.stats[i];
-  for (const k of [0, 4]) {
-    const it = p.bag[p.gear[k]];
-    if (it && arms[form(it)][1] === i) n += bonus(it);
+  for (const index of p.gear) {
+    if (index < 0) continue;
+    const it = p.bag[index];
+    if (it.slot === 0 || it.slot === 4) {
+      if (arms[form(it)][1] === i) n += bonus(it);
+    } else if (it.design) {
+      const spec = pattern(it.design);
+      if (spec[3] === i) n += wearableBonus(it);
+      if (spec[5] === i) n++;
+    }
   }
   return n;
 }
@@ -118,19 +168,20 @@ export type Item = {
   perk: number;
   weapon?: number;
   form?: Arm;
+  design?: Design;
   minLevel?: number;
 };
 export const trainingLevel = 3;
 export function requirement(it: Item) {
   return (
-    (it.weapon === undefined ? "All classes" : jobs[it.weapon]) +
+    (wearer(it) === undefined ? "All classes" : jobs[wearer(it)!]) +
     (it.slot === 0
       ? twoHands(it)
         ? " · 2H"
         : " · 1H"
       : it.slot === 4
         ? " · Off hand"
-        : "") +
+        : " · " + slots[it.slot]) +
     " · Lv " +
     (it.minLevel ?? 1)
   );
@@ -138,7 +189,7 @@ export function requirement(it: Item) {
 export function usable(p: Profile, it: Item) {
   return (
     p.level >= (it.minLevel ?? 1) &&
-    (it.weapon === undefined || it.weapon === p.job)
+    (wearer(it) === undefined || wearer(it) === p.job)
   );
 }
 export function equip(p: Profile, i: number) {
@@ -163,7 +214,31 @@ export function stock(p: Profile, specialty?: number): Item[] {
       ...armItem(key),
       minLevel: Math.max(specialty === undefined ? 1 : trainingLevel, level),
     })),
-    ...[1, 2, 3].map((slot) => ({ ...plain, slot })),
+    ...wearSlots.map((slot) => {
+      const restricted =
+        [1, 5, 6, 7, 10].includes(slot) && specialty !== undefined;
+      const design = choose(
+        slot,
+        restricted ? specialty : undefined,
+        ((specialty ?? 0) * 0.21 + slot * 0.08) % 1,
+      );
+      return {
+        ...plain,
+        slot,
+        design,
+        minLevel: restricted ? Math.max(3, level) : plain.minLevel,
+      };
+    }),
+    ...(specialty === undefined
+      ? party.map((design) => ({
+          slot: 5,
+          design,
+          power: 1,
+          perk: -1,
+          tier: 0,
+          minLevel: 1,
+        }))
+      : []),
   ];
 }
 export function transfer(
@@ -208,27 +283,43 @@ export function itemName(it: Item) {
             (it.weapon === undefined && !type)
           ? wood
           : metals[type];
-  const weapon = materialName + " " + name;
-  return (
-    rarities[it.tier] +
-    " " +
-    [weapon, "Mantle", "Boots", "Pendant", weapon][it.slot] +
-    " +" +
-    it.power
-  );
+  if (it.design) return pattern(it.design)[1];
+  if (it.slot === 0 && it.power === 18 && key === "shortsword")
+    return "Sword of Two Crowns";
+  if (it.slot === 0 || it.slot === 4) {
+    if (key === "stick")
+      return [
+        "Wooden stick",
+        "Crooked Ash Switch",
+        "Old Yew walking stick",
+        "Ironwood walking stick",
+        "Sunwood Scepter",
+      ][type];
+    return materialName + " " + name;
+  }
+  return ["", "Wayfarer’s Mantle", "Walking Boots", "Star Pendant"][it.slot];
 }
 export function effect(it: Item) {
-  return (
-    (it.slot === 0 || it.slot === 4
-      ? "+" +
-        bonus(it) +
-        " " +
-        stats[arms[form(it)][1]] +
-        " · " +
-        arms[form(it)][3]
-      : ["", "max HP", "speed", "crit %"][it.slot]) +
-    (it.perk >= 0 ? " · " + perks[it.perk] : "")
-  );
+  const parts: string[] = [];
+  if (it.design) {
+    const spec = pattern(it.design);
+    if (spec[3] === undefined) return "Cosmetic · no combat bonus";
+    if (defense(it)) parts.push(defense(it) + " armor");
+    parts.push("+" + wearableBonus(it) + " " + stats[spec[3]]);
+    if (spec[5] !== undefined) parts.push("+1 " + stats[spec[5]]);
+  }
+  if (it.slot === 0 || it.slot === 4) {
+    if (!it.slot) parts.push("+" + it.power * 2 + " attack");
+    parts.push(
+      "+" + bonus(it) + " " + stats[arms[form(it)][1]],
+      arms[form(it)][3],
+    );
+  }
+  if (it.slot === 1 && !it.design) parts.push("+" + it.power * 5 + " HP");
+  if (it.slot === 2) parts.push("+" + (it.power * 0.04).toFixed(2) + " speed");
+  if (it.slot === 3 && !it.design) parts.push("+" + it.power + "% crit");
+  if (it.perk >= 0) parts.push(perks[it.perk]);
+  return parts.join(" · ");
 }
 export function profile(name = "Pip", job = traveler) {
   return {
@@ -257,7 +348,7 @@ export function profile(name = "Pip", job = traveler) {
     rang: false,
     contracts: [-1, -1, -1, -1, -1],
     bag: [{ ...armItem(defaults[job]), power: 1, tier: 0, perk: -1 }] as Item[],
-    gear: [0, -1, -1, -1, -1],
+    gear: slots.map<number>((_, i) => (i === 0 ? 0 : -1)),
     seed: 47 + job,
   };
 }
@@ -275,9 +366,40 @@ export function loot(
 ): Item {
   const r = random(p) + stat(p, 3) * 0.002;
   const tier = r > 0.97 ? 3 : rare || r > 0.8 ? 2 : r > 0.45 ? 1 : 0;
-  const slot = Math.floor(random(p) * 4);
+  const pick = random(p);
+  const slot =
+    pick < 0.25
+      ? 0
+      : wearSlots[Math.floor(((pick - 0.25) / 0.75) * wearSlots.length)];
+  if (slot !== 0) {
+    const local = neighbors[stage];
+    const job =
+      local.length && random(p) < 0.55
+        ? local[Math.floor(random(p) * local.length)]
+        : Math.floor(random(p) * 4);
+    const tailored = [1, 5, 6, 7, 10].includes(slot) && random(p) < 0.62;
+    let design = choose(slot, tailored ? job : undefined, random(p));
+    if (source === 5 && slot === 1) design = "robe";
+    if (source === 12 || source === 13) {
+      if (jewelry.includes(slot))
+        design = slot === 3 ? "spore" : slot === 8 ? "comet" : "crown";
+    }
+    const spec = pattern(design);
+    return {
+      slot: spec[0],
+      design,
+      tier,
+      power: 1 + Math.floor(level / 3) + tier * 2,
+      minLevel: Math.min(
+        20,
+        Math.max(spec[4] !== undefined ? trainingLevel : 1, level - 2 + tier),
+      ),
+      perk:
+        tier >= 2 && !jewelry.includes(slot) ? Math.floor(random(p) * 4) : -1,
+    };
+  }
   // A common weapon roll reflects the creature, even for fully trained heroes.
-  const roll = slot === 0 ? random(p) : 1;
+  const roll = random(p);
   let weapon = roll < 0.64 ? Math.floor(roll / 0.16) : traveler;
   // Preserve the 36% ordinary share. Bias only the specialty portion.
   const local = neighbors[stage];
@@ -297,8 +419,7 @@ export function loot(
       : pool[Math.floor((roll * 1000) % pool.length)];
 
   return {
-    slot,
-    ...(slot === 0 ? armItem(key) : {}),
+    ...armItem(key),
     minLevel: Math.min(
       20,
       Math.max(weapon < traveler ? trainingLevel : 1, level - 2 + tier),
@@ -341,7 +462,7 @@ export function maxHP(p: Profile) {
     p.level * 6 +
     stat(p, 0) +
     stat(p, 1) * 4 +
-    power(p, 1) * 5
+    (p.bag[p.gear[1]]?.design ? 0 : power(p, 1) * 5)
   );
 }
 // STR, DEX, INT per class. Only one rounding step after adding secondary stats.
@@ -398,7 +519,22 @@ export function validateItem(it: Item): Item {
     if (!Number.isInteger(n) || n < low || n > high)
       throw Error("Invalid item");
   }
-  range(slot, 0, 4);
+  range(slot, 0, slots.length - 1);
+  if (it.design !== undefined) {
+    if (
+      typeof it.design !== "string" ||
+      !Object.prototype.hasOwnProperty.call(designs, it.design)
+    )
+      throw Error("Unknown equipment");
+    const spec = pattern(it.design);
+    if (
+      spec[0] !== slot ||
+      it.form !== undefined ||
+      weapon !== undefined ||
+      (spec[3] === undefined && perk !== -1)
+    )
+      throw Error("Invalid equipment");
+  } else if (slot > 4) throw Error("Missing equipment design");
   if (it.form !== undefined) {
     if (
       typeof it.form !== "string" ||
@@ -424,6 +560,7 @@ export function validateItem(it: Item): Item {
     perk,
     ...(weapon !== undefined ? { weapon } : {}),
     ...(it.form ? { form: it.form } : {}),
+    ...(it.design ? { design: it.design } : {}),
     ...(minLevel !== undefined ? { minLevel } : {}),
   };
 }
@@ -476,7 +613,9 @@ export function parse(raw: string): Profile {
     p.towerFrom = a.towerFrom;
   }
   p.bag = a.bag.map(validateItem);
-  if (a.gear?.length === 4) a.gear.push(-1);
+  if (Array.isArray(a.gear) && (a.gear.length === 4 || a.gear.length === 5)) {
+    while (a.gear.length < slots.length) a.gear.push(-1);
+  }
   for (const key of ["potions", "health", "rest"] as const)
     if (a[key] !== undefined) {
       int(

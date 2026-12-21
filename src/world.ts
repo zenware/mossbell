@@ -1,3 +1,4 @@
+import { rewards } from "./wardrobe.ts";
 import {
   areas,
   levels,
@@ -23,6 +24,7 @@ export {
 } from "./regions.ts";
 import {
   profile,
+  armor,
   stat,
   heldArm,
   arms,
@@ -456,6 +458,9 @@ export function train(w: World) {
     (!usable(p, p.bag[p.gear[4]]) || arms[heldArm(p)][2] === 2)
   )
     p.gear[4] = -1;
+  p.gear = p.gear.map((index) =>
+    index >= 0 && !usable(p, p.bag[index]) ? -1 : index,
+  );
   w.p.skills.fill(0);
   w.cool.fill(0);
   w.hp = Math.min(w.hp, maxHP(w.p));
@@ -578,6 +583,7 @@ export function contract(w: World, i: number, fx: FX = () => {}) {
   p.contracts[i]++;
   add(p, {
     slot: [2, 1, 2, 3, 3][i],
+    design: rewards[i],
     tier: 2,
     power: i ? 6 : 4,
     perk: [0, 1, 2, 3, 1][i],
@@ -634,7 +640,10 @@ function hurt(w: World, dmg: number, x: number, fx: FX, force = 3) {
   if (w.immune || !w.hp || sheltered(w)) return;
   w.p.rest = 300;
   const block = w.p.bag[w.p.gear[4]]?.form === "shield";
-  if (block) dmg = Math.ceil(dmg * 0.8);
+  dmg = Math.max(
+    1,
+    Math.round((dmg * (block ? 0.8 : 1) * 100) / (100 + armor(w.p))),
+  );
   w.hp = Math.max(0, w.hp - dmg);
   w.immune = 65;
   w.rope = false;
@@ -651,7 +660,11 @@ function hit(
 ) {
   if (!m.hp || !w.hp) return;
   const p = w.p,
-    crit = random(p) < 0.06 + 0.006 * stat(p, 4) + 0.01 * power(p, 3);
+    crit =
+      random(p) <
+      0.06 +
+        0.006 * stat(p, 4) +
+        (p.bag[p.gear[3]]?.design ? 0 : 0.01 * power(p, 3));
   const amount = Math.ceil(
     d *
       (crit ? 1.65 + 0.015 * stat(p, 3) : 1) *
@@ -1000,13 +1013,25 @@ export function step(w: World, i: Input, fx: FX = () => {}) {
   w.cool.forEach((n, k) => {
     if (n) w.cool[k]--;
   });
-  const ladder = w.climbs.find(
-    (a) =>
-      Math.abs(w.x - a.x) < 13 &&
-      w.y >= a.base &&
-      w.y <= a.top &&
-      (w.rope || (i.up && w.y < a.top) || (i.down && w.y > a.base)),
-  );
+  // Only widen the grip where the player is standing on an endpoint.
+  let ladder: World["climbs"][number] | undefined;
+  if (w.rope || i.up || i.down) {
+    let distance = Infinity;
+    for (const a of w.climbs) {
+      if (
+        w.y < a.base ||
+        w.y > a.top ||
+        !(w.rope || (i.up && w.y < a.top) || (i.down && w.y > a.base))
+      )
+        continue;
+      const dx = Math.abs(w.x - a.x);
+      const end = w.ground && (w.y === a.top || w.y === a.base);
+      if (dx < distance && dx < (end ? 32 : 13)) {
+        distance = dx;
+        ladder = a;
+      }
+    }
+  }
   if (ladder && (i.up || i.down)) w.rope = true;
   if (!ladder || i.move || i.jump) w.rope = false;
   if (i.move && !w.dash) w.dir = i.move;

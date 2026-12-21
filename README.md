@@ -1,4 +1,4 @@
-# Mossbell 0.7
+# Mossbell 0.8
 
 [Play The Bellkeeper’s Trail](https://zenware.github.io/mossbell/)
 
@@ -21,7 +21,7 @@ Travel preserves your health. Five seconds after dealing or taking damage, you s
 | Action | Touch | Keyboard |
 | --- | --- | --- |
 | Move | Left / right | A / D or arrow keys |
-| Climb | Hold up or down on a rope or ladder | W / S |
+| Climb | Hold up or down within 32 pixels of a grounded endpoint or 13 pixels in midair | W / S |
 | Jump | Hold ↑ on the right for height, press again in the air | Space |
 | Drop through | Hold down and jump | S + Space |
 | Drink potion | Tap ✚ | H |
@@ -38,10 +38,19 @@ Health, energy and experience run from top to bottom. Skills use 12, 20 or 35 en
 - Find the local quest giver in each town. Accept the hunt, defeat the named animals on the specified trail and return for your reward. Check Quests for progress.
 - The first town’s Cloud boots grant an extra jump. Look for gold sparks above the middle of each trail. Explore high places to discover the hidden Belltower. Only that map contains collectible bells.
 - Any class can find any weapon. Sticks, simple swords, axes and clubs work for everyone. Check Bag for level requirements, material and rarity.
-- Outfitting shops sell plain equipment. Each training town stocks only its own specialty weapons alongside armor and potions. Monsters can drop stronger equipment with perks. On the trails immediately outside a training town, its class accounts for 47.2% of hand gear rolls. Other classes remain possible. The 36% everyday weapon share stays constant.
+- Outfitting shops sell starter equipment. Each training town stocks only its own specialty weapons and class clothing alongside general supplies and potions. Monsters can drop stronger equipment with perks. On the trails immediately outside a training town, its class accounts for 47.2% of hand gear rolls. Other classes remain possible. The 36% everyday weapon share stays constant.
 - Step out of the marked area while a spider winds up or a sprout tunnels. Their target stays fixed.
 - Coins and gear need to land before pickup. A full bag leaves gear on the ground. Loose drops stay when you backtrack, but disappear on reload or character change.
 - Defeat the Cap King and Sky Warden and collect the royal reward. The world stays open afterward.
+
+## Equipment
+
+Tap a slot in Bag to compare items. Rarity colors stay on the name. Main hand, off hand, hat, chest, legs, gloves, shoes, cape, necklace, earrings and bracelet each have their own slot. A two-handed weapon occupies both hands.
+
+- Armor reduces incoming damage by armor / (100 + armor) before rounding. Class gear also raises attributes. For example, a Spider Silk Robe grants Intelligence and Luck. Changing class stows incompatible pieces.
+- Jewelry starts at +1 or +2 to one attribute. Boss jewelry gives +5 or +6. A necklace, earrings and bracelet can all be worn together.
+- Willowbell sells a Santa Hat, Bunny Bonnet, Birthday Hat and Propeller Beanie for 10 gold each. They take the hat slot and have no combat effects.
+- Older saves gain empty slots. Legacy chest pieces keep their HP and pendants keep their critical chance.
 
 ## Weapons
 
@@ -73,7 +82,7 @@ Earn three attribute points and one skill rank per level up to level 20. Build s
 
 All three local characters share a 60-item bank. Visit any banker to deposit unworn gear or withdraw items. Remove worn gear in Bag first. Bank transfers save the character and vault together. Use one active tab per browser profile. Individual character exports exclude the shared bank.
 
-Old v0.2–0.6 saves load automatically. Universal legacy weapons become sticks with their existing power, rarity and perk. Remove one to use the class practice weapon. Legacy Power points are refunded. Previous bell counts do not count toward the tower. An old character saved inside the tower exits at Mooncap Keep.
+Old v0.2–0.7 saves load automatically. Universal legacy weapons become sticks with their existing power, rarity and perk. Remove one to use the class practice weapon. Legacy Power points are refunded. Previous bell counts do not count toward the tower. An old character saved inside the tower exits at Mooncap Keep.
 
 Three versioned localStorage slots per browser and origin. Progress saves periodically, on menu open, on travel and when leaving the page. Reloading starts you at the area entrance with saved health and fresh enemies. Use **Menu → Export save** for backups or to move devices. **Import save** on the title screen uses an empty slot. Private browsing or clearing site data can erase local progress. There is no server, account or multiplayer.
 
@@ -87,6 +96,7 @@ Run `npm run pace` for four seeded level 1–20 playthroughs or `node pace.mjs 1
 - src/world.ts runs the fixed 60 Hz simulation, including enemy behavior, movement, combat and routes.
 - src/profile.ts holds character progression, seeded loot and save validation.
 - src/art.ts renders procedural pixel scenery and layered character sprites on Canvas 2D.
-- src/sound.ts synthesizes 36 area scores using 14 themes and local variations and pitch- and time-varied attacks with Web Audio. Sound variation is independent of simulation randomness.
+- src/wardrobe.ts contains stable design IDs, dyes, class restrictions and stat choices.
+- src/sound.ts generates 36 eight-bar scores across 14 themes with Web Audio. Willowbell uses Ionian folk melodies, Briarholt a Dorian jig, Ironward a Mixolydian march, Tideglass a Lydian boat song and Saffron Reach a Phrygian vamp with 3+3+2 accents. Mines use Aeolian drones. Each map seeds its own phrases, ornaments and tempo. Sound variation is independent of simulation randomness.
 - src/game.ts handles controls, menus, persistence, timing and effects.
 - src/shell.html supplies the layout. The build inlines JavaScript without external assets or runtime dependencies.

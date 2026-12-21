@@ -1,3 +1,4 @@
+import { pattern, rewards } from "./wardrobe.ts";
 import { marked, circuit, branches, edges } from "./regions.ts";
 import {
   areas,
@@ -45,6 +46,7 @@ import {
   stat,
   arms,
   heldArm,
+  armor,
   slots,
   hues,
   itemName,
@@ -321,7 +323,7 @@ function home() {
       ? "Storage unavailable or unreadable. Export before closing."
       : book.slots.every((s) => s !== null)
         ? "All slots full · manage in Menu"
-        : "Saved on this device · v0.7") +
+        : "Saved on this device · v0.8") +
     "</small>"
   );
 }
@@ -606,7 +608,7 @@ function trainer() {
         ? "<p>You already train here.</p>"
         : p.job === traveler
           ? ""
-          : "<p>Changing class refunds your skill points. Incompatible weapons return to your bag.</p>") +
+          : "<p>Changing class refunds your skill points. Incompatible items return to your bag.</p>") +
     row(
       button("Leave hall", leaveHall) +
         (same || p.level < trainingLevel
@@ -730,13 +732,39 @@ function build() {
       : list(true))
   );
 }
+let bagFilter = -1;
 function bag() {
+  const order = [0, 4, 5, 1, 6, 7, 2, 10, 3, 8, 9];
+  const protection = armor(p);
+  const filters = [-1, ...order]
+    .map((k) => {
+      const it = p.bag[p.gear[k]];
+      const label = k < 0 ? "All items" : slots[k];
+      return button(
+        label +
+          '<small style="color:' +
+          (it ? hues[it.tier] : "#c6c6c6") +
+          '">' +
+          (it ? itemName(it) : k < 0 ? p.bag.length + " / 40" : "—") +
+          "</small>",
+        () => {
+          bagFilter = k;
+          show("Bag");
+          main.scrollTop = 0;
+        },
+        bagFilter === k ? "on" : "",
+      );
+    })
+    .join("");
+
   return (
     "<p>" +
     p.coins +
     " gold · " +
-    p.bag.length +
-    "/40 items.</p>" +
+    protection +
+    " armor · " +
+    Math.round((protection * 100) / (100 + protection)) +
+    "% less damage</p>" +
     (p.gear[0] === -1
       ? "<p>Using a practice " + heldArm(p) + " until you equip a weapon.</p>"
       : "") +
@@ -751,7 +779,18 @@ function bag() {
         !p.potions || w.hp >= maxHP(p),
       ),
     ) +
-    [0, 4, 1, 2, 3]
+    '<div class="outfit">' +
+    filters +
+    "</div>" +
+    (bagFilter >= 0 && !p.bag.some((it) => it.slot === bagFilter)
+      ? "<p>No items for this slot yet.</p>"
+      : "") +
+    order
+      .filter(
+        (k) =>
+          (bagFilter < 0 || bagFilter === k) &&
+          p.bag.some((it) => it.slot === k),
+      )
       .map(
         (k) =>
           "<strong>" +
@@ -860,7 +899,7 @@ function shop() {
   return (
     "<h2>" +
     npc.name +
-    "’s outfitter</h2><p>Plain equipment only. Hunt for rarer pieces with perks.</p><strong>" +
+    "’s outfitter</h2><p>Hunt monsters for rarer pieces with perks.</p><strong>" +
     p.coins +
     " gold · Equip purchases in Bag</strong>" +
     grid(
@@ -882,7 +921,9 @@ function shop() {
       .map((it) => {
         const price = value(it) * 2;
         return tile(
-          "<span>" +
+          '<span style="color:' +
+            hues[it.tier] +
+            '">' +
             itemName(it) +
             "<small>" +
             effect(it) +
@@ -933,13 +974,11 @@ function journal() {
             "/" +
             t.count +
             "<br>" +
-            [
-              "Cloud boots · extra jump",
-              "Guard mantle · life steal",
-              "Trail boots · swift",
-              "Tide charm · double gold",
-              "Sun charm · life steal",
-            ][i] +
+            pattern(rewards[i])[1] +
+            " · " +
+            ["extra jump", "life steal", "swift", "double gold", "life steal"][
+              i
+            ] +
             "</small></span>" +
             (done
               ? "Done"
@@ -1024,6 +1063,7 @@ function menu() {
 function show(page: string) {
   const scroll = page === screen ? main.scrollTop : 0;
   if (page === "Map" && screen !== "Map") focusArea = p.stage;
+  if (page === "Bag" && screen !== page) bagFilter = -1;
   screen = page;
   clean();
   enable(false);

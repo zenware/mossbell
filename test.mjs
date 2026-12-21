@@ -699,11 +699,11 @@ test("raining arrows land after windup and fireballs have a piercing projectile"
 test("each region has its own score and motif", async () => {
   const { scores } = await import("./src/sound.ts");
   assert.equal(scores.length, areas.length);
-  assert.equal(new Set(scores.map((s) => s[3].join())).size, areas.length);
+  assert.equal(new Set(scores.map((s) => s.melody.join())).size, areas.length);
 });
 test("0.5 saves migrate hand slots and retain item rolls", () => {
   const p = profile("Legacy", 1);
-  p.gear.pop();
+  p.gear = p.gear.slice(0, 4);
   for (const key of ["health", "rest", "potions"]) delete p[key];
   p.bag[0] = { slot: 0, tier: 2, power: 9, perk: 1 };
   const migrated = parse(JSON.stringify(p));
@@ -827,4 +827,117 @@ test("Slime Tree has elevated slimes and a continuous slime farming route", () =
       );
     }
   }
+});
+
+test("grounded rope and ladder approaches are forgiving from both sides, air grabs stay narrow", () => {
+  for (const rope of [true, false])
+    for (const side of [-1, 1]) {
+      for (const [y, ground, offset, grab] of [
+        [0, true, 31, true],
+        [80, true, 31, true],
+        [0, true, 32, false],
+        [80, true, 32, false],
+        [40, false, 13, false],
+        [40, false, 12, true],
+        [80, false, 20, false],
+      ]) {
+        const w = create();
+        w.climbs = [{ x: 250, base: 0, top: 80, rope }];
+        Object.assign(w, { x: 250 + side * offset, y, ground });
+        tick(w, 1, { up: y !== 80, down: y === 80 });
+        assert.equal(w.rope, grab);
+        if (grab) assert.equal(w.x, 250);
+      }
+    }
+});
+test("five-slot saves expand without changing worn items", () => {
+  const p = profile();
+  p.bag.push({ slot: 1, tier: 1, power: 4, perk: -1 });
+  p.gear = [0, 1, -1, -1, -1];
+  const upgraded = parse(JSON.stringify(p));
+  assert.deepEqual(upgraded.gear, [...p.gear, ...Array(6).fill(-1)]);
+  assert.equal(maxHP(upgraded), maxHP(p));
+  assert.deepEqual(upgraded.bag, p.bag);
+});
+test("all slots, tailored equipment, bank transfers and retraining", async () => {
+  const { armor, validateItem, wearer } = await import("./src/profile.ts");
+  const p = profile("Mia", 2);
+  p.level = 15;
+  const start = stat(p, 5);
+  for (const it of stock(p, 2)) {
+    if (it.form === "staff") continue;
+    add(p, it);
+    assert.ok(equip(p, p.bag.length - 1));
+  }
+  assert.equal(p.gear.length, 11);
+  assert.ok(p.gear.every((i) => i >= 0));
+  assert.ok(stat(p, 5) > start);
+  assert.ok(armor(p) > 0);
+  assert.deepEqual(parse(JSON.stringify(p)), p);
+  const chest = p.bag[p.gear[1]];
+  assert.equal(wearer(chest), 2);
+  assert.throws(() => validateItem({ ...chest, design: "unknown" }));
+  assert.throws(() => validateItem({ ...chest, slot: 5 }));
+  const w = create(p);
+  setup(w, schoolStart);
+  w.x = schools[0].door;
+  door(w);
+  w.x = trainerX;
+  assert.ok(train(w));
+  assert.equal(p.gear[1], -1);
+  assert.ok(!usable(p, chest));
+  const bank = [];
+  assert.ok(transfer(p, bank, p.bag.indexOf(chest), true));
+  const mage = profile("Em", 2);
+  mage.level = 15;
+  assert.ok(transfer(mage, bank, 0, false));
+  assert.ok(equip(mage, 1));
+  assert.deepEqual(parse(JSON.stringify(mage)).bag[1], chest);
+});
+test("cosmetic hats work for everyone and add no combat stats", async () => {
+  const { armor } = await import("./src/profile.ts");
+  const { party } = await import("./src/wardrobe.ts");
+  for (let job = 0; job < 5; job++) {
+    const p = profile("Kit", job);
+    const hats = stock(p).filter((it) => party.includes(it.design));
+    assert.equal(hats.length, 4);
+    const before = p.stats.map((_, i) => stat(p, i));
+    for (const it of hats) {
+      add(p, it);
+      assert.ok(equip(p, p.bag.length - 1));
+      assert.equal(armor(p), 0);
+      assert.deepEqual(
+        p.stats.map((_, i) => stat(p, i)),
+        before,
+      );
+    }
+  }
+});
+test("boss jewelry and low-level drops have distinct stat budgets", async () => {
+  const { wearableBonus, validateItem } = await import("./src/profile.ts");
+  const { jewelry } = await import("./src/wardrobe.ts");
+  const p = profile();
+  for (const boss of [false, true]) {
+    const values = new Set();
+    for (let i = 0; i < 3000; i++) {
+      const it = loot(p, boss ? 16 : 1, boss, boss ? 12 : 0);
+      assert.deepEqual(validateItem(it), it);
+      assert.doesNotMatch(itemName(it), /^(Plain|Fine|Rare) /);
+      if (jewelry.includes(it.slot)) values.add(wearableBonus(it));
+    }
+    assert.deepEqual(values, new Set(boss ? [5, 6] : [1, 2]));
+  }
+});
+test("regional scores stay in mode across ornaments and chord changes", async () => {
+  const { compose, scores, modes } = await import("./src/sound.ts");
+  assert.equal(scores[4].style.mode, "Phrygian");
+  assert.equal(scores[10].style.mode, "Dorian");
+  scores.forEach((s, i) => {
+    assert.deepEqual(compose(i), s);
+    for (const n of [...s.grace, ...s.melody, ...s.bass, ...s.arp]) {
+      if (n !== null)
+        assert.ok(modes[s.style.mode].includes(((n % 12) + 12) % 12));
+    }
+    assert.equal(s.melody.filter((n) => n !== null).at(-1), 0);
+  });
 });

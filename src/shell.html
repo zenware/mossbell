@@ -634,6 +634,24 @@
         font-size: 10px;
       }
     }
+    .outfit {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
+      gap: 5px;
+      margin: 10px 0;
+    }
+    .outfit button {
+      font-size: 13px;
+      padding: 5px;
+      min-width: 0;
+    }
+    .outfit small {
+      display: block;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+      overflow: hidden;
+      font-size: 11px;
+    }
   </style>
   <canvas id="scene"></canvas>
   <div id="hud" hidden>
