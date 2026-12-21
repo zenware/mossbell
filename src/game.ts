@@ -1,16 +1,21 @@
 import {
   areas,
-  schools,
+  gates,
+  atGate,
+  atCart,
+  fare,
+  ride,
+  rescue,
+  pickup,
+  nearby,
   schoolStart,
   school,
   interaction,
   door,
   train,
   levels,
-  routes,
   merchant,
   elder,
-  end,
   quests,
   claim,
   create,
@@ -133,30 +138,13 @@ function start(i: number, a: Profile) {
   resetFX();
   draw(w);
   close();
-  if (school(w)) guide();
-  else if (!p.stage)
-    toast(
-      p.job === traveler
-        ? "Open Map to find a trainer"
-        : "Visit Fern’s shop or open Map to explore",
-    );
+  if (!w.stage) toast("Walk right to explore the roads →");
 }
-function go(n: number) {
-  travel(w, n);
+function arrive() {
   resetFX();
   draw(w);
   close();
-  if (school(w)) {
-    guide();
-    return;
-  }
-  toast(
-    n
-      ? n >= 7
-        ? "Defeat the guardian beyond the last ladder"
-        : "Bells heal you · Hold ↑ at ladders"
-      : "Willowbell · Health restored",
-  );
+  toast(areas[w.stage] + (w.level ? " · Lv " + w.level : " · Health restored"));
 }
 function close() {
   clean();
@@ -251,7 +239,7 @@ function home() {
       ? "Storage unavailable or unreadable. Export before closing."
       : items.every(Boolean)
         ? "All slots full · manage in Menu"
-        : "Saved on this device · v0.3") +
+        : "Saved on this device · v0.4") +
     "</small>"
   );
 }
@@ -306,7 +294,7 @@ function creation() {
     swatches(colors, "fur") +
     "<small>Scarf</small>" +
     swatches(scarves, "scarf") +
-    "<p>Start as a Traveler. Visit a town and meet its trainer to learn a class.</p>" +
+    "<p>Start as a Traveler. Explore beyond Willowbell to learn a class.</p>" +
     row(
       button(
         "Begin adventure",
@@ -336,58 +324,64 @@ function creation() {
     )
   );
 }
-function guide() {
-  const t = school(w);
-  toast(
-    w.inside
-      ? "Walk right to meet " + t.teacher + " →"
-      : "Follow the road to " + t.hall + " →",
-  );
+function known(i: number) {
+  return !!(p.visited & (1 << i));
 }
 function mapPage() {
-  const available = (i: number) =>
-    routes[p.stage].includes(i) || !!(p.visited & (1 << i));
-  function destination(i: number) {
-    const t = schools[i - schoolStart];
-    const status =
-      p.stage === i
-        ? "Here"
-        : !available(i)
-          ? "Unseen"
-          : p.visited & (1 << i)
-            ? "Return"
-            : "Trail";
-    const sub = t
-      ? t.theme + " · " + jobs[i - schoolStart]
-      : i
-        ? "Lv " + levels[i] + (i >= 7 ? " ♛" : "") + " · " + status
-        : "Home · " + status;
-    return button(
-      (t ? '<i style="background:' + t.color + '"></i>' : "") +
-        areas[i] +
-        "<br><span>" +
-        sub +
-        "</span>",
-      () => go(i),
-      p.stage === i ? "on" : available(i) ? "green" : "",
-      p.stage === i || !available(i),
-    );
-  }
+  const routes = gates[p.stage].slice().sort((a, b) => a.x - b.x);
   return (
-    '<div class="places"><h3>Training towns</h3><small>' +
-    (p.stage === 0
-      ? "Walk right to the marked hall. Talk to the trainer inside."
-      : "Willowbell connects to all four towns. You can revisit any discovered town.") +
-    "</small>" +
-    grid(schools.map((_, i) => destination(schoolStart + i)).join("")) +
-    "<h3>Trails & home</h3>" +
-    grid(
-      areas
-        .slice(0, schoolStart)
-        .map((_, i) => destination(i))
-        .join(""),
-    ) +
-    "</div>"
+    "<h2>" +
+    areas[p.stage] +
+    "</h2><small>Walk to a portal and press Enter or tap its prompt. You can return through the same gate.</small>" +
+    routes
+      .map(({ x, to }) =>
+        tile(
+          "<span>" +
+            (Math.abs(w.x - x) < 46 ? "Here" : x < w.x ? "← Left" : "Right →") +
+            "</span>" +
+            (known(to) ? areas[to] : "Unexplored road"),
+        ),
+      )
+      .join("") +
+    "<h3>Travel journal</h3>" +
+    areas
+      .map((name, i) =>
+        known(i)
+          ? "<p><strong>" +
+            name +
+            "</strong><small>" +
+            gates[i]
+              .filter((g) => known(g.to))
+              .map((g) => areas[g.to])
+              .join(" · ") +
+            "</small></p>"
+          : "",
+      )
+      .join("")
+  );
+}
+function cartPage() {
+  const choices = areas
+    .map((a, i) =>
+      i !== p.stage && known(i) && !levels[i]
+        ? button(
+            a + " · " + fare + " GP",
+            () => {
+              if (ride(w, i)) arrive();
+            },
+            "green",
+            p.coins < fare,
+          )
+        : "",
+    )
+    .join("");
+  return (
+    "<h2>Road cart</h2><p>“I only take passengers to towns they’ve visited. The roads are free if you walk.”</p><strong>" +
+    p.coins +
+    " GP · " +
+    fare +
+    " GP per ride</strong>" +
+    (choices ? grid(choices) : "<p>No other towns discovered yet.</p>")
   );
 }
 function trainer() {
@@ -450,7 +444,13 @@ function interact() {
     resetFX();
     draw(w);
     hud();
-    if (w.inside) guide();
+  } else if (action === "Pickup") {
+    pickup(w, fx);
+    save();
+    hud();
+  } else if (action === "Portal") {
+    const g = atGate(w);
+    if (g && travel(w, g.to)) arrive();
   } else if (action) show(action);
 }
 function build() {
@@ -530,7 +530,7 @@ function bag() {
     p.coins +
     " gold · " +
     p.bag.length +
-    "/40 items. Excess loot sells automatically.</p>" +
+    "/40 items. Make space before picking up more gear.</p>" +
     slots
       .map(
         (name, k) =>
@@ -683,10 +683,10 @@ function menu() {
           show("Home");
         }),
     ) +
-    "<p>Hold attack to swing or shoot. Hold jump for height, tap again in the air. Hold ↑ on a ladder to climb. Press ↓ and jump to drop through a platform.</p><small>A/D move · W/S climb · Space jump · X attack · Shift evade · Q/E skills · M map · B bag · P pause</small>" +
+    "<p>Hold attack to swing or shoot. Hold jump for height, tap again in the air. Hold ↑ on a ladder to climb. Press ↓ and jump to drop through a platform.</p><small>A/D move · W/S climb · Space jump · X attack · Shift evade · Q/E skills · Enter interact · Z pick up · M map · B bag · P pause</small>" +
     grid(
       button("Delete character", () => show("Delete")) +
-        button("Return to town", () => go(0), "green"),
+        button("View roads", () => show("Map"), "green"),
     )
   );
 }
@@ -709,6 +709,7 @@ function show(page: string) {
     "</nav>";
   const pages: Record<string, () => string> = {
     Map: mapPage,
+    Cart: cartPage,
     Train: trainer,
     Bag: bag,
     Build: build,
@@ -730,8 +731,15 @@ function show(page: string) {
     };
   } else if (page === "Fall")
     main.innerHTML =
-      "<h2>Rescued by Pipkin</h2><p>Your loot and progress are safe.</p>" +
-      button("Wake in Willowbell", () => go(0), "primary");
+      "<h2>Rescued by Pipkin</h2><p>You kept your bag. Uncollected drops remain on the trail this session.</p>" +
+      button(
+        "Wake in Willowbell",
+        () => {
+          rescue(w);
+          arrive();
+        },
+        "primary",
+      );
   else if (page === "Delete")
     main.innerHTML =
       "<h2>Delete " +
@@ -775,15 +783,20 @@ el("file").onchange = async (e) => {
   }
 };
 function context() {
-  if (school(w))
-    return interaction(w) || (w.inside ? "" : w.x > 892 ? "Map" : "");
-  if (w.y > 44) return "";
-  if (!p.stage) {
+  const loot = nearby(w);
+  if (
+    loot.length &&
+    (!atGate(w) || p.bag.length < 40 || loot.some((d) => d.kind === "coins"))
+  )
+    return "Pickup";
+  if (atGate(w)) return "Portal";
+  if (atCart(w)) return "Cart";
+  if (school(w)) return interaction(w);
+  if (!p.stage && w.y <= 44) {
     if (Math.abs(w.x - merchant) < 55) return "Shop";
     if (Math.abs(w.x - elder) < 55) return "Quests";
-    if (w.x < 134) return "Map";
   }
-  return w.x > end - 45 ? "Map" : "";
+  return "";
 }
 el("context").onclick = () => {
   interact();
@@ -860,7 +873,10 @@ window.onkeydown = (e) => {
   if (screen) return;
   if (e.code === "KeyM") show("Map");
   if (e.code === "KeyB") show("Bag");
-  if (e.code === "Enter") interact();
+  if (e.code === "Enter" || (e.code === "KeyZ" && context() === "Pickup")) {
+    e.preventDefault();
+    interact();
+  }
   if (keys[e.code]) {
     e.preventDefault();
     press(e.code, keys[e.code]);
@@ -903,6 +919,8 @@ function hud() {
     p.coins,
     p.job,
     context(),
+    atGate(w)?.to,
+    nearby(w).length,
     perf,
     maxHP(p),
     points(p, true),
@@ -934,18 +952,23 @@ function hud() {
           "/6"
         : "");
     el("context").hidden = !context();
+    const g = atGate(w);
     el("context").textContent =
-      context() === "Enter"
-        ? "Enter " + school(w).hall
-        : context() === "Exit"
-          ? "Leave hall"
-          : context() === "Train"
-            ? "Talk · " + school(w).teacher
-            : context() === "Map"
-              ? p.job === traveler
-                ? "Find a trainer ›"
-                : "Explore trails ›"
-              : "Talk · " + context();
+      context() === "Pickup"
+        ? "Pick up ×" + nearby(w).length
+        : g
+          ? known(g.to)
+            ? "To " + areas[g.to]
+            : "Enter portal"
+          : context() === "Cart"
+            ? "Road cart"
+            : context() === "Enter"
+              ? "Enter"
+              : context() === "Exit"
+                ? "Leave hall"
+                : context() === "Train"
+                  ? "Talk · " + school(w).teacher
+                  : "Talk · " + context();
     el("perf").hidden = !perf;
     el("pause").textContent =
       (p.job !== traveler && points(p, true)) || points(p, false)
@@ -1005,12 +1028,6 @@ function tick() {
     );
     save();
   } else if (p.level !== level || w.t % 180 === 0) save();
-  if (
-    school(w) &&
-    ["Train", "Enter"].includes(context()) &&
-    el("toast").textContent?.includes("→")
-  )
-    delay = 1;
   if (delay && !--delay) el("toast").textContent = "";
   for (let j = particles.length - 1; j >= 0; j--) {
     const a = particles[j];

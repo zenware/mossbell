@@ -2,6 +2,7 @@ import {
   profile,
   traveler,
   type Profile,
+  type Item,
   random,
   loot,
   perk,
@@ -70,22 +71,41 @@ export const areas = [
   ...schools.map((s) => s.town),
 ];
 export const levels = [0, 1, 2, 3, 5, 7, 9, 12, 16, ...schools.map(() => 0)];
-export const routes = [
-  [1, 2, 3],
-  [0, 2, 4],
-  [0, 1, 5],
-  [0, 5, 6],
-  [1, 5, 7],
-  [2, 3, 4, 6, 7],
-  [3, 5, 8],
-  [4, 5, 8],
-  [6, 7],
-  ...schools.map((s) => [0, s.trail]),
-];
-schools.forEach(({ trail }, i) => {
-  routes[0].push(schoolStart + i);
-  routes[trail].push(schoolStart + i);
-});
+export const end = 1440,
+  fare = 500;
+export type Gate = { x: number; to: number };
+// Each road creates both endpoints. Entry puts you at its matching return gate.
+export const gates: Gate[][] = areas.map(() => []);
+function road(
+  from: number,
+  to: number,
+  x = from >= schoolStart ? 909 : end,
+  back = 48,
+) {
+  gates[from].push({ x, to });
+  gates[to].push({ x: back, to: from });
+}
+road(0, 1, 662);
+road(0, 2, 1040);
+road(0, 3);
+road(1, 4);
+road(10, 5);
+road(9, 6);
+schools.forEach((t, i) => road(t.trail, schoolStart + i));
+road(12, 7);
+road(11, 7, 909, 390);
+road(7, 8);
+road(6, 8, end, 420);
+export const routes = gates.map((list) => list.map((g) => g.to));
+export const cartX = (stage: number) => (stage === 0 ? 514 : 185);
+export type Drop = {
+  stage: number;
+  x: number;
+  y: number;
+  vy: number;
+  floor: number;
+  landed: boolean;
+} & ({ kind: "coins"; amount: number } | { kind: "gear"; item: Item });
 export const beasts = [
   "Slime",
   "Puffcap",
@@ -113,7 +133,7 @@ const packs = [
   [1, 11, 2, 6, 0, 12],
   [7, 3, 10, 11, 7, 13],
 ];
-export const end = 1440;
+
 export const merchant = 205,
   elder = 375;
 export const heights = [
@@ -150,8 +170,11 @@ export function create(p = profile()) {
       kind,
       home: x,
       x,
-      y: 0,
+      y: kind === 5 ? 100 : 0,
       vy: 0,
+      phase: 0,
+      origin: x,
+      target: x,
       dx: 1,
       hp: life,
       life,
@@ -195,6 +218,7 @@ export function create(p = profile()) {
     slash: 0,
     dash: 0,
     cool: [0, 0, 0, 0],
+    drops: [] as Drop[],
     shots: [] as {
       x: number;
       y: number;
@@ -222,19 +246,104 @@ export type Input = {
   release?: boolean;
 };
 export type FX = (kind: string, x: number, y: number, text?: string) => void;
-export function travel(w: World, n: number) {
-  if (
-    n !== 0 &&
-    !routes[w.stage].includes(n) &&
-    !(n >= 0 && n < areas.length && w.p.visited & (1 << n))
-  )
-    return;
-  const p = w.p;
+export function atGate(w: World) {
+  if (w.inside || w.y > 38) return;
+  return gates[w.stage].find((g) => Math.abs(g.x - w.x) <= 45);
+}
+export function atCart(w: World) {
+  return (
+    !w.inside && !w.level && w.y < 32 && Math.abs(w.x - cartX(w.stage)) < 45
+  );
+}
+function arrive(w: World, n: number, x: number) {
+  const { p, hp, drops } = w;
   p.stage = n;
   p.visited |= 1 << n;
-  const hp = w.hp;
-  Object.assign(w, create(p));
+  Object.assign(w, create(p), { x, drops, immune: 90 });
   if (w.level) w.hp = hp;
+  w.dir = x > 850 ? -1 : 1;
+}
+export function travel(w: World, n: number) {
+  if (!w.hp || atGate(w)?.to !== n) return false;
+  const back = gates[n].find((g) => g.to === w.stage)!;
+  arrive(w, n, back.x);
+  return true;
+}
+export function ride(w: World, n: number) {
+  if (
+    !w.hp ||
+    !atCart(w) ||
+    n === w.stage ||
+    levels[n] !== 0 ||
+    !(w.p.visited & (1 << n)) ||
+    w.p.coins < fare
+  )
+    return false;
+  w.p.coins -= fare;
+  arrive(w, n, cartX(n));
+  return true;
+}
+export function rescue(w: World) {
+  if (!w.hp) arrive(w, 0, 80);
+}
+function drop(
+  w: World,
+  x: number,
+  y: number,
+  reward: { kind: "coins"; amount: number } | { kind: "gear"; item: Item },
+) {
+  let floor = 0;
+  for (const [l, r, h] of [...w.ledges, ...w.clouds])
+    if (x >= l && x <= r && h <= y) floor = Math.max(h, floor);
+  w.drops.push({
+    ...reward,
+    stage: w.stage,
+    x,
+    y: y + 9,
+    vy: 2.1,
+    floor,
+    landed: false,
+  });
+}
+function reachable(w: World, d: Drop) {
+  return (
+    d.stage === w.stage &&
+    d.landed &&
+    Math.abs(w.x - d.x) <= 42 &&
+    Math.abs(w.y - d.floor) < 26
+  );
+}
+export function nearby(w: World) {
+  return w.drops.filter((d) => reachable(w, d));
+}
+export function pickup(w: World, fx: FX = () => {}) {
+  let coins = 0,
+    items = 0,
+    last = "",
+    full = false;
+  w.drops = w.drops.filter((d) => {
+    if (!reachable(w, d) || !w.hp) return true;
+    if (d.kind === "coins") coins += d.amount;
+    else if (w.p.bag.length < 40) {
+      w.p.bag.push(d.item);
+      items++;
+      last = itemName(w.p.job, d.item);
+    } else {
+      full = true;
+      return true;
+    }
+    return false;
+  });
+  w.p.coins += coins;
+  const msg = [
+    coins ? "+" + coins + " GP" : "",
+    items > 1 ? items + " items" : last,
+    full ? "Bag full" : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  if (msg) fx("bell", w.x, w.y + 40, msg);
+  return coins + items;
 }
 export const trainerX = 232;
 export function school(w: World) {
@@ -348,18 +457,11 @@ function hit(w: World, m: Mob, d: number, fx: FX) {
   p.kills++;
   if (m.boss) p.bosses |= 1 << (m.kind - 12);
   const coins = (w.level + 3) * (m.boss ? 10 : 1) * (perk(p, 3) ? 2 : 1);
-  p.coins += coins;
+  drop(w, m.x - 9, m.y, { kind: "coins", amount: coins });
   const reward = (12 + w.level * 5) * (m.boss ? 6 : 1);
-  fx("poof", m.x, m.y + 49, "+" + reward + " XP  +" + coins + "g");
-  if (m.boss || random(p) < 0.43) {
-    const it = loot(p, w.level, m.boss);
-    fx(
-      "bell",
-      m.x,
-      m.y + 68,
-      add(p, it) ? itemName(p.job, it) : "Bag full · drop sold",
-    );
-  }
+  fx("poof", m.x, m.y + 49, "+" + reward + " XP");
+  if (m.boss || random(p) < 0.43)
+    drop(w, m.x + 10, m.y, { kind: "gear", item: loot(p, w.level, m.boss) });
   gain(w, reward, fx);
 }
 function cast(w: World, s: number, fx: FX) {
@@ -441,14 +543,43 @@ function cast(w: World, s: number, fx: FX) {
     }
   }
 }
+// The impact point is locked for the whole warning, even when the player leaves range.
+export const warningTicks = 60,
+  strikeEnd = 90;
+function ambush(m: Mob, w: World) {
+  const spider = m.kind === 5;
+  if (!m.phase) {
+    if (Math.abs(w.x - m.x) > 175 || w.y > 122) return false;
+    m.phase = 1;
+    m.origin = m.x;
+    m.target = spider ? m.x : Math.max(150, Math.min(end - 45, w.x));
+  } else m.phase++;
+  const f = m.phase;
+  if (spider) {
+    if (f <= 60) m.y = 100 + Math.sin(f * 0.55) * 4;
+    else if (f <= 78) m.y = 100 * (1 - ((f - 60) / 18) ** 2);
+    else if (f <= 115) m.y = 0;
+    else m.y = (100 * (1 - Math.cos((Math.PI * (f - 115)) / 45))) / 2;
+  } else {
+    if (f <= 20) m.y = -f * 1.2;
+    else if (f <= 60) {
+      m.y = -24;
+      m.x = m.origin + ((m.target - m.origin) * (f - 20)) / 40;
+    } else if (f <= 72) m.y = -24 + 2 * (f - 60);
+    else m.y = 0;
+  }
+  if (f >= 160) m.phase = 0;
+  return f > warningTicks && f <= strikeEnd;
+}
 function enemy(w: World, m: Mob, fx: FX) {
   if (!m.hp) {
     if (!--m.respawn)
       Object.assign(m, {
         x: m.home,
         hp: m.life,
-        y: 0,
+        y: m.kind === 5 ? 100 : 0,
         vy: 0,
+        phase: 0,
         t: 0,
         stun: 0,
         flash: 0,
@@ -478,7 +609,9 @@ function enemy(w: World, m: Mob, fx: FX) {
       ttl: 105,
       hit: [],
     });
-  if (Math.abs(d) < 220) {
+  let dangerous = true;
+  if (k === 5 || k === 9) dangerous = ambush(m, w);
+  else if (Math.abs(d) < 220) {
     switch (k) {
       case 0:
       case 12:
@@ -503,9 +636,6 @@ function enemy(w: World, m: Mob, fx: FX) {
         if (cycle === 69) m.dx = dir;
         if (cycle >= 70 && cycle < 99) m.x += m.dx * 4;
         break;
-      case 5:
-        m.y = Math.max(0, 90 - Math.max(0, cycle - 30) * 3);
-        break;
       case 6:
         m.x = m.home + Math.sin(t * 0.04) * 82;
         break;
@@ -526,10 +656,6 @@ function enemy(w: World, m: Mob, fx: FX) {
           m.x += dir * 1.7;
         }
         break;
-      case 9:
-        m.y = cycle < 60 ? -22 : 0;
-        if (cycle === 60) m.x = w.x;
-        break;
       case 10:
         m.x += dir * 0.52;
         if (cycle === 80) {
@@ -545,13 +671,14 @@ function enemy(w: World, m: Mob, fx: FX) {
         break;
     }
   }
-  if (m.y < 0 && Math.abs(d) >= 220) m.y = 0;
+
   if (k === 0 || k === 8 || k === 12) {
     m.y = Math.max(0, m.y + m.vy);
     m.vy = Math.max(-6, m.vy - 0.21);
   }
   m.x = Math.min(end - 10, Math.max(150, m.x));
   if (
+    dangerous &&
     m.y >= 0 &&
     !m.flash &&
     Math.abs(m.x - w.x) < (m.boss ? 31 : 18) &&
@@ -563,6 +690,15 @@ export function step(w: World, i: Input, fx: FX = () => {}) {
   if (!w.hp) return;
   const p = w.p;
   w.t++;
+  for (const d of w.drops)
+    if (!d.landed && d.stage === w.stage) {
+      d.y += d.vy;
+      d.vy -= 0.19;
+      if (d.y <= d.floor + 6) {
+        d.y = d.floor + 6;
+        d.landed = true;
+      }
+    }
   w.energy = Math.min(100, w.energy + 0.32);
   if (w.immune) w.immune--;
   if (w.slash) w.slash--;
@@ -632,22 +768,17 @@ export function step(w: World, i: Input, fx: FX = () => {}) {
     if (!b.taken && Math.abs(b.x - w.x) < 20 && Math.abs(b.y - w.y - 15) < 24) {
       b.taken = true;
       p.bells[w.stage] |= 1 << k;
-      p.coins += 5;
+      drop(w, b.x, b.y - 19, { kind: "coins", amount: 5 });
       w.hp = Math.min(maxHP(p), w.hp + 22);
-      fx("bell", b.x, b.y, "+5g");
+      fx("bell", b.x, b.y, "Bell!");
       gain(w, 12 + w.level * 2, fx);
     }
   });
   if (secret(w)) {
     p.secrets |= 1 << w.stage;
-    p.coins += 75;
-    const it = loot(p, w.level + 5, true);
-    fx(
-      "portal",
-      w.x,
-      w.y + 32,
-      add(p, it) ? "Hidden cache · " + itemName(p.job, it) : "Cache sold",
-    );
+    drop(w, 1040, 298, { kind: "coins", amount: 75 });
+    drop(w, 1060, 298, { kind: "gear", item: loot(p, w.level + 5, true) });
+    fx("portal", w.x, w.y + 32, "Cache opened");
     gain(w, 100, fx);
   }
   for (const m of w.mobs) enemy(w, m, fx);

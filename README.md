@@ -1,23 +1,16 @@
-# Mossbell 0.3
+# Mossbell 0.4
 
 [Play The Bellkeeper’s Trail](https://zenware.github.io/mossbell/)
 
 A solo browser action RPG. Start as a Traveler in Willowbell. You can fight with a wooden blade and earn levels before training.
 
-## Learning a class
+## Finding your way
 
-Open **Map** and travel to a training town. Walk right until **Enter** appears, go inside, then approach the trainer and tap **Talk**. On a keyboard, Enter activates the nearby prompt. You can leave without committing.
+Walk out of Willowbell through one of three portals. Every road works in both directions. You arrive beside the return gate, so you can turn around immediately. The map records places you’ve visited and marks unknown exits. Suggested levels are optional.
 
-| Town | Setting | Hall | Trainer | Class |
-| --- | --- | --- | --- | --- |
-| Ironward | Fortress city | Lion Barracks | Captain Orla | Knight |
-| Briarholt | Ancient forest | Yew Lodge | Rowan | Ranger |
-| Tideglass | Rainy canals | Tidal Observatory | Mira | Mage |
-| Saffron Reach | Desert bazaar | Veiled Lantern | Kestrel | Rogue |
+Four towns along the roads have trainers. Explore buildings and talk to the people inside. You can decline training or switch classes for free later. Your weapon adapts, skill ranks are refunded and other progress stays with you.
 
-Visit another trainer to switch for free. Your weapon adapts, skill ranks are refunded and all other progress stays with you. Existing v0.2 characters keep their classes. Saves resume at the town entrance if you leave inside a hall.
-
-Each training town connects to Willowbell and one wilderness trail. Towns heal you on arrival. Once visited, a location is available for return travel. Suggested wilderness levels are optional.
+Towns heal you on arrival. A road cart charges 500 GP per trip between towns you’ve already visited. Walking is free.
 
 ## Playing
 
@@ -31,6 +24,7 @@ Each training town connects to Willowbell and one wilderness trail. Towns heal y
 | Class movement | Lower left skill | Shift |
 | Two combat skills | Top two skills | Q / E |
 | Talk or explore | Nearby prompt | Enter |
+| Collect nearby drops | Pick up | Z or Enter |
 | Map / inventory / menu | Top buttons | M / B / P or Escape |
 
 Health, energy and experience run from top to bottom. Skills use 12, 20 or 35 energy, which regenerates automatically. Menu includes automatic basic attacks, left-handed mode, sound, and FPS and simulation timing.
@@ -38,7 +32,9 @@ Health, energy and experience run from top to bottom. Skills use 12, 20 or 35 en
 - Knight charges, stuns and hits groups. Ranger fires from range and backflips. Mage blinks and freezes. Rogue moves quickly and can ambush foes.
 - Collect bells for healing and XP. Earn three attribute points and one skill rank per level up to level 20. Spend or reset points in Build.
 - Claim optional rewards in Quests. After eight kills, equip the boots in Bag. Follow gold sparks over the third platform with three full jumps, timing the next jump at each apex.
-- Fern sells gear in Willowbell. Equip or sell loot in Bag. Once the 40 slots fill, incoming drops sell automatically.
+- Fern sells gear in Willowbell. Equip or sell loot in Bag. Weapon materials change with power. Rarity is separate.
+- Step out of the marked area while a spider winds up or a sprout tunnels. Their target stays fixed.
+- Coins and gear need to land before pickup. A full bag leaves gear on the ground. Loose drops stay when you backtrack, but disappear on reload or character change.
 - Defeat the Cap King and Sky Warden and collect the royal reward. The world stays open afterward.
 
 ## Saves

@@ -48,16 +48,31 @@ export const perks = ["Extra jump", "Life steal", "Swift", "Double gold"];
 export const rarities = ["Plain", "Fine", "Rare", "Mythic"];
 export const hues = ["#d6e2ee", "#6aeab1", "#7accff", "#f1acff"];
 export type Item = { slot: number; tier: number; power: number; perk: number };
+// Material follows weapon strength, independently of the rolled rarity.
+export const metals = ["Copper", "Iron", "Steel", "Moonsteel", "Sunforged"];
+export const metalColors = [
+  "#ed9454",
+  "#a8afbb",
+  "#ddf5ff",
+  "#ac91ff",
+  "#ffcc4a",
+];
+export function material(power: number) {
+  return power < 3 ? 0 : power < 5 ? 1 : power < 8 ? 2 : power < 12 ? 3 : 4;
+}
 export function itemName(job: number, it: Item) {
+  const type = material(it.power);
+  const weapon = [
+    metals[type] + " sword",
+    ["Ash", "Yew", "Ironwood", "Moonwood", "Sunwood"][type] + " bow",
+    ["Amber", "Jade", "Crystal", "Moonstone", "Sunstone"][type] + " staff",
+    metals[type] + " daggers",
+    metals[type] + " blade",
+  ][job];
   return (
     rarities[it.tier] +
     " " +
-    [
-      ["Sword", "Bow", "Staff", "Daggers", "Wooden blade"][job],
-      "Mantle",
-      "Boots",
-      "Pendant",
-    ][it.slot] +
+    [weapon, "Mantle", "Boots", "Pendant"][it.slot] +
     " +" +
     it.power
   );

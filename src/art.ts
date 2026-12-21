@@ -4,6 +4,11 @@ import {
   schoolStart,
   trainerX,
   end,
+  gates,
+  areas,
+  cartX,
+  warningTicks,
+  strikeEnd,
   beasts,
   merchant,
   elder,
@@ -15,6 +20,8 @@ import {
   colors,
   scarves,
   hues,
+  material,
+  metalColors,
 } from "./profile.ts";
 export const canvas = document.querySelector("canvas")!;
 let c = canvas.getContext("2d")!;
@@ -277,13 +284,6 @@ function scenery(w: World) {
     box(112, G - 28, 24, 2, "#ffc477");
     box(116, G - 23, 13, 3, cream);
     for (let k = 0; k < 5; k++) box(126 + k, G - 26 + k, 1, 9 - 2 * k, cream);
-    for (let i = 0; i < 2; i++) {
-      let x = end + (i ? 21 : -21);
-      box(x - 5, G - 58, 11, 56, ink);
-      box(x - 3, G - 56, 7, 52, "#9386a0");
-      box(x - 6, G - 56, 13, 6, "#ffcf72");
-      star(x, G - 63, 4, gold);
-    }
   });
 }
 export function resize() {
@@ -396,8 +396,8 @@ function hero(w: World) {
     key = id;
     cat = portrait(p);
   }
-  const metal =
-    p.job === traveler ? "#d59c5a" : hues[p.bag[p.gear[0]]?.tier ?? 0];
+  const grade = material(p.bag[p.gear[0]]?.power ?? 1),
+    metal = metalColors[grade];
   c.save();
   c.translate(Math.round(w.x), G - Math.round(w.y));
   c.scale(w.dir, 1);
@@ -429,6 +429,8 @@ function hero(w: World) {
   }
   c.drawImage(cat, -26, -52);
   c.translate(14, -7);
+  c.scale(1 + grade * 0.06, 1 + grade * 0.06);
+  if (grade >= 2) star(1, -19, grade, metal);
   if (p.job === 1) {
     for (let i = -14; i <= 14; i++)
       box(2 + Math.sqrt(196 - i * i) * 0.65, i - 7, 3, 2, metal);
@@ -473,12 +475,13 @@ export function draw(w: World) {
     drawTown(w);
     return;
   }
-  if (stage !== w.stage) scenery(w);
+  const changed = stage !== w.stage;
+  if (changed) scenery(w);
   const dest = Math.max(
     0,
     Math.min(end + 70 - W, w.x - W * 0.5 + w.dir * W * 0.09),
   );
-  camera += (dest - camera) * 0.13;
+  camera = changed ? dest : camera + (dest - camera) * 0.13;
   const cam = Math.round(camera);
   const dy = Math.round(Math.max(0, w.y - G + 92));
   c.drawImage(sky, 0, 0);
@@ -491,9 +494,6 @@ export function draw(w: World) {
   }
   c.save();
   c.translate(-cam, dy);
-  const open = true;
-  oval(end, G - 26, 19, 28, open ? "#4fffee" : "#453863");
-  oval(end, G - 26, 15, 26, open ? "#faffc9" : "#31294e");
   c.drawImage(ground, 0, 0);
   for (const [l, , h] of w.ledges.slice(1)) {
     for (const a of [l + 8, l + 19]) box(a, G - h, 3, h, "#74404a");
@@ -538,7 +538,7 @@ export function draw(w: World) {
     }
     if (w.y >= 280) label("Cloud path", 695, G - 300);
   }
-  label("Trails", end, G - 80);
+  roads(w);
 
   for (let j = 0; j < 42; j++)
     box(
@@ -565,10 +565,23 @@ export function draw(w: World) {
     }
   for (const m of w.mobs)
     if (m.hp > 0) {
+      if (m.kind === 5 || m.kind === 9) telegraph(m);
       c.save();
       c.translate(Math.round(m.x), G - Math.round(m.y));
       if (m.y < 0) {
-        box(-7, -3, 14, 4, "#884552");
+        c.translate(0, m.y);
+        const shake = Math.sin(m.t * 0.5) * 2;
+        oval(0, -3, 10, 4, "#804235");
+        oval(shake, -6, 6, 3, "#79bf40");
+        if (m.phase < 20 || m.phase > 60) {
+          oval(
+            0,
+            -2 - Math.max(0, 17 + m.y) / 2,
+            11,
+            Math.max(1, Math.round((20 + m.y) / 2)),
+            "#4b9a48",
+          );
+        }
         c.restore();
         continue;
       }
@@ -608,12 +621,21 @@ export function draw(w: World) {
       if (m.kind === 4 || m.kind === 6)
         for (const a of [-11, 8]) box(a, -22, 4, 10, cream);
       if (m.kind === 5)
-        for (const a of [-19, -16, 14, 17]) box(a, -9, 3, 9, ink);
+        for (const d of [-1, 1])
+          for (let i = 0; i < 4; i++) {
+            const bend = Math.sin(m.t * 0.21 + i * 1.8) * (m.phase > 0 ? 5 : 2);
+            for (let n = 0; n < 10; n++) {
+              box(d * (10 + n), -10 + ((bend - 8 + i * 3) * n) / 10, 2, 2, ink);
+              box(d * (20 + n * 0.35), bend - 18 + i * 3 + n, 2, 2, ink);
+            }
+          }
       if (m.kind === 8) {
         box(-13, -18, 27, 6, gold);
         box(-2, -15, 5, 6, cream);
       }
-      if (m.kind === 9) oval(4, -22, 7, 3, "#87cf39");
+      if (m.kind === 9)
+        for (const d of [-1, 1])
+          oval(d * 6, -23 + Math.sin(m.t * 0.15 + d) * 2, 7, 3, "#87cf39");
       if (m.kind === 10) box(-15, -22, 30, 10, "#5f566b");
       if (m.kind === 11) {
         box(13, -28, 3, 28, gold);
@@ -634,7 +656,12 @@ export function draw(w: World) {
       if (m.boss || Math.abs(m.x - w.x) < 110)
         label(beasts[m.kind], m.x, G - m.y - (m.boss ? 80 : 40));
     }
+  drops(w);
   for (const b of w.shots) {
+    if (!b.hostile && w.p.job === 1) {
+      arrow(b.x, G - b.y, b.v, b.vy);
+      continue;
+    }
     oval(b.x, G - b.y, 5, 5, b.hostile ? "#e53848" : "#5bcbea");
     star(b.x, G - b.y, 3, cream);
   }
@@ -782,8 +809,8 @@ function paintTown(w: World) {
     box(x - 17, base - 33, 35, 33, ink);
     if (main) {
       for (const a of [-25, 25]) lantern(x + a, base - 34);
-      star(x, base - 24, 6, accent);
-      label(t.hall, x, base - 66);
+      box(x - 12, base - 38, 25, 38, "#563844");
+      box(x + 6, base - 20, 3, 3, gold);
     } else {
       box(x - 12, base - 36, 24, 36, "#563844");
       box(x + 5, base - 18, 3, 3, gold);
@@ -935,6 +962,7 @@ function drawTown(w: World) {
     seed = stage * 71;
     camera = Math.max(0, w.x - W / 2);
     paintTown(w);
+    camera = Math.min(camera, ground.width - W);
   }
   const s = school(w),
     job = w.stage - schoolStart;
@@ -989,15 +1017,135 @@ function drawTown(w: World) {
         );
       else if (job === 3) box(a, G - 3 - ((i * 17) % 55), 4, 1, "#ffeca766");
     }
-    if (Math.abs(s.door - w.x) > 54)
-      label(
-        s.hall + (s.door > w.x ? "  →" : "  ←"),
-        Math.min(918, Math.max(72, w.x)),
-        G - 76,
-        gold,
-      );
+    roads(w);
   }
   hero(w);
   for (const a of particles) star(a.x, G - a.y, 1, a.color);
+  c.restore();
+}
+function roads(w: World) {
+  if (w.inside) return;
+  for (const { x, to } of gates[w.stage]) {
+    const seen = !!(w.p.visited & (1 << to));
+    const color = seen ? "#7fffe9" : "#ffcd77";
+    oval(x, G - 25, 20, 28, ink);
+    oval(x, G - 25, 17, 25, color);
+    oval(x, G - 25, 14, 23, "#35346a");
+    for (let i = 0; i < 5; i++)
+      star(
+        x + Math.sin(w.t * 0.04 + i * 5) * 9,
+        G - 7 - ((i * 9 + w.t * 0.24) % 37),
+        1,
+        color,
+      );
+    for (const a of [x - 21, x + 21]) {
+      box(a - 4, G - 54, 9, 54, ink);
+      box(a - 2, G - 53, 5, 50, "#9889ae");
+      box(a - 5, G - 54, 11, 5, color);
+      star(a, G - 60, 4, color);
+    }
+    label(seen ? areas[to] : "?", x, G - 71, color);
+  }
+  if (w.level) return;
+  const x = cartX(w.stage);
+  box(x - 32, G - 32, 65, 19, ink);
+  box(x - 30, G - 30, 61, 14, "#bf7142");
+  for (const d of [-22, 22]) {
+    box(x + d, G - 57, 4, 28, "#563d44");
+    oval(x + d, G - 10, 10, 10, ink);
+    oval(x + d, G - 10, 7, 7, "#bf7142");
+    star(x + d, G - 10, 4, gold);
+  }
+  for (let i = 0; i < 9; i++)
+    box(x - 35 + i * 8, G - 59, 8, 14, i % 2 ? "#ae3445" : cream);
+  label("Cart", x, G - 65);
+}
+function drops(w: World) {
+  for (const d of w.drops) {
+    if (d.stage !== w.stage) continue;
+    const x = d.x,
+      y = G - d.y - (d.landed ? Math.sin(w.t * 0.08 + x) * 1.4 : 0);
+    oval(x, G - d.floor - 1, 7, 1, "#1f193cb0");
+    if (d.kind === "coins") {
+      const width = 3 + Math.round(2 * Math.cos(w.t * 0.08));
+      oval(x, y, width + 1, 7, ink);
+      oval(x, y, width, 6, gold);
+      box(x - 1, y - 4, 2, 8, "#fff9b7");
+    } else {
+      const color = hues[d.item.tier];
+      box(x - 8, y - 10, 17, 17, ink);
+      box(x - 6, y - 8, 13, 13, color);
+      box(x - 4, y - 6, 9, 9, "#4a2e53");
+      if (d.item.slot === 0) {
+        for (let i = 0; i < 10; i++)
+          box(x - 5 + i, y + 2 - i, 2, 2, metalColors[material(d.item.power)]);
+        for (let i = 0; i < 5; i++) box(x - 5 + i, y - 3 + i, 2, 2, gold);
+      } else if (d.item.slot === 1) {
+        box(x - 4, y - 5, 9, 4, color);
+        box(x - 2, y - 4, 5, 7, color);
+      } else if (d.item.slot === 2) {
+        box(x - 3, y - 5, 4, 8, color);
+        box(x - 2, y, 7, 3, color);
+      } else star(x, y - 2, 4, color);
+      if (w.t % 42 < 19) star(x + 7, y - 10, 2);
+    }
+  }
+}
+function telegraph(m: World["mobs"][number]) {
+  const f = m.phase;
+  if (m.kind === 5) {
+    box(m.x, 0, 1, G - m.y - 16, "#fff6d6c9");
+    for (let i = 0; i < 5; i++)
+      box(m.x - 1, G - m.y - 30 - i * 16, 3, 1, cream);
+  }
+  if (!f || f > strikeEnd) return;
+  const x = m.target,
+    p = Math.min(1, f / warningTicks);
+  const color = f > warningTicks ? "#ff5244" : f > 38 ? "#ff9d37" : "#ffe066";
+  oval(x, G - 2, 21, 4, ink);
+  oval(x, G - 3, 18, 3, color);
+  box(x - 18, G - 30, 37, 26, f > warningTicks ? "#ff332d55" : "#ffc62d38");
+  for (const side of [-1, 1]) {
+    const a = x + side * (19 + (1 - p) * 11);
+    box(a, G - 29, 2, 29, color);
+    box(a - 3, G - 29, 8, 2, color);
+  }
+  if (f <= warningTicks) {
+    label("!", x, G - 55 - Math.abs(Math.sin(f * 0.22)) * 4, cream);
+    box(x - 16, G - 35, 32, 5, ink);
+    box(x - 15, G - 34, 30 * p, 3, color);
+  }
+  if (m.kind === 9) {
+    for (let i = -3; i <= 3; i++)
+      box(
+        x + i * 4,
+        G - 6 - Math.abs(Math.sin(f * 0.21 + i)) * p * 11,
+        3,
+        4,
+        "#854539",
+      );
+    if (f > 60 && f < 83)
+      for (let i = -2; i <= 2; i++)
+        box(
+          x + i * (f - 60),
+          G - 6 - (f - 60) * (83 - f) * 0.26,
+          4,
+          4,
+          "#e39c47",
+        );
+  }
+}
+function arrow(x: number, y: number, v: number, vy: number) {
+  c.save();
+  c.translate(Math.round(x), Math.round(y));
+  c.rotate(Math.atan2(vy, v));
+  box(-19, -2, 23, 5, ink);
+  box(-18, -1, 21, 2, "#ffe099");
+  for (let i = 0; i < 6; i++) {
+    box(i, -6 + i, 2, 13 - 2 * i, ink);
+    box(i + 1, -4 + i, 1, Math.max(1, 9 - 2 * i), cream);
+    for (const side of [-1, 1])
+      box(-20 + i, side * (5 - i) - 1, 3, 3, i < 2 ? cream : "#ff573d");
+  }
   c.restore();
 }
