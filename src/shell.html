@@ -1,0 +1,308 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"
+  />
+  <title>Mossbell • The Bellkeeper's Trail</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+    body {
+      margin: 0;
+      overflow: hidden;
+      background: #24203e;
+      color: #fff6da;
+      font:
+        900 15px/1.2 system-ui,
+        sans-serif;
+      --size: clamp(58px, min(18vw, 17vh), 92px);
+    }
+    canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      image-rendering: pixelated;
+    }
+    header,
+    footer {
+      position: fixed;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      left: max(14px, env(safe-area-inset-left));
+      right: max(14px, env(safe-area-inset-right));
+    }
+    header {
+      top: max(12px, env(safe-area-inset-top));
+    }
+    footer {
+      bottom: max(16px, env(safe-area-inset-bottom));
+    }
+    section {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    button,
+    aside,
+    article {
+      background: #262441ed;
+      border: 2px solid #423551;
+      box-shadow:
+        inset 0 0 0 2px #ffffff36,
+        0 3px #15162fc9;
+      border-radius: 15px;
+      color: inherit;
+    }
+    button {
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      font: inherit;
+      padding: 0;
+      width: 44px;
+      height: 44px;
+    }
+    svg {
+      width: 52%;
+      height: 52%;
+      fill: currentColor;
+    }
+    footer button {
+      width: var(--size);
+      height: var(--size);
+      background: #1f2344ba;
+      border-radius: 33%;
+      border-color: #191839aa;
+      box-shadow:
+        inset 0 0 0 2px #fff6,
+        0 4px #191839aa;
+    }
+    button:active,
+    .down {
+      transform: translateY(3px);
+      filter: brightness(1.35);
+      box-shadow: inset 0 0 0 2px #ffffff5c;
+    }
+    #jump,
+    #attack {
+      border-radius: 50%;
+      background: #126785ed;
+    }
+    #attack {
+      background: #ce493dec;
+      transform-origin: center;
+    }
+    aside {
+      display: flex;
+      align-items: center;
+      padding: 0 11px;
+      gap: 8px;
+      height: 44px;
+    }
+    #hp {
+      color: #ff7266;
+      font-size: 19px;
+      letter-spacing: 1px;
+      text-shadow: 0 2px #912955;
+    }
+    aside svg {
+      color: #ffcd4d;
+      width: 21px;
+    }
+    #area,
+    #hint {
+      position: fixed;
+      left: 50%;
+      transform: translateX(-50%);
+      text-align: center;
+      pointer-events: none;
+      text-shadow: 0 2px #24213d;
+      white-space: nowrap;
+    }
+    #area {
+      background: #201e3fbf;
+      border-radius: 14px;
+      padding: 5px 15px;
+      top: max(14px, env(safe-area-inset-top));
+      font-size: 15px;
+    }
+    small {
+      display: block;
+      letter-spacing: 2px;
+      font-size: 10px;
+      color: #fff7bf;
+    }
+    #hint {
+      bottom: max(19px, env(safe-area-inset-bottom));
+      font-size: 13px;
+      background: #221b36d9;
+      padding: 7px 14px;
+      border-radius: 20px;
+    }
+    @media (max-width: 730px) {
+      #area {
+        top: calc(max(12px, env(safe-area-inset-top)) + 55px);
+      }
+      #hint {
+        bottom: calc(
+          max(16px, env(safe-area-inset-bottom)) + var(--size) + 13px
+        );
+      }
+    }
+    @media (max-height: 430px) and (max-width: 730px) {
+      #area {
+        display: none;
+      }
+      #hint {
+        bottom: 10px;
+        font-size: 11px;
+        max-width: 42vw;
+        white-space: normal;
+      }
+    }
+    @media (max-width: 360px) {
+      body {
+        --size: 52px;
+      }
+      aside {
+        gap: 5px;
+        padding: 0 7px;
+      }
+      #hp {
+        font-size: 16px;
+      }
+    }
+    dialog {
+      background: none;
+      border: 0;
+      color: inherit;
+      padding: 6px;
+      max-height: 97dvh;
+      max-width: 96%;
+      touch-action: pan-y;
+    }
+    dialog::backdrop {
+      background: #19143288;
+    }
+    article {
+      text-align: center;
+      padding: 20px;
+      width: min(340px, 84vw);
+      background: #272643;
+      border-color: #ffe099;
+    }
+    h1 {
+      color: #ffcf64;
+      font: 900 34px Georgia;
+      margin: 3px 0;
+    }
+    p {
+      font-weight: 500;
+      line-height: 1.5;
+      font-size: 14px;
+      margin: 10px auto 16px;
+    }
+    article button {
+      width: 100%;
+      background: #278573;
+      margin-top: 8px;
+    }
+    #restart {
+      background: #423854;
+    }
+    [hidden] {
+      display: none;
+    }
+    @media (max-height: 415px) {
+      article {
+        width: min(490px, 84vw);
+        padding: 10px 14px;
+      }
+      h1 {
+        font-size: 25px;
+      }
+      p {
+        font-size: 13px;
+        line-height: 1.32;
+        margin: 6px 0;
+      }
+      article button {
+        height: 40px;
+      }
+    }
+    dialog * {
+      touch-action: pan-y;
+    }
+  </style>
+  <canvas aria-label="Mossbell side-scrolling adventure"></canvas>
+  <header>
+    <aside>
+      <span id="hp"></span
+      ><svg viewBox="0 0 24 24">
+        <path
+          d="M10 1h4v3q5 1 5 8v3l3 3v1H2v-1l3-3v-3q0-7 5-8zM9 20h6q-3 6-6 0"
+        /></svg
+      ><span id="bells"></span>
+    </aside>
+    <section>
+      <button id="audio" aria-label="Toggle sound">
+        <svg viewBox="0 0 24 24">
+          <path d="M10 3h11v13a4 4 0 1 1-3-4V7h-6v11a4 4 0 1 1-3-4V3z" />
+          <path id="mute" stroke="#ff725f" stroke-width="3" d="M2 2L22 22" />
+        </svg></button
+      ><button id="pause" aria-label="Pause">
+        <svg viewBox="0 0 24 24"><path d="M5 3h5v18H5zM14 3h5v18h-5z" /></svg>
+      </button>
+    </section>
+  </header>
+  <div id="area"></div>
+  <div id="hint"></div>
+  <footer>
+    <section>
+      <button id="left" aria-label="Left">
+        <svg viewBox="0 0 24 24">
+          <path d="M16 2L5 12l11 10 4-4-7-6 7-6z" />
+        </svg>
+      </button>
+      <button id="right" aria-label="Right">
+        <svg viewBox="0 0 24 24">
+          <path d="M8 2l11 10L8 22l-4-4 7-6-7-6z" />
+        </svg>
+      </button>
+    </section>
+    <section>
+      <button id="attack" aria-label="Attack">
+        <svg viewBox="0 0 24 24">
+          <path
+            d="M22 2l-1 6L11 17l2 2-2 2-3-3-4 5-3-3 5-4-3-3 2-2 2 2L16 3z"
+          />
+        </svg>
+      </button>
+      <button id="jump" aria-label="Jump">
+        <svg viewBox="0 0 24 24">
+          <path d="M2 11L12 1l10 10-4 4-3-4v11H9V11l-3 4z" />
+        </svg>
+      </button>
+    </section>
+  </footer>
+  <dialog>
+    <article>
+      <small id="score"></small>
+      <h1>Mossbell</h1>
+      <p></p>
+      <button id="resume">Resume</button><button id="restart">New run</button>
+    </article>
+  </dialog>
+  <script>
+    /*GAME*/
+  </script>
+</html>
