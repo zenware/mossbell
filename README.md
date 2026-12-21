@@ -1,8 +1,15 @@
-# Mossbell 0.8
+# Mossbell 0.9
 
 [Play The Bellkeeper’s Trail](https://zenware.github.io/mossbell/)
 
 A solo browser action RPG. Start as a Traveler in Willowbell. You can fight with a wooden stick and earn levels before training.
+
+## Install and play offline
+
+1. In an existing game, choose **Menu → Back up all + bank**. Save the JSON file to Files. Safari and the installed app have separate local saves.
+2. In Safari on iPhone, choose **Share → Add to Home Screen**, enable **Open as Web App** and tap **Add**. In Chrome on Android use the browser's install option.
+3. Launch the icon online once. Wait for **Ready for offline play**. On the empty title screen choose **Import save** and select the backup. Full backups restore all three slots and the shared bank together and can only be imported into empty storage.
+4. Open the icon to play offline. Launch online for updates. Keep a backup in case site data gets cleared.
 
 ## Finding your way
 
@@ -88,7 +95,7 @@ Three versioned localStorage slots per browser and origin. Progress saves period
 
 ## Development
 
-Use Node 24 and npm. Run `npm ci`, `npm test`, then `npm run build`. Open index.html directly or run `npm run serve` with Python 3 and visit http://localhost:8080. Commit the rebuilt index.html alongside source changes. GitHub Pages serves the root of main.
+Use Node 24 and npm. Run `npm ci`, `npm test`, then `npm run build`. Open index.html directly or run `npm run serve` with Python 3 and visit http://localhost:8080. Commit the rebuilt index.html, manifest.webmanifest and sw.js alongside source changes. The manifest embeds procedurally generated PNG icons. Installation and offline caching require HTTPS or localhost. GitHub Pages serves the root of main.
 
 Run `npm run pace` for four seeded level 1–20 playthroughs or `node pace.mjs 1` for the Ranger route alone. The script runs actual movement, combat, hit pauses, drops, spending, travel, training and death recovery at 60 ticks per simulated second without rendering. It asserts 30–60 minutes per route. These are continuous hunting runs with no menus, side quests or tower bonus. They measure a repeatable baseline, not human playtime.
 

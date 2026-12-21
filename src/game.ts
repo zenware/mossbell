@@ -262,6 +262,21 @@ function portraits(items: (Profile | null)[]) {
     if (a) node.replaceChildren(portrait(a));
   }
 }
+let offlineStatus = "";
+if ("serviceWorker" in navigator && location.protocol !== "file:") {
+  navigator.serviceWorker
+    .register("./sw.js", { updateViaCache: "none" })
+    .catch(() => console.warn("Mossbell offline setup unavailable"));
+  navigator.serviceWorker.ready
+    .then(async (registration) => {
+      const entry = new URL("index.html", registration.scope).href;
+      if (!(await caches.match(entry))) return;
+      offlineStatus = "Ready for offline play";
+      const status = document.getElementById("offline");
+      if (status) status.textContent = offlineStatus;
+    })
+    .catch(() => console.warn("Mossbell offline setup unavailable"));
+}
 function home() {
   loadBook();
   const items = saves.map((_, i) => read(i));
@@ -323,7 +338,9 @@ function home() {
       ? "Storage unavailable or unreadable. Export before closing."
       : book.slots.every((s) => s !== null)
         ? "All slots full · manage in Menu"
-        : "Saved on this device · v0.8") +
+        : "Saved on this device · v0.9") +
+    '</small><small id="offline">' +
+    offlineStatus +
     "</small>"
   );
 }
@@ -1046,13 +1063,23 @@ function menu() {
           el("hud").classList.toggle("mirror", mirror);
           show("Menu");
         }) +
-        button("Export save", download) +
+        button("Export save", () => download(p, p.name)) +
+        button(
+          "Back up all + bank",
+          () => download({ format: bookKey, ...book }, "Mossbell-backup"),
+          "",
+          !storageOK,
+        ) +
         button("Characters", () => {
           save();
           slot = -1;
           show("Home");
         }),
     ) +
+    (!matchMedia("(display-mode: standalone)").matches &&
+    navigator.maxTouchPoints > 0
+      ? "<p>On iPhone, back up first. In Safari choose Share → Add to Home Screen → Open as Web App. Launch online and use Import save on the empty title screen. The app and browser save separately.</p>"
+      : "") +
     "<p>Tap ✚ or press H to drink a potion. Healing starts five seconds after the last hit. Hold attack to swing or shoot. Hold jump for height, tap again in the air. Hold ↑ or ↓ on ropes and ladders. Press ↓ and jump to drop through a platform.</p><small>A/D move · W/S climb · Space jump · X attack · Shift evade · Q/E skills · Enter interact · Z pick up · M map · B bag · P pause</small>" +
     grid(
       button("Delete character", () => show("Delete")) +
@@ -1134,12 +1161,12 @@ function show(page: string) {
   else portraits(saves.map((_, i) => read(i)));
   main.scrollTop = scroll;
 }
-function download() {
+function download(data: unknown, name: string) {
   const link = document.createElement("a");
   link.href = URL.createObjectURL(
-    new Blob([JSON.stringify(p)], { type: "application/json" }),
+    new Blob([JSON.stringify(data)], { type: "application/json" }),
   );
-  link.download = p.name + ".json";
+  link.download = name + ".json";
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 10000);
 }
@@ -1149,8 +1176,41 @@ el("file").onchange = async (e) => {
   field.value = "";
   if (!f) return;
   try {
+    if (f.size > 262144) throw Error();
+    const raw = await f.text();
+    if (screen !== "Home") return;
+    const data = JSON.parse(raw);
+    if (data.format === bookKey) {
+      if (
+        !storageOK ||
+        localStorage.getItem(bookKey) !== snapshot ||
+        book.slots.some((s) => s !== null) ||
+        book.bank.length
+      ) {
+        alert(
+          "A full backup needs empty character slots and an empty bank. Your current saves are unchanged.",
+        );
+        return;
+      }
+      if (
+        !Array.isArray(data.slots) ||
+        data.slots.length !== 3 ||
+        !Array.isArray(data.bank) ||
+        data.bank.length > 60
+      )
+        throw Error();
+      const slots = data.slots.map((s: unknown) => {
+        if (s === null) return null;
+        if (typeof s !== "string") throw Error();
+        return JSON.stringify(parse(s));
+      });
+      const bank = data.bank.map(validateItem);
+      localStorage.setItem(bookKey, JSON.stringify({ slots, bank }));
+      show("Home");
+      return;
+    }
     if (f.size > 65536) throw Error();
-    const a = parse(await f.text());
+    const a = parse(raw);
     const i = book.slots.indexOf(null);
     if (i < 0 || screen !== "Home") return;
     start(i, a);
@@ -1200,6 +1260,24 @@ function lift(k: string) {
   held.delete(k);
   if (id === "jump") release = true;
   if (id && ![...held.values()].includes(id)) el(id).classList.remove("held");
+}
+// The D-pad and jump are separate touch targets. Safari can interpret the
+// second thumb as a pinch even when each button has touch-action: none.
+// Keep pointer capture for input and reserve browser gestures in menus.
+const controls = document.querySelector("footer")!;
+function blockZoom(e: Event) {
+  if (!screen && e.cancelable) e.preventDefault();
+}
+controls.addEventListener("touchstart", blockZoom, { passive: false });
+document.addEventListener(
+  "touchmove",
+  (e) => {
+    if (e.touches.length > 1) blockZoom(e);
+  },
+  { passive: false },
+);
+for (const type of ["gesturestart", "gesturechange"]) {
+  document.addEventListener(type, blockZoom, { passive: false });
 }
 for (const b of document.querySelectorAll<HTMLButtonElement>("footer button")) {
   b.onpointerdown = (e) => {
