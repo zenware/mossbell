@@ -1436,3 +1436,89 @@ test("specialized weapons alter actual hits, not just labels", () => {
       if (j === 3 && !k) assert.ok(1000 - m.hp >= attack(p) * 1.55);
     }
 });
+
+function wispEncounter(dx, y) {
+  const w = create();
+  setup(w, 5);
+  const m = w.mobs.find((m) => m.kind === 7);
+  w.mobs = [m];
+  w.x = m.x + dx;
+  w.y = y;
+  w.ledges = [[0, 1500, y]];
+  m.t = 74;
+  return { w, m };
+}
+
+test("wisp bolts travel at the same speed on flat, steep and vertical paths", () => {
+  for (const [dx, y] of [
+    [100, 16],
+    [-50, 94],
+    [0, 116],
+    [31, 112],
+  ]) {
+    const { w, m } = wispEncounter(dx, y);
+    tick(w, 30);
+    assert.ok(m.aim);
+    assert.equal(w.shots.length, 0);
+    tick(w, 1);
+    assert.equal(w.shots.length, 1);
+    const b = w.shots[0];
+    assert.ok(Math.abs(Math.hypot(b.v, b.vy) - 1.75) < 1e-8);
+    assert.equal(Math.sign(b.v), Math.sign(dx));
+    assert.equal(m.aim, null);
+  }
+});
+test("wisps cannot fire across floors, skip a warning or retarget mid-charge", () => {
+  for (const [dx, y] of [
+    [31, 360],
+    [5, 140],
+    [185, 20],
+    [165, 110],
+  ]) {
+    const { w, m } = wispEncounter(dx, y);
+    tick(w, 30);
+    assert.equal(m.aim, null);
+    w.y = 0;
+    w.x = m.x + 75;
+    tick(w, 1);
+    assert.equal(w.shots.length, 0);
+  }
+  const { w, m } = wispEncounter(110, 16);
+  tick(w, 1);
+  const x = m.aim.x;
+  w.x = m.x - 65;
+  tick(w, 29);
+  assert.equal(m.aim.x, x);
+  tick(w, 1);
+  assert.ok(w.shots[0].v > 0);
+});
+test("breaking wisp range or stunning it cancels the shot until the next warning", () => {
+  for (const stun of [true, false]) {
+    const { w, m } = wispEncounter(90, 0);
+    tick(w, 10);
+    assert.ok(m.aim);
+    if (stun) m.stun = 1;
+    else w.y = 360;
+    tick(w, 1);
+    assert.equal(m.aim, null);
+    w.y = 0;
+    tick(w, 21);
+    assert.equal(w.shots.length, 0);
+  }
+});
+test("Sky Warden aimed shot also has bounded speed and preserves its two side bolts", () => {
+  const w = create();
+  setup(w, 8);
+  const m = w.mobs.find((m) => m.boss);
+  w.mobs = [m];
+  w.x = m.x + 32;
+  w.y = 350;
+  m.t = 51;
+  tick(w, 1);
+  assert.equal(w.shots.length, 3);
+  assert.ok(Math.abs(Math.hypot(w.shots[0].v, w.shots[0].vy) - 2) < 1e-8);
+  assert.deepEqual(
+    w.shots.slice(1).map((b) => b.vy),
+    [1, -1],
+  );
+});

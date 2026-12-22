@@ -1,4 +1,4 @@
-# Mossbell 0.15
+# Mossbell 0.16
 
 [Play The Bellkeeper’s Trail](https://zenware.github.io/mossbell/)
 
@@ -33,6 +33,8 @@ At level 12, return to your class trainer to learn either specialization. Change
 | Ranger | Windshot bow finishers pierce and refund one arrow on hit | Siegebreaker crossbow basics briefly stun ordinary foes |
 | Mage | Sunweaver staff fireballs deal 50% more damage | Runesmith wand basics restore 6 energy on hit |
 | Rogue | Nightblade dagger finishers deal double base damage | Gale kunai pierce and travel twice as far |
+
+Wisps lock their aim for half a second. Move away from the dotted line, stun the wisp or climb out of range. A wisp cannot start or finish a shot more than 110 world units above or below its target. Bolts travel at 1.75 units per tick at every angle.
 
 ## Field Guide
 
@@ -131,6 +133,8 @@ Three versioned localStorage slots per browser and origin. Progress saves period
 ## Development
 
 Use Node 24 and npm. Run `npm ci`, `npm test`, then `npm run build`. Open index.html directly or run `npm run serve` with Python 3 and visit http://localhost:8080. Commit the rebuilt index.html, manifest.webmanifest and sw.js alongside source changes. The manifest embeds procedurally generated PNG icons. Installation and offline caching require HTTPS or localhost. GitHub Pages serves the root of main.
+
+For the optional multi-touch regression test, build the client, run `npm install --no-save --package-lock=false playwright` and `npx playwright install chromium`, then run `node controls.cjs`. Set `CHROMIUM_PATH` to use an existing Chromium executable. The test exercises both release orders, rapid action changes, lost pointer releases, slides, cancellation, focus loss and keyboard input.
 
 Run `npm run pace` for four seeded level 1–20 playthroughs or `node pace.mjs 1` for the Ranger route alone. The script runs actual movement, combat, hit pauses, drops, spending, travel, training and death recovery at 60 ticks per simulated second without rendering. It asserts 30–60 minutes per route. These are continuous hunting runs with no menus, side quests or tower bonus. They measure a repeatable baseline, not human playtime.
 

@@ -16,6 +16,8 @@ import {
   areas,
   cartX,
   warningTicks,
+  wispPeriod,
+  wispWindup,
   strikeEnd,
   beasts,
   towns,
@@ -511,10 +513,22 @@ export function draw(w: World) {
           b.path("M-12 -6L-5 -1L0 -10L6 -1L12 -6L9 5H-9Z", gold, 2);
           b.dot(0, 0, 2, 2, "#e6335b");
         });
+      if (m.aim) {
+        const b = brush(c),
+          charge = 1 - (wispPeriod - (m.t % wispPeriod)) / wispWindup;
+        const x = m.aim.x,
+          y = G - m.aim.y;
+        c.save();
+        c.setLineDash([4, 5]);
+        b.line(`M${m.x} ${G - m.y - 16}L${x} ${y}`, "#ffefb0cc", 1.6);
+        c.restore();
+        b.dot(x, y, 11, 11, "transparent", 2, 0, ink);
+        b.dot(x, y, 11, 11, "transparent", 1.2, 0, "#ffba51");
+        b.star(m.x, G - m.y - 16, 5 + charge * 8, cream, 1);
+      }
       if (
-        (m.kind === 7 || m.kind === 13 || m.kind === 1) &&
-        m.t % (m.kind === 7 ? 105 : m.kind === 13 ? 52 : 120) >=
-          (m.kind === 7 ? 105 : m.kind === 13 ? 52 : 120) - 15
+        (m.kind === 13 && m.t % 52 >= 37) ||
+        (m.kind === 1 && m.t % 120 >= 105)
       )
         star(
           m.x + m.facing * 11,

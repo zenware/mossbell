@@ -213,6 +213,7 @@ export function create(p = profile()) {
       boss,
       elite,
       storm: 0,
+      aim: null as { x: number; y: number } | null,
       flash: 0,
       stun: 0,
       respawn: 0,
@@ -1053,6 +1054,20 @@ function ambush(m: Mob, w: World) {
   if (f >= 160) m.phase = 0;
   return f > warningTicks && f <= strikeEnd;
 }
+export const wispPeriod = 105,
+  wispWindup = 30,
+  wispSpeed = 1.75;
+// Launch from the muzzle toward the target centre at a fixed total speed.
+// Scaling only the vertical component made steep shots arbitrarily fast.
+function aimedShot(
+  dx: number,
+  dy: number,
+  speed: number,
+  fire: (v: number, vy: number) => void,
+) {
+  const distance = Math.hypot(dx, dy);
+  if (distance > 0) fire((speed * dx) / distance, (speed * dy) / distance);
+}
 function enemy(w: World, m: Mob, fx: FX) {
   if (!m.hp) {
     if (!--m.respawn)
@@ -1064,6 +1079,7 @@ function enemy(w: World, m: Mob, fx: FX) {
         vy: 0,
         phase: 0,
         storm: 0,
+        aim: null,
         push: 0,
         t: 0,
         stun: 0,
@@ -1080,6 +1096,7 @@ function enemy(w: World, m: Mob, fx: FX) {
   if (m.patrol)
     m.x = Math.max(m.home - m.patrol, Math.min(m.home + m.patrol, m.x));
   if (m.stun) {
+    m.aim = null;
     m.stun--;
     return;
   }
@@ -1129,7 +1146,22 @@ function enemy(w: World, m: Mob, fx: FX) {
     }
   }
   let dangerous = true;
-  if (k === 5 || k === 9) dangerous = ambush(m, w);
+  if (k === 7) {
+    const beat = t % wispPeriod;
+    if (!m.aim && Math.abs(d) < 220)
+      m.y = m.floor + 40 + Math.sin(t * 0.06) * 23;
+    const dy = w.y + 18 - (m.y + 16);
+    if (Math.abs(dy) > 110 || Math.hypot(d, dy) > 180) m.aim = null;
+    else if (beat === wispPeriod - wispWindup) m.aim = { x: w.x, y: w.y + 18 };
+    if (m.aim) {
+      const dx = m.aim.x - m.x;
+      m.facing = Math.sign(dx) || m.facing;
+      if (beat === 0) {
+        aimedShot(dx, m.aim.y - m.y - 16, wispSpeed, fire);
+        m.aim = null;
+      }
+    }
+  } else if (k === 5 || k === 9) dangerous = ambush(m, w);
   else if (Math.abs(d) < 220) {
     switch (k) {
       case 0:
@@ -1157,15 +1189,12 @@ function enemy(w: World, m: Mob, fx: FX) {
       case 6:
         m.x += (m.home + Math.sin(t * 0.04) * 82 - m.x) * 0.12;
         break;
-      case 7:
       case 13:
         m.y = m.floor + 40 + Math.sin(t * 0.06) * 23;
-        if (t % (m.boss ? 52 : 105) === 0) {
-          fire(2 * dir, ((w.y - m.y) * 2) / Math.max(30, Math.abs(d)));
-          if (m.boss) {
-            fire(dir * 2, 1);
-            fire(dir * 2, -1);
-          }
+        if (t % 52 === 0) {
+          aimedShot(d, w.y + 2 - m.y, 2, fire);
+          fire(dir * 2, 1);
+          fire(dir * 2, -1);
         }
         break;
       case 8:

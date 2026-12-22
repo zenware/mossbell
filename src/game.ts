@@ -250,6 +250,7 @@ const fx: FX = (k, x, y, text, dir = 0, force = 1) => {
 };
 function clean() {
   held.clear();
+  padContacts.clear();
   jump = release = tap = false;
   skill = 0;
   document.querySelectorAll(".held").forEach((b) => b.classList.remove("held"));
@@ -409,7 +410,7 @@ function home() {
       ? "Storage unavailable or unreadable. Export before closing."
       : book.slots.every((s) => s !== null)
         ? "All slots full · manage in Menu"
-        : "Saved on this device · v0.15") +
+        : "Saved on this device · v0.16") +
     '</small><small id="offline">' +
     offlineStatus +
     "</small>"
@@ -1531,7 +1532,7 @@ function fieldGuide() {
     "Locks its direction just before charging.",
     "Drops on the marked spot. Move clear of the silk.",
     "Patrols a short stretch of its platform.",
-    "Aims at your current height. Change levels.",
+    "Watch the dotted line. Step away from the marked spot before the bolt fires.",
     "Leaps when you approach the chest.",
     "Tunnels to the marked spot before bursting out.",
     "Sends stone shots in both directions.",
@@ -1829,47 +1830,108 @@ function lift(k: string) {
   if (id === "jump") release = true;
   if (id && ![...held.values()].includes(id)) el(id).classList.remove("held");
 }
-// The D-pad and jump are separate touch targets. Safari can interpret the
-// second thumb as a pinch even when each button has touch-action: none.
-// Keep pointer capture for input and reserve browser gestures in menus.
+// Each finger owns just its own action. Reconcile every touch snapshot,
+// including releases outside the HUD, even when pointer capture is lost.
 const controls = document.querySelector("footer")!;
+const padContacts = new Set<string>();
+const pad = ["left", "right", "up", "down"];
 function blockZoom(e: Event) {
   if (!screen && e.cancelable) e.preventDefault();
 }
+function drift(key: string, x: number, y: number) {
+  if (!padContacts.has(key)) return;
+  const from = held.get(key);
+  const to = document.elementFromPoint(x, y)?.closest("footer button")?.id;
+  if (from === to) return;
+  if (to && pad.includes(to)) {
+    lift(key);
+    press(key, to);
+  } else if (from) {
+    // Keep a small gutter around the button so slight thumb drift is harmless.
+    const r = el(from).getBoundingClientRect();
+    if (
+      x < r.left - 10 ||
+      x > r.right + 10 ||
+      y < r.top - 10 ||
+      y > r.bottom + 10
+    )
+      lift(key);
+  }
+}
+function begin(key: string, id: string) {
+  if (screen) return;
+  if (pad.includes(id)) padContacts.add(key);
+  press(key, id);
+}
+function endContact(key: string) {
+  padContacts.delete(key);
+  lift(key);
+}
+function touches(e: TouchEvent) {
+  if (screen) return;
+  const live = new Set<string>();
+  for (const t of Array.from(e.touches)) live.add("t" + t.identifier);
+  for (const key of held.keys())
+    if (key.startsWith("t") && !live.has(key)) endContact(key);
+  for (const key of padContacts)
+    if (key.startsWith("t") && !live.has(key)) endContact(key);
+  if (e.type === "touchmove" && e.touches.length > 1) blockZoom(e);
+  for (const t of Array.from(e.changedTouches)) {
+    const key = "t" + t.identifier;
+    if (e.type === "touchstart") {
+      const b = (t.target as Element).closest<HTMLButtonElement>(
+        "footer button",
+      );
+      if (b) {
+        endContact(key);
+        begin(key, b.id);
+      }
+    } else if (e.type === "touchmove") drift(key, t.clientX, t.clientY);
+    else endContact(key);
+  }
+}
 controls.addEventListener("touchstart", blockZoom, { passive: false });
-document.addEventListener(
+for (const type of [
+  "touchstart",
   "touchmove",
-  (e) => {
-    if (e.touches.length > 1) blockZoom(e);
-  },
-  { passive: false },
-);
-for (const type of ["gesturestart", "gesturechange"]) {
+  "touchend",
+  "touchcancel",
+] as const)
+  window.addEventListener(type, touches, {
+    capture: true,
+    passive: type !== "touchmove",
+  });
+for (const type of ["gesturestart", "gesturechange"])
   document.addEventListener(type, blockZoom, { passive: false });
-}
-for (const b of document.querySelectorAll<HTMLButtonElement>("footer button")) {
-  b.onpointerdown = (e) => {
-    e.preventDefault();
-    b.setPointerCapture(e.pointerId);
-    press(String(e.pointerId), b.id);
-  };
-  b.onpointerup =
-    b.onpointercancel =
-    b.onlostpointercapture =
-      (e) => lift(String(e.pointerId));
-  b.onpointermove = (e) => {
-    const k = String(e.pointerId),
-      from = held.get(k),
-      to = document
-        .elementFromPoint(e.clientX, e.clientY)
-        ?.closest("button")?.id;
-    const pad = ["left", "right", "up", "down"];
-    if (from && to && from !== to && pad.includes(from) && pad.includes(to)) {
-      lift(k);
-      press(k, to);
-    }
-  };
-}
+
+// Use one event family per contact. Mouse, pen and pointer-only browsers
+// still get captured drags and window-level release handling.
+const nativeTouch = "ontouchstart" in window;
+controls.onpointerdown = (e) => {
+  if (e.pointerType === "touch" && nativeTouch) return;
+  const b = (e.target as Element).closest<HTMLButtonElement>("footer button");
+  if (!b) return;
+  e.preventDefault();
+  const key = "p" + e.pointerId;
+  endContact(key);
+  b.setPointerCapture(e.pointerId);
+  begin(key, b.id);
+};
+for (const type of [
+  "pointerup",
+  "pointercancel",
+  "lostpointercapture",
+] as const)
+  window.addEventListener(type, (e) => endContact("p" + e.pointerId), true);
+window.addEventListener(
+  "pointermove",
+  (e) => {
+    const key = "p" + e.pointerId;
+    if (!e.buttons) endContact(key);
+    else drift(key, e.clientX, e.clientY);
+  },
+  true,
+);
 const keys: Record<string, string> = {
   KeyA: "left",
   ArrowLeft: "left",
@@ -1910,7 +1972,10 @@ window.onkeydown = (e) => {
 };
 window.onkeyup = (e) => lift(e.code);
 window.onblur = clean;
-window.onpagehide = save;
+window.onpagehide = () => {
+  clean();
+  save();
+};
 window.addEventListener(
   "touchend",
   () => {
