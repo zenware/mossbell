@@ -23,6 +23,9 @@ export function vista(
   extra: number,
   mid: boolean,
 ) {
+  const logicalHeight = c.canvas.height / c.getTransform().d;
+  c.lineCap = "round";
+  c.lineJoin = "round";
   const [sky, haze, rock, tint] = colors[id];
   let state = 111 + id * 789;
   function r(max: number) {
@@ -39,10 +42,25 @@ export function vista(
     c.fillRect(x, y, a, b);
   }
   function dot(x: number, y: number, a: number, b: number, col: string) {
-    c.fillStyle = col;
+    if (a > 9 && b > 6 && col.length === 7) {
+      const wash = c.createLinearGradient(x, y - b, x, y + b);
+      wash.addColorStop(0, col);
+      wash.addColorStop(0.65, col);
+      wash.addColorStop(1, col + "c0");
+      c.fillStyle = wash;
+    } else c.fillStyle = col;
     c.beginPath();
     c.ellipse(x, y, a, b, 0, 0, Math.PI * 2);
     c.fill();
+    if (mid && a > 6 && b > 4 && col.length === 7) {
+      c.lineWidth = 1;
+      c.strokeStyle = "#431b4340";
+      c.stroke();
+      c.beginPath();
+      c.ellipse(x, y, a * 0.88, b * 0.87, 0, 3.65, 4.6);
+      c.strokeStyle = "#ffefbc55";
+      c.stroke();
+    }
   }
   function poly(col: string, ...pts: number[]) {
     c.fillStyle = col;
@@ -50,6 +68,11 @@ export function vista(
     for (let i = 0; i < pts.length; i += 2) c.lineTo(pts[i], pts[i + 1]);
     c.closePath();
     c.fill();
+    if (mid && col.length === 7) {
+      c.lineWidth = 1.1;
+      c.strokeStyle = "#37183574";
+      c.stroke();
+    }
   }
   function line(
     x: number,
@@ -218,7 +241,7 @@ export function vista(
     gradient.addColorStop(0.88, haze);
     gradient.addColorStop(1, rock);
     c.fillStyle = gradient;
-    c.fillRect(0, 0, w, c.canvas.height);
+    c.fillRect(0, 0, w, logicalHeight);
     glow(162, g * 0.31, 85, cream);
     dot(162, g * 0.31, 21, 21, cream);
     if (night) for (let i = 0; i < 145; i++) dot(r(w), r(g), 0.9, 0.9, cream);
@@ -251,7 +274,7 @@ export function vista(
   // Ground-relative coordinates keep the skyline aligned across aspect ratios.
   c.translate(0, g);
   g = 0;
-  const roof = -c.canvas.height + Math.floor((c.canvas.height - extra) * 0.32);
+  const roof = -logicalHeight + Math.floor((logicalHeight - extra) * 0.32);
   function grove(x: number) {
     line(x, 0, x + 8, roof, wood, 55);
     for (let i = 0; i < 9; i++)
@@ -820,7 +843,7 @@ export function vista(
   }
   if ([6, 29, 30, 31, 34].includes(id)) {
     for (let x = 0; x < w; x += 17) {
-      const v = -Math.floor((c.canvas.height - extra) * 0.68) + r(31);
+      const v = -Math.floor((logicalHeight - extra) * 0.68) + r(31);
       poly(dark, x - 17, roof, x + 23, roof, x + 21, v, x, v + r(27));
       if (id === 6 || id === 29)
         poly(tint, x, v, x + 12, v - 12, x + 4, v + 39);

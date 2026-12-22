@@ -1,3 +1,4 @@
+import { emblem } from "./costume.ts";
 import { illustrate } from "./creatures.ts";
 import { layout } from "./layout.ts";
 import { pattern, rewards } from "./wardrobe.ts";
@@ -252,6 +253,11 @@ main.onclick = (e) => {
 function row(s: string) {
   return '<div class="row">' + s + "</div>";
 }
+const artItems: Item[] = [];
+function gearIcon(it: Item) {
+  artItems.push(it);
+  return '<canvas class="gear-icon" aria-hidden="true" width="112" height="112"></canvas>';
+}
 function tile(s: string) {
   return '<div class="tile">' + s + "</div>";
 }
@@ -340,7 +346,7 @@ function home() {
       ? "Storage unavailable or unreadable. Export before closing."
       : book.slots.every((s) => s !== null)
         ? "All slots full · manage in Menu"
-        : "Saved on this device · v0.11") +
+        : "Saved on this device · v0.12") +
     '</small><small id="offline">' +
     offlineStatus +
     "</small>"
@@ -836,7 +842,8 @@ function bag() {
               if (it.slot !== k) return "";
               const on = p.gear[k] === i;
               return tile(
-                '<span style="color:' +
+                gearIcon(it) +
+                  '<span style="color:' +
                   hues[it.tier] +
                   '">' +
                   itemName(it) +
@@ -884,7 +891,8 @@ function bank() {
   function line(it: Item, i: number, deposit: boolean) {
     if (deposit && p.gear.includes(i)) return "";
     return tile(
-      '<span style="color:' +
+      gearIcon(it) +
+        '<span style="color:' +
         hues[it.tier] +
         '">' +
         itemName(it) +
@@ -953,7 +961,8 @@ function shop() {
       .map((it) => {
         const price = value(it) * 2;
         return tile(
-          '<span style="color:' +
+          gearIcon(it) +
+            '<span style="color:' +
             hues[it.tier] +
             '">' +
             itemName(it) +
@@ -1146,6 +1155,7 @@ function show(page: string) {
   el("hud").hidden = true;
   el("shade").hidden = false;
   actions.length = 0;
+  artItems.length = 0;
   main.className = page === "Home" ? "home" : page === "Map" ? "map" : "";
   const nav =
     "<nav>" +
@@ -1215,6 +1225,12 @@ function show(page: string) {
         g.scale(2.5, 2.5);
         illustrate(g, k, k === 13 ? 3.8 : 0.8);
       });
+  main.querySelectorAll<HTMLCanvasElement>(".gear-icon").forEach((node, i) => {
+    const g = node.getContext("2d")!;
+    g.translate(56, 56);
+    g.scale(1.55, 1.55);
+    emblem(g, artItems[i]);
+  });
   if (page !== "Home") portraits([page === "Create" ? draft : p]);
   else portraits(saves.map((_, i) => read(i)));
   main.scrollTop = scroll;

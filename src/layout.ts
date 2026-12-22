@@ -1,4 +1,4 @@
-import { end, edges, tower, schoolStart, levels } from "./regions.ts";
+import { end, edges, tower, schoolStart } from "./regions.ts";
 
 // Left edge, width, elevation, optional climb position. The sign of the
 // position selects a rope (negative) or ladder (positive). Coordinates are
@@ -88,13 +88,12 @@ export function layout(stage: number, inside = false) {
       ledges.push([x - 42, x + 44, 86]);
       climbs.push({ x, top: 86, base: 0, rope: false });
     }
-  const clouds =
-    levels[stage] > 0
-      ? [
-          [606, 756, 282],
-          [815, 920, 328 + (stage % 3) * 10],
-          [990, 1110, 298],
-        ]
-      : [];
+  const clouds = [1, 8, 35].includes(stage)
+    ? [
+        [606, 756, 282],
+        [815, 920, 328 + (stage % 3) * 10],
+        [990, 1110, 298],
+      ]
+    : [];
   return { ledges, climbs, clouds, canopy: !!ascents[stage] };
 }

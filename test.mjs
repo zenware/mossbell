@@ -128,9 +128,18 @@ test("trails are bidirectional, cover 12 species and 2 bosses, and reject locked
   assert.equal(seen.size, areas.length);
   assert.equal(found.size, beasts.length);
 });
-test("quests only pay once and cloud boots unlock a hidden route in every wilderness", () => {
-  for (let stage = 1; stage < areas.length; stage++) {
-    if (levels[stage] <= 0) continue;
+test("cloud routes and treasure are restricted to three locations", () => {
+  for (let stage = 0; stage < areas.length; stage++) {
+    if (![1, 8, 35].includes(stage)) {
+      const w = create();
+      setup(w, stage);
+      assert.equal(w.clouds.length, 0);
+      w.x = 1050;
+      w.y = 300;
+      tick(w, 1);
+      assert.equal(w.p.secrets, 0);
+      continue;
+    }
     const p = profile();
     const w = create(p);
     w.x = 375;

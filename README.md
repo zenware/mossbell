@@ -1,4 +1,4 @@
-# Mossbell 0.11
+# Mossbell 0.12
 
 [Play The Bellkeeper’s Trail](https://zenware.github.io/mossbell/)
 
@@ -13,7 +13,7 @@ A solo browser action RPG. Start as a Traveler in Willowbell. You can fight with
 
 ## Field Guide
 
-Open **Menu → Field Guide** for all 12 creatures and both bosses, plus notes on how to read their attacks. The illustrations use the same drawing functions as combat. Enemies have smooth outlines and shaded curves. Heroes and some scenery still use the earlier sprite style.
+Open **Menu → Field Guide** for all 12 creatures and both bosses, plus notes on how to read their attacks. The illustrations use the same drawing functions as combat. Heroes, villagers, gear and scenery share the creatures’ smooth outlines and shaded curves.
 
 ## Finding your way
 
@@ -49,7 +49,7 @@ Health, energy and experience run from top to bottom. Skills use 12, 20 or 35 en
 
 - Knight charges, stuns and hits groups. Ranger fires from range and backflips. Mage blinks and freezes. Rogue moves quickly and can ambush foes.
 - Find the local quest giver in each town. Accept the hunt, defeat the named animals on the specified trail and return for your reward. Check Quests for progress.
-- The first town’s Cloud boots grant an extra jump. Look for gold sparks above the middle of each trail. Explore high places to discover the hidden Belltower. Only that map contains collectible bells.
+- The first town’s Cloud boots grant an extra jump. Look for gold sparks marking cloud paths on three trails. Explore high places to discover the hidden Belltower. Only that map contains collectible bells.
 - Any class can find any weapon. Sticks, simple swords, axes and clubs work for everyone. Check Bag for level requirements, material and rarity.
 - Outfitting shops sell starter equipment. Each training town stocks only its own specialty weapons and class clothing alongside general supplies and potions. Monsters can drop stronger equipment with perks. On the trails immediately outside a training town, its class accounts for 47.2% of hand gear rolls. Other classes remain possible. The 36% everyday weapon share stays constant.
 - Step out of the marked area while a spider winds up or a sprout tunnels. Their target stays fixed.
@@ -110,6 +110,7 @@ Run `npm run pace` for four seeded level 1–20 playthroughs or `node pace.mjs 1
 - src/profile.ts holds character progression, seeded loot and save validation.
 - src/layout.ts defines ledges, rooftop routes, climbs and ascents for each saved area ID. The simulation and map preview use the same geometry.
 - src/scenery.ts paints the area palettes and layered landmarks from the concept sheets at runtime. No image files are required.
+- src/brush.ts provides shared drawing primitives. src/costume.ts draws characters and equipment for both gameplay and menus. src/landscape.ts paints platforms, buildings, carts, gates and climbs.
 - src/art.ts draws the scene on Canvas 2D at up to 3× logical resolution, capped at 2.3 million pixels.
 - src/creatures.ts constructs all 14 enemies from curves, gradients and joint transforms. It draws only the poses needed on screen and caches up to 16 per species until the area changes. No sprite sheets ship to the browser.
 - src/wardrobe.ts contains stable design IDs, dyes, class restrictions and stat choices.

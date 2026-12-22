@@ -444,7 +444,7 @@ export function gain(w: World, n: number, fx: FX) {
 }
 export function secret(w: World) {
   return (
-    w.level > 0 &&
+    w.clouds.length > 0 &&
     w.y >= 298 &&
     w.y < 338 &&
     Math.abs(w.x - 1050) < 26 &&
