@@ -1019,7 +1019,7 @@ function supplies() {
     " · Shot 1 / Volley 3 / Rain 5</p>" +
     grid(
       button(
-        "Potion ×" + p.potions + " · 40% HP",
+        "Potion ×" + p.potions + " · 40% HP · +30% XP for 50 kills",
         () => {
           drink(w, fx);
           show("Bag");
@@ -1254,7 +1254,12 @@ function shop() {
       "<p>Restore 40% HP · Carrying " +
       p.potions +
       "</p>" +
-      buy("Health potion", 8, () => p.potions++, p.potions >= 999)
+      buy(
+        "Health potion · +30% XP for 50 kills",
+        8,
+        () => p.potions++,
+        p.potions >= 999,
+      )
     );
   if (npc.role === "Food")
     return (
@@ -1479,9 +1484,13 @@ function journal() {
             "<br>" +
             pattern(rewards[i])[1] +
             " · " +
-            ["extra jump", "life steal", "swift", "double gold", "life steal"][
-              i
-            ] +
+            [
+              "double jump at Lv 3",
+              "life steal",
+              "swift",
+              "double gold",
+              "life steal",
+            ][i] +
             "</small></span>" +
             (done
               ? "Done"
@@ -1617,7 +1626,7 @@ function menu() {
       ? "<p>On iPhone, back up first. In Safari choose Share → Add to Home Screen → Open as Web App. Launch online and use Import save on the empty title screen. The app and browser save separately.</p>"
       : "") +
     "<p>Chain three basic attacks within a second of each other for a stronger finisher. A gold attack button means the finisher is ready. Taking damage interrupts the chain. Look for crowned elites, smash crates on high ledges and visit armorers to craft sets. On tall trails, approach a class marker on the ground and interact for a shortcut.</p>" +
-    "<p>Tap ✚ or press H to drink a potion. Healing starts five seconds after the last hit. Hold attack to swing or shoot. Hold jump for height, tap again in the air. Hold ↑ or ↓ on ropes and ladders. Press ↓ and jump to drop through a platform.</p><small>A/D move · W/S climb · Space jump · X attack · Shift evade · Q/E skills · Enter interact · Z pick up · M map · B bag · P pause</small>" +
+    "<p>Defeat another monster within 5 seconds at 75% HP or higher for ★ up to +25% XP based on attack from stats and gear. Tap ✚ or press H to drink a potion. Healing starts five seconds after the last hit. Hold attack to swing or shoot. Hold jump for height. Double jump at Lv 5 (Lv 3 with Cloud boots), triple jump at Lv 20. Hold ↑ or ↓ on ropes and ladders. Press ↓ and jump to drop through a platform.</p><small>A/D move · W/S climb · Space jump · X attack · Shift evade · Q/E skills · Enter interact · Z pick up · M map · B bag · P pause</small>" +
     grid(
       button("Delete character", () => show("Delete")) +
         button("View roads", () => show("Map"), "green"),
@@ -2003,6 +2012,7 @@ function hud() {
     w.inside,
     w.chain,
     p.potions,
+    p.boostedKills,
     p.arrows,
     Math.ceil(p.rest / 60),
     p.chimes,
@@ -2062,6 +2072,8 @@ function hud() {
         : w.level
           ? " · Lv " + w.level
           : "");
+    if (p.boostedKills && p.level < 20)
+      el("location").textContent += " · XP+ " + p.boostedKills;
     el("context").hidden = !context();
     const g = atGate(w);
     el("context").textContent =

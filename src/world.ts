@@ -38,6 +38,7 @@ import {
   add,
   maxHP,
   attack,
+  bonusAttack,
   xp,
   itemName,
   trainingLevel,
@@ -168,6 +169,10 @@ const roosts:Record<number,[number,number][]>={
   33:[[4,7]],34:[[10,3],[10,5]],35:[[10,7]]
 }
 const coyoteTicks = 6; // 100 ms after stepping off a ledge at 60 Hz.
+function airJumps(p: Profile) {
+  if (p.level >= 20) return 2;
+  return p.level >= 5 || (p.level >= 3 && perk(p, 0)) ? 1 : 0;
+}
 export function create(p = profile()) {
   const stage = p.stage,
     level = levels[stage];
@@ -270,7 +275,8 @@ export function create(p = profile()) {
     combo: 0,
     energy: 100,
     ground: true,
-    jumps: 1,
+    jumps: airJumps(p),
+    lastKill: -Infinity,
     coyote: coyoteTicks,
     buffer: 0,
     immune: 0,
@@ -699,8 +705,6 @@ export function summit(w: World) {
 export function ring(w: World, fx: FX = () => {}) {
   if (!summit(w) || w.bells.filter((b) => b.taken).length < 6) return false;
   w.p.rang = true;
-  for (let i = 0; i < 12; i++)
-    drop(w, 240 + i * 14, 710 + i * 6, { kind: "coins", amount: 20 });
   drop(w, 355, 720, { kind: "gear", item: loot(w.p, 14, true) });
   fx("nova", w.x, w.y + 42, "Dawn chorus! Permanent +20% XP");
   return true;
@@ -708,6 +712,7 @@ export function ring(w: World, fx: FX = () => {}) {
 export function drink(w: World, fx: FX = () => {}) {
   if (!w.hp || w.hp >= maxHP(w.p) || !w.p.potions) return false;
   w.p.potions--;
+  if (w.p.level < 20) w.p.boostedKills = 50;
   const n = Math.min(Math.ceil(maxHP(w.p) * 0.4), maxHP(w.p) - w.hp);
   w.hp += n;
   fx("bell", w.x, w.y + 38, "+" + n + " HP");
@@ -778,7 +783,11 @@ function hit(
     (finisher ? 1.6 : 1) *
     (arm === "club" ? 4 : arm === "axe" || arm === "crossbow" ? 3 : 2);
 
-  if (perk(p, 1)) w.hp = Math.min(maxHP(p), w.hp + Math.ceil(amount * 0.06));
+  if (perk(p, 1))
+    w.hp = Math.min(
+      maxHP(p),
+      w.hp + Math.ceil(Math.min(amount, maxHP(p) / 2) * 0.06),
+    );
   const weight = finisher
     ? 4
     : crit
@@ -800,7 +809,7 @@ function hit(
     weight,
   );
   if (m.hp) return;
-  m.respawn = m.boss ? 1800 : 540;
+  m.respawn = m.boss ? 1800 : 390;
   p.kills++;
   towns.forEach((t, i) => {
     if (
@@ -821,16 +830,29 @@ function hit(
   if (m.boss) p.bosses |= 1 << (m.kind - 12);
   const coins =
     (w.level + 3) * (m.boss ? 10 : m.elite ? 3 : 1) * (perk(p, 3) ? 2 : 1);
-  drop(w, m.x, m.y, { kind: "material", id: harvest(m.kind, w.stage) });
-  drop(w, m.x - 23, m.y, { kind: "coins", amount: coins });
+  const guaranteed = m.boss || m.elite;
+  if (guaranteed || random(p) < 0.4)
+    drop(w, m.x, m.y, { kind: "material", id: harvest(m.kind, w.stage) });
+  if (guaranteed || random(p) < 0.32)
+    drop(w, m.x - 23, m.y, { kind: "coins", amount: coins });
+  const streak = w.t - w.lastKill <= 300 && w.hp * 4 >= maxHP(p) * 3;
+  w.lastKill = w.t;
+  const chainBonus = streak
+    ? Math.min(0.25, bonusAttack(p) / (12 * p.level))
+    : 0;
+  const potionBonus = p.boostedKills ? 0.3 : 0;
+  if (p.boostedKills) p.boostedKills--;
   const reward = Math.round(
-    (12 + w.level * 5) * (m.boss ? 6 : m.elite ? 2 : 1) * (p.rang ? 1.2 : 1),
+    (12 + w.level * 5) *
+      (m.boss ? 6 : m.elite ? 2 : 1) *
+      (p.rang ? 1.2 : 1) *
+      (1 + chainBonus + potionBonus),
   );
-  fx("poof", m.x, m.y + 49, "+" + reward + " XP");
-  if (m.boss || m.elite || random(p) < 0.43)
+  fx("poof", m.x, m.y + 49, "+" + reward + (chainBonus ? " XP ★" : " XP"));
+  if (guaranteed || random(p) < 0.12)
     drop(w, m.x + 23, m.y, {
       kind: "gear",
-      item: loot(p, w.level, m.boss || m.elite, m.kind, w.stage),
+      item: loot(p, w.level, guaranteed, m.kind, w.stage),
     });
   gain(w, reward, fx);
 }
@@ -1248,11 +1270,17 @@ function smash(w: World, fx: FX) {
   if (!box || box.open) return;
   box.open = true;
   w.p.crates = mark(w.p.crates, w.stage);
-  drop(w, box.x, box.y, { kind: "coins", amount: 12 + w.level * 3 });
-  drop(w, box.x + 23, box.y, {
-    kind: "gear",
-    item: loot(w.p, w.level, true, -1, w.stage),
-  });
+  if (random(w.p) >= 0.7) {
+    fx("poof", box.x, box.y + 14, "Empty");
+    return;
+  }
+  if (random(w.p) < 0.5)
+    drop(w, box.x, box.y, { kind: "coins", amount: 12 + w.level * 3 });
+  else
+    drop(w, box.x + 23, box.y, {
+      kind: "gear",
+      item: loot(w.p, w.level, true, -1, w.stage),
+    });
   fx("poof", box.x, box.y + 14, "Cache!");
 }
 export const technique = [
@@ -1325,7 +1353,7 @@ function rideShortcut(w: World, fx: FX) {
     w.landing = 9;
     w.ground = true;
     w.coyote = coyoteTicks;
-    w.jumps = perk(w.p, 0) ? 2 : 1;
+    w.jumps = airJumps(w.p);
     a.tick = 0;
     a.active = false;
     fx("land", w.x, w.y + 2);
@@ -1444,7 +1472,7 @@ export function step(w: World, i: Input, fx: FX = () => {}) {
           w.y = y;
           w.ground = true;
           w.coyote = coyoteTicks;
-          w.jumps = perk(p, 0) ? 2 : 1;
+          w.jumps = airJumps(p);
         }
       }
       w.y += w.vy;
@@ -1460,7 +1488,6 @@ export function step(w: World, i: Input, fx: FX = () => {}) {
     if (!b.taken && Math.abs(b.x - w.x) < 20 && Math.abs(b.y - w.y - 15) < 24) {
       b.taken = true;
       p.chimes |= 1 << k;
-      drop(w, b.x, b.y - 19, { kind: "coins", amount: 5 });
       w.hp = Math.min(maxHP(p), w.hp + 22);
       fx("bell", b.x, b.y, "Bell!");
       gain(w, 12 + w.level * 2, fx);

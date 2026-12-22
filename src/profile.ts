@@ -64,7 +64,12 @@ export const stats = [
   "Dexterity",
   "Intelligence",
 ];
-export const perks = ["Extra jump", "Life steal", "Swift", "Double gold"];
+export const perks = [
+  "Double jump at Lv 3",
+  "Life steal",
+  "Swift",
+  "Double gold",
+];
 
 export const hues = ["#d6e2ee", "#6aeab1", "#7accff", "#f1acff"];
 // Hand gear is identified independently of the character carrying it.
@@ -433,6 +438,7 @@ export function profile(name = "Pip", job = traveler) {
     xp: 0,
     coins: 15,
     potions: 3,
+    boostedKills: 0,
     arrows: 120,
     masteries: [-1, -1, -1, -1],
     materials: materials.map(() => 0),
@@ -592,10 +598,11 @@ export function statHints(p: Profile) {
   ];
 }
 export function attack(p: Profile) {
+  return 7 + p.level * 2 + bonusAttack(p);
+}
+export function bonusAttack(p: Profile) {
   const [str, dex, int] = weights[p.job];
   return (
-    7 +
-    p.level * 2 +
     Math.floor(str * stat(p, 0) + dex * stat(p, 4) + int * stat(p, 5)) +
     power(p, 0) * 2
   );
@@ -742,6 +749,7 @@ export function parse(raw: string): Profile {
   }
   for (const [key, max] of [
     ["arrows", 1e12],
+    ["boostedKills", 50],
     ["relay", relay.length],
     ["referral", 3],
     ["letters", 15],

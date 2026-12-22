@@ -21,13 +21,15 @@ import {
   pickup,
   fletch,
   rescue,
+  drink,
 } from "./src/world.ts";
 import assert from "node:assert/strict";
-function play(job, seed = 51) {
+function play(job, mode = "equipped", seed = 51) {
   const p = profile("Pace");
   p.seed = seed;
   const w = create(p);
   let deaths = 0,
+    used = 0,
     dir = 1,
     frames = 0,
     trained = 0;
@@ -67,8 +69,19 @@ function play(job, seed = 51) {
       deaths++;
       continue;
     }
+    if (mode === "supplied") {
+      if (!w.level && !w.inside && p.potions < 60) {
+        const count = Math.min(60 - p.potions, Math.floor(p.coins / 8));
+        p.coins -= count * 8;
+        p.potions += count;
+      }
+      if ((!p.boostedKills || w.hp <= maxHP(p) * 0.6) && drink(w)) used++;
+    }
     if (points(p, false)) {
-      p.stats[[0, 4, 5, 4][p.job] ?? 4] += 2;
+      if (mode === "generalist") {
+        p.stats[0]++;
+        p.stats[5]++;
+      } else p.stats[[0, 4, 5, 4][p.job] ?? 4] += 2;
       p.stats[1]++;
       if (p.job !== 4) p.skills[p.skills[1] < 10 ? 1 : 2]++;
     }
@@ -119,6 +132,7 @@ function play(job, seed = 51) {
         const it = p.bag[i],
           old = p.bag[p.gear[it.slot]];
         if (
+          mode !== "generalist" &&
           usable(p, it) &&
           (!old || it.power > old.power || (it.perk === 1 && old.perk !== 1))
         )
@@ -134,15 +148,31 @@ function play(job, seed = 51) {
     level: p.level,
     kills: p.kills,
     deaths,
+    used,
     trainingSeconds: Math.round(trained / 60),
   };
 }
-for (const job of process.argv.length > 2
-  ? process.argv.slice(2).map(Number)
-  : [0, 1, 2, 3]) {
-  const result = play(job);
-  console.log(result);
-  assert.equal(result.level, 20);
-  assert.ok(result.minutes >= 30 && result.minutes <= 60);
-  assert.ok(result.trainingSeconds > 0);
+const compare = process.argv.includes("--compare");
+const ids = process.argv
+  .slice(2)
+  .filter((arg) => arg !== "--compare")
+  .map(Number);
+for (const job of ids.length ? ids : [0, 1, 2, 3]) {
+  let previous = Infinity;
+  for (const mode of compare
+    ? ["generalist", "equipped", "supplied"]
+    : ["equipped"]) {
+    const result = play(job, mode);
+    console.log({ mode, ...result });
+    assert.equal(result.level, 20);
+    if (mode === "equipped")
+      assert.ok(result.minutes >= 30 && result.minutes <= 60);
+    if (mode === "supplied") assert.ok(result.used > 3);
+    assert.ok(
+      result.minutes < previous * 0.95,
+      mode + " should save at least 5%",
+    );
+    previous = result.minutes;
+    assert.ok(result.trainingSeconds > 0);
+  }
 }

@@ -17,7 +17,7 @@ Chain three basic attacks less than 65 simulation ticks apart. The attack button
 
 On level 4+ trails, look for a crowned elite. It has double health and drops at least tier 2 gear, triple gold and double experience. Both bosses gain new attacks at half health. Jump over the Cap King’s marked spore bed and step between the Sky Warden’s three lightning lanes.
 
-Each of the 30 hunting maps has a high crate with a one-time gear and gold reward per character. Break it with an attack and pick up the drops before reloading. On eleven tall trails, use the class marker at ground level for a shortcut. Knights break a seal to launch upward, Rangers spend one arrow to lower a climbable rope, Mages ride a rune and Rogues kick between walls. All original climbs remain open to Travelers.
+Each of the 30 hunting maps has a high crate you can break once per character. It has a 35% chance of rare or better gear, a 35% chance of gold and a 30% chance of being empty. Break it with an attack and pick up the drops before reloading. On eleven tall trails, use the class marker at ground level for a shortcut. Knights break a seal to launch upward, Rangers spend one arrow to lower a climbable rope, Mages ride a rune and Rogues kick between walls. All original climbs remain open to Travelers.
 
 Outdoor light changes over twelve minutes of active play. The cycle continues across gates and restarts at midday when you load a character.
 
@@ -58,7 +58,7 @@ The Belltower stays off the atlas even after discovery. Its exit takes you back 
 
 Training opens at level 3. Four towns along the roads have trainers. Explore buildings and talk to the people inside. You can decline training or switch classes for free later. Switching refunds skill ranks and removes incompatible weapons from active use. You keep the items.
 
-Travel preserves your health. Five seconds after dealing or taking damage, you start recovering 2.5% of maximum health every half second, rounded up. Potions restore 40% immediately. New characters start with three, and potion sellers stock more for 8 GP. Regional food stalls sell meals for 4 GP that restore 25% HP. A road cart charges 500 GP per trip between towns you’ve already visited. Walking is free.
+Travel preserves your health. Five seconds after dealing or taking damage, you start recovering 2.5% of maximum health every half second, rounded up. Potions restore 40% immediately and grant +30% monster XP for the next 50 kills. Drinking again refreshes the count. XP+ shows the kills remaining. New characters start with three, and potion sellers stock more for 8 GP. Regional food stalls sell meals for 4 GP that restore 25% HP. A road cart charges 500 GP per trip between towns you’ve already visited. Walking is free.
 
 ## Playing
 
@@ -80,11 +80,11 @@ Health, energy and experience run from top to bottom. Skills use 12, 20 or 35 en
 
 - Knight charges, stuns and hits groups. Ranger fires from range and backflips. Mage blinks and freezes. Rogue moves quickly and can ambush foes.
 - Find the local quest giver in each town. Accept the hunt, defeat the named animals on the specified trail and return for your reward. Check Quests for progress.
-- The first town’s Cloud boots grant an extra jump. Look for gold sparks marking cloud paths on three trails. Explore high places to discover the hidden Belltower. Only that map contains collectible bells.
+- Double jump unlocks at level 5, or level 3 while wearing Cloud Boots or other gear with that perk. Triple jump unlocks at level 20 for everyone. Look for gold sparks marking cloud paths on three trails. Explore high places to discover the hidden Belltower. Only that map contains collectible bells. Collecting bells restores health and grants XP. Ringing the summit bell grants gear and Dawn chorus. Neither drops coins.
 - Any class can find any weapon. Sticks, simple swords, axes and clubs work for everyone. Check Bag for level requirements, material and rarity.
 - Weapons and armor have separate vendors. Each training town stocks only its own specialty weapons and class clothing alongside general equipment. Monsters can drop stronger equipment with perks. On the trails immediately outside a training town, its class accounts for 47.2% of hand gear rolls. Other classes remain possible. The 36% everyday weapon share stays constant.
 - Step out of the marked area while a spider winds up or a sprout tunnels. Their target stays fixed.
-- Coins, creature materials and gear need to land before pickup. A full bag leaves gear on the ground. Loose drops stay when you backtrack, but disappear on reload or character change.
+- Ordinary monsters roll independently for materials (40%), coins (32%) and gear (12%). About 36% leave nothing. Elites and bosses always drop all three. Coins, creature materials and gear need to land before pickup. A full bag leaves gear on the ground. Loose drops stay when you backtrack, but disappear on reload or character change.
 - Defeat the Cap King and Sky Warden and collect the royal reward. The world stays open afterward.
 
 ## Equipment
@@ -111,6 +111,8 @@ Two-handed weapons put the off-hand item back in your bag. An empty main hand us
 
 ## Building a character
 
+For a ★ kill, defeat another monster on the same trail within five seconds while at or above 75% health. Each point of attack from attributes and equipment contributes to the XP bonus. It reaches +25% at three bonus attack points per character level and adds to the potion bonus. Life steal heals 6% of damage per hit, capped at 3% of maximum HP before rounding up. Non-boss enemies respawn after 6.5 seconds.
+
 Earn three attribute points and one skill rank per level up to level 20. Build shows the current class’s bonuses and lets you reset for free. Skill ranks accumulate before training.
 
 | Attribute | Effect |
@@ -132,11 +134,11 @@ Three versioned localStorage slots per browser and origin. Progress saves period
 
 ## Development
 
-Use Node 24 and npm. Run `npm ci`, `npm test`, then `npm run build`. Open index.html directly or run `npm run serve` with Python 3 and visit http://localhost:8080. Commit the rebuilt index.html, manifest.webmanifest and sw.js alongside source changes. The manifest embeds procedurally generated PNG icons. Installation and offline caching require HTTPS or localhost. GitHub Pages serves the root of main.
+Run `devenv shell` to load Node 24, install npm dependencies and provide Python 3. Run `npm test`, then `npm run build`. Open index.html directly or run `npm run serve` with Python 3 and visit http://localhost:8080. Commit the rebuilt index.html, manifest.webmanifest and sw.js alongside source changes. The manifest embeds procedurally generated PNG icons. Installation and offline caching require HTTPS or localhost. GitHub Pages serves the root of main.
 
 For the optional multi-touch regression test, build the client, run `npm install --no-save --package-lock=false playwright` and `npx playwright install chromium`, then run `node controls.cjs`. Set `CHROMIUM_PATH` to use an existing Chromium executable. The test exercises both release orders, rapid action changes, lost pointer releases, slides, cancellation, focus loss and keyboard input.
 
-Run `npm run pace` for four seeded level 1–20 playthroughs or `node pace.mjs 1` for the Ranger route alone. The script runs actual movement, combat, hit pauses, drops, spending, travel, training and death recovery at 60 ticks per simulated second without rendering. It asserts 30–60 minutes per route. These are continuous hunting runs with no menus, side quests or tower bonus. They measure a repeatable baseline, not human playtime.
+Run `npm run pace` for four seeded level 1–20 playthroughs or `node pace.mjs 1` for the Ranger route alone. The script runs actual movement, combat, hit pauses, drops, spending, travel, training and death recovery at 60 ticks per simulated second without rendering. It asserts 30–60 minutes per route. These are continuous hunting runs with no menus, side quests or tower bonus. They measure a repeatable baseline. Run `npm run pace -- --compare` to compare a generalist using starter gear, a character investing in class attack and equipping drops, and that same strategy with potions purchased in towns. The simulation skips shopping time. The 30–60 minute target applies to the equipped run without potions.
 
 - src/lore.ts defines regional stories, food, the ferry quest and creature materials.
 - src/regions.ts defines the loop, hunting branches, gate pairs, encounter levels and local equipment preferences.

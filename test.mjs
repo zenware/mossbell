@@ -85,7 +85,7 @@ function fullJump(w) {
   tick(w, 28);
 }
 test("jump height, ladder, drop and extra jumps", () => {
-  const w = create();
+  const w = create({ ...profile(), level: 5 });
   fullJump(w);
   const h = w.y;
   assert.ok(h > 80);
@@ -150,6 +150,7 @@ test("cloud routes and treasure are restricted to three locations", () => {
     setup(w, stage);
     assert.equal(p.bag.length, 2);
     p.gear[2] = 1;
+    p.level = 20;
     assert.ok(perk(p, 0));
     w.mobs = []; // Isolate the platform geometry from combat knockback.
     w.x = 628;
@@ -553,7 +554,12 @@ test("climb the canopy, ascend and descend the tower, ring it only once", () => 
   }
   walk(370);
   assert.equal(w.p.chimes, 255);
+  assert.equal(w.drops.length, 0);
   assert.ok(ring(w));
+  assert.deepEqual(
+    w.drops.map((d) => d.kind),
+    ["gear"],
+  );
   assert.ok(!ring(w));
   assert.deepEqual(parse(JSON.stringify(w.p)), w.p);
   for (const a of w.climbs.slice().reverse()) climb(a, false);
@@ -594,6 +600,7 @@ test("a full vault or bag refuses transfers without changing either side", () =>
 test("walking off an edge has six ticks of grace before consuming the air jump", () => {
   for (const delay of [0, 4, 6, 7]) {
     const w = create();
+    w.p.level = 5;
     const [, edge, h] = w.ledges[1];
     w.x = edge + 4;
     w.y = h;
@@ -1185,6 +1192,7 @@ test("three slime varieties drop matching stacks that can be fletched", () => {
     [25, 15],
   ]) {
     setup(w, stage);
+    w.p.seed = 1;
     const m = w.mobs.find((m) => m.kind === 0);
     w.mobs = [m];
     w.x = m.x - 20;
@@ -1299,9 +1307,14 @@ test("every class shortcut reaches its shelf and Rangers spend one arrow", () =>
   assert.equal(count, 11);
 });
 test("highest ledge crates can be broken in melee and at range just once per character", () => {
-  for (const job of [0, 1]) {
+  for (const [job, seed, kind] of [
+    [0, 1, "coins"],
+    [1, 5, "gear"],
+    [0, 100000, null],
+  ]) {
     const w = create(profile("Pip", job));
     setup(w, 35);
+    w.p.seed = seed;
     w.mobs = [];
     const a = w.cache;
     w.x = a.x + 23;
@@ -1309,8 +1322,11 @@ test("highest ledge crates can be broken in melee and at range just once per cha
     w.dir = -1;
     tick(w, 32, { attack: true });
     assert.ok(a.open);
-    assert.equal(w.drops.length, 2);
-    assert.ok(w.drops.find((d) => d.kind === "gear").item.tier >= 2);
+    assert.deepEqual(
+      w.drops.map((d) => d.kind),
+      kind ? [kind] : [],
+    );
+    if (kind === "gear") assert.ok(w.drops[0].item.tier >= 2);
     assert.ok(create(parse(JSON.stringify(w.p))).cache.open);
   }
 });
@@ -1521,4 +1537,62 @@ test("Sky Warden aimed shot also has bounded speed and preserves its two side bo
     w.shots.slice(1).map((b) => b.vy),
     [1, -1],
   );
+});
+
+test("boots unlock the second jump early but never a third before 20", () => {
+  for (const [level, boots, count] of [
+    [1, false, 1],
+    [2, true, 1],
+    [3, true, 2],
+    [4, false, 1],
+    [5, false, 2],
+    [19, true, 2],
+    [20, false, 3],
+    [20, true, 3],
+  ]) {
+    const p = profile();
+    p.level = level;
+    if (boots) p.bag[0].perk = 0;
+    const w = create(p);
+    for (let i = 0; i < count; i++) {
+      const y = w.y;
+      fullJump(w);
+      assert.ok(w.y > y + 80);
+    }
+    const y = w.y;
+    tick(w, 1, { jump: true });
+    assert.ok(w.y <= y);
+  }
+});
+
+test("empty kills still grant XP and healthy follow-ups stack with a saved potion", () => {
+  const w = create();
+  setup(w, 1);
+  const m = w.mobs[0];
+  w.mobs = [m];
+  function kill() {
+    w.p.seed = 5;
+    m.x = w.x + 20;
+    m.hp = 1;
+    w.cool[0] = 0;
+    const before = w.p.xp;
+    tick(w, 1, { attack: true });
+    assert.equal(m.hp, 0);
+    assert.equal(w.drops.length, 0);
+    return w.p.xp - before;
+  }
+  const base = 12 + 5 * w.level;
+  assert.equal(kill(), base);
+  w.hp--;
+  assert.ok(drink(w));
+  assert.equal(parse(JSON.stringify(w.p)).boostedKills, 50);
+  w.p.stats[0] = 6;
+  assert.equal(kill(), Math.round(base * 1.55));
+  assert.equal(w.p.boostedKills, 49);
+  w.hp = 1;
+  assert.equal(kill(), Math.round(base * 1.3));
+  w.hp = maxHP(w.p);
+  w.t += 300;
+  w.p.boostedKills = 0;
+  assert.equal(kill(), base);
 });

@@ -669,7 +669,8 @@ function effects(w: World) {
       }
     } else if (job === 2) {
       for (let i = 0; i < 18; i++) {
-        const a = (i * Math.PI) / 9,
+        const a =
+            (i * Math.PI) / 9 + (presentation.reduced ? 0 : 1.6 * t * (2 - t)),
           d = Math.min(1, t * 2) * 128;
         c.save();
         c.translate(x + Math.cos(a) * d, floor - 19 + Math.sin(a) * d * 0.72);
