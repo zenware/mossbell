@@ -1,3 +1,4 @@
+import { layout } from "./layout.ts";
 import { pattern, rewards } from "./wardrobe.ts";
 import { marked, circuit, branches, edges } from "./regions.ts";
 import {
@@ -338,7 +339,7 @@ function home() {
       ? "Storage unavailable or unreadable. Export before closing."
       : book.slots.every((s) => s !== null)
         ? "All slots full · manage in Menu"
-        : "Saved on this device · v0.9") +
+        : "Saved on this device · v0.10") +
     '</small><small id="offline">' +
     offlineStatus +
     "</small>"
@@ -429,6 +430,18 @@ function known(i: number) {
   return marked(p.visited, i);
 }
 let focusArea = 0;
+function elevationMap(id: number) {
+  const { ledges, climbs } = layout(id);
+  const width = ledges[0][1];
+  const height = Math.max(300, ...ledges.map((l) => l[2] + 80));
+  const marker = id === p.stage && !w.inside;
+  const y = (n: number) => height - 22 - n;
+  return `<svg viewBox="-20 0 ${width + 40} ${height}" role="img" aria-label="Platforms and climbs in ${areas[id]}" style="display:block;width:100%;background:#18172d;border-radius:8px;margin:8px 0">
+ ${climbs.map((a) => `<path d="M${a.x} ${y(a.base)}V${y(a.top)}" stroke="${a.rope ? "#dda566" : "#9ea6cd"}" stroke-width="9"/>`).join("")}
+ ${ledges.map(([l, r, h]) => `<path d="M${l} ${y(h)}H${r}" stroke="#83dabb" stroke-linecap="round" stroke-width="14"/>`).join("")}
+ ${marker ? `<circle cx="${w.x}" cy="${y(Math.min(height - 70, w.y)) - 24}" r="25" stroke="#191834" stroke-width="7" fill="#ffda7d"/>` : ""}
+ </svg>`;
+}
 function mapPage() {
   const visible = (id: number) =>
     known(id) || gates[id].some((g) => g.to !== tower && known(g.to));
@@ -539,6 +552,7 @@ function mapPage() {
               [...new Set(packs[id])].map((k) => beasts[k]).join(" · ") +
               "</small>"
             : "") +
+          elevationMap(id) +
           exits
             .map(
               ({ x, to }, k) =>

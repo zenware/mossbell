@@ -1,6 +1,6 @@
 // Only intercept Mossbell's two resources. Other Pages projects share this origin.
 const prefix = "mossbell-shell-";
-const cacheName = prefix + "28c361b6ce950770";
+const cacheName = prefix + "14c81ab266866d32";
 const root = self.registration.scope;
 const game = root + "index.html";
 const manifest = root + "manifest.webmanifest";

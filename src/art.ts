@@ -1,5 +1,6 @@
+import { vista } from "./scenery.ts";
 import { pattern } from "./wardrobe.ts";
-import { openGates, edges, marked, themes, summits } from "./regions.ts";
+import { openGates, edges, marked, themes } from "./regions.ts";
 import {
   type World,
   school,
@@ -65,43 +66,79 @@ function pine(x: number, y: number, h: number, col: string) {
       box(x - w, y - h + j * h * 0.16 + k, 2 * w + 1, 2, col);
     }
 }
-function turret(x: number, y: number, h: number, r: number) {
-  box(x - r, y, 2 * r, h, "#9e94b2");
-  box(x - r, y, r + 3, h, "#fff2cc");
-  box(x - r, y, 2 * r, 4, "#ce8692");
-  for (let j = 0; j < r * 2; j++) {
-    const w = Math.round(j * 0.68);
-    box(x - w, y - r * 2 + j, w * 2 + 1, 1, "#9f495f");
-    box(x - w, y - r * 2 + j, w + 1, 1, "#ef665d");
-  }
-  box(x, y - r * 2 - 13, 1, 14, "#784462");
-  box(x + 1, y - r * 2 - 12, 10, 5, "#eb554c");
-  box(x + 7, y - r * 2 - 8, 7, 3, "#fa7664");
-  for (let j = 9; j < h; j += 15) box(x - 3, y + j, 3, 7, "#66567d");
-}
-function tree(x: number, y: number) {
-  box(x - 7, y - 109, 15, 110, "#573659");
-  box(x - 4, y - 92, 6, 92, "#94515a");
-  for (let j = 0; j < 34; j++) box(x - 3 + j, y - 47 - j, 11, 5, "#573659");
-  for (let i = 0; i < 32; i++) {
-    let a = x + rnd(99) - 50,
-      b = y - 102 + rnd(58) - 40,
-      r = 12 + rnd(19);
-    oval(a, b, r, r - 4, "#205258");
-    oval(a, b - 6, r, r - 6, "#237465");
-    oval(a, b - 12, r - 2, r - 9, "#52a55c");
-    for (let j = 0; j < 9; j++)
-      box(a + rnd(25) - 14, b - r - 3 + rnd(10), 5, 3, "#9bd65b");
-  }
-}
 function terrain(x: number, y: number, w: number, h: number) {
   box(x, y, w, h, ink);
-  box(x + 2, y + 4, w - 4, h - 6, "#65405a");
-  for (let j = 10; j < h - 6; j += 8)
-    for (let k = 4 + rnd(7); k < w - 10; k += 13) {
-      box(x + k, y + j, 10, 6, ["#533452", "#794855", "#8d5157"][rnd(3)]);
-      box(x + k + 2, y + j, 5, 1, "#b06a59");
+  // The cutaway beneath the walkable edge uses local materials.
+  const wet = [3, 5, 16, 17, 22, 26, 29].includes(stage);
+  const sand = [4, 18, 19, 28, 30].includes(stage);
+  const forest = [0, 1, 2, 14, 15, 23, 24, 25].includes(stage);
+  const stone = [6, 8, 27, 34, 35].includes(stage);
+  const base = sand
+    ? "#af5544"
+    : forest
+      ? "#603c45"
+      : stone
+        ? "#424376"
+        : "#663e53";
+  box(x + 2, y + 4, w - 4, h - 6, base);
+  if (h > 30 && wet) {
+    box(
+      x,
+      y + 13,
+      w,
+      h,
+      stage === 5
+        ? "#ac5568"
+        : stage === 26 || stage === 29
+          ? "#382477"
+          : "#176a8a",
+    );
+    for (let k = 0; k < w; k += 62) {
+      box(x + k, y + 10, 12, h, ink);
+      box(x + k + 2, y + 11, 5, h, "#794358");
+      for (let i = 0; i < 20; i++)
+        box(x + k + rnd(58), y + 15 + rnd(h - 12), 4 + rnd(23), 2, "#a3fbff55");
     }
+  } else if (h > 30 && forest) {
+    for (let k = 0; k < w; k += 9) {
+      const depth = 11 + rnd(22);
+      oval(x + k, y + 10, 14, depth, "#27493e");
+      oval(x + k, y + 11, 12, depth * 0.63, "#39804a");
+      for (let a = 0; a < 3; a++)
+        box(x + k + rnd(9), y + 12 + rnd(20), 6, 3, "#b1f2655a");
+      if (!rnd(4)) star(x + k, y + 16 + rnd(15), 3, rnd(2) ? cream : "#ff84aa");
+    }
+    for (let k = 0; k < w; k += 26)
+      oval(x + k, y + h, 21, 13 + rnd(21), "#2f213c");
+  } else if (h > 30 && sand) {
+    for (let j = 12; j < h; j += 8)
+      for (let k = 0; k < w; k += 4)
+        box(
+          x + k,
+          y + j + Math.sin(k / 33 + j * 0.02) * 5,
+          4,
+          4,
+          stage === 18 ? "#ffc2ff80" : "#ffb54260",
+        );
+  } else {
+    for (let j = 10; j < h - 6; j += 9)
+      for (let k = 4 + rnd(7); k < w - 10; k += 16) {
+        box(x + k, y + j, 14, 7, rnd(2) ? "#180f3033" : "#fff3d522");
+        box(x + k + 2, y + j, 5, 1, "#ffffff33");
+      }
+    if (stone && h > 30)
+      for (let k = 0; k < w; k += 19) {
+        const n = 10 + rnd(38);
+        for (let i = 0; i < n; i++)
+          box(
+            x + k - i * 0.18,
+            y + h - i,
+            1 + Math.min(12, (n - i) * 0.6),
+            1,
+            stage === 35 ? "#f090ee" : "#6be1ff",
+          );
+      }
+  }
   if (h > 30) {
     const shade = c.createLinearGradient(0, y, 0, H);
     shade.addColorStop(0, "#37184200");
@@ -109,17 +146,31 @@ function terrain(x: number, y: number, w: number, h: number) {
     c.fillStyle = shade;
     c.fillRect(x, y, w, h);
   }
-  const trim = (
-    {
-      3: ["#815748", "#edb577"],
-      4: ["#b0633e", "#ffdf83"],
-      5: ["#207080", "#75efe0"],
-      6: ["#405782", "#83deff"],
-      7: ["#71556e", "#e3adae"],
-      8: ["#ac86a7", "#fff5cf"],
-      13: ["#674063", "#ffaa5a"],
-    } as Record<number, string[]>
-  )[themes[stage]];
+  const trim =
+    (
+      {
+        18: ["#aa7fc4", "#fffaf2"],
+        24: ["#418942", "#c4ff59"],
+        25: ["#509853", "#e1ff83"],
+        27: ["#54448e", "#dcd6ff"],
+        29: ["#7e48a8", "#ffbdff"],
+        30: ["#b14b25", "#ffd63c"],
+        31: ["#84413a", "#f5a245"],
+        33: ["#533352", "#ff9978"],
+        35: ["#a167b2", "#ffd6f3"],
+      } as Record<number, string[]>
+    )[stage] ??
+    (
+      {
+        3: ["#815748", "#edb577"],
+        4: ["#b0633e", "#ffdf83"],
+        5: ["#207080", "#75efe0"],
+        6: ["#405782", "#83deff"],
+        7: ["#71556e", "#e3adae"],
+        8: ["#ac86a7", "#fff5cf"],
+        13: ["#674063", "#ffaa5a"],
+      } as Record<number, string[]>
+    )[themes[stage]];
   if (trim) {
     box(x, y, w, 9, trim[0]);
     box(x, y - 2, w, 4, trim[1]);
@@ -159,162 +210,27 @@ function layer(width: number, paint: () => void, extra = 0) {
   c = old;
   return target;
 }
-let sky: HTMLCanvasElement,
-  far: HTMLCanvasElement,
-  near: HTMLCanvasElement,
-  ground: HTMLCanvasElement;
+let far: HTMLCanvasElement, near: HTMLCanvasElement, ground: HTMLCanvasElement;
 // Baked landmarks keep the cost of drawing distant scenery independent of density.
-function landmarks() {
-  for (let x = 98; x < W + 980; x += 235) {
-    if (themes[stage] === 3) {
-      box(x - 18, G - 94, 36, 94, "#cb956e");
-      box(x - 14, G - 94, 21, 94, "#ffe0af");
-      for (let i = 0; i < 24; i++)
-        box(x - i, G - 115 + i, i * 2 + 1, 2, "#bf474e");
-      c.save();
-      c.translate(x, G - 79);
-      c.rotate(0.46);
-      for (let i = 0; i < 4; i++) {
-        box(-2, -61, 4, 61, "#774454");
-        box(2, -60, 12, 42, cream);
-        box(4, -57, 8, 3, "#d2ae81");
-        c.rotate(Math.PI / 2);
-      }
-      c.restore();
-      oval(x, G - 79, 7, 7, "#673752");
-    }
-    if (themes[stage] === 5) {
-      const h = 70 + rnd(74);
-      box(x - 12, G - h, 24, h, "#eed5bd");
-      box(x, G - h, 13, h, "#b78291");
-      oval(x, G - h, 51, 26, "#733867");
-      oval(x, G - h - 9, 50, 25, "#eb636b");
-      for (let i = 0; i < 7; i++)
-        oval(x + rnd(60) - 30, G - h - 12 - rnd(13), 5, 4, cream);
-    }
-    if (themes[stage] === 6) {
-      for (let i = 0; i < 7; i++) {
-        const a = x + rnd(125),
-          h = 35 + rnd(103);
-        for (let j = 0; j < h; j++) {
-          const r = Math.min(12, Math.floor(j * 0.48));
-          box(a - r, G - h + j, 2 * r + 1, 1, "#459ec4");
-          box(a - r, G - h + j, r, 1, "#87ecf4");
-        }
-        star(a, G - h + 4, 3);
-      }
-    }
-    if (themes[stage] === 8 || themes[stage] === 7) {
-      const y = G - (themes[stage] === 8 ? 86 + rnd(54) : 0);
-      if (themes[stage] === 8)
-        for (let i = 0; i < 28; i++)
-          box(
-            x - 60 + i * 2,
-            y + i,
-            120 - i * 4,
-            2,
-            i < 6 ? "#ffc788" : "#7778ad",
-          );
-      for (const dx of [-38, 0, 38]) {
-        const a = x + dx,
-          h = themes[stage] === 7 ? 125 : 45 + rnd(50);
-        box(a - 12, y - h, 24, h, "#978aa7");
-        box(a - 10, y - h, 9, h, "#e5ccba");
-        box(a - 15, y - h, 30, 7, "#ffdc9b");
-        box(a - 15, y - 6, 30, 6, "#dac0b2");
-        if (themes[stage] === 7) {
-          box(a - 5, y - h + 17, 10, 23, "#663b76");
-          box(a - 3, y - h + 19, 5, 17, gold);
-        }
-      }
-    }
-    if (themes[stage] === 4) {
-      oval(x, G, 195, 90 + rnd(42), "#c06a58");
-      oval(x + 90, G, 190, 77, "#ef9a4a");
-      for (let i = 0; i < 3; i++) {
-        const a = x + rnd(145);
-        box(a, G - 61, 11, 61, "#368277");
-        box(a - 13, G - 34, 29, 7, "#368277");
-        box(a - 13, G - 48, 7, 17, "#368277");
-        box(a + 12, G - 43, 7, 16, "#368277");
-        oval(a + 5, G - 62, 7, 5, "#ff7670");
-      }
-    }
-    if (themes[stage] === 5) {
-      box(x - 120, G - 46, 240, 46, "#287d93");
-      for (let j = 0; j < 40; j++) {
-        const a = x - 117 + rnd(235);
-        box(a, G - rnd(45), 12, 1, "#84e6db");
-        if (j % 4 === 0) {
-          box(a, G - 56, 2, 56, "#325c64");
-          oval(a, G - 56, 3, 9, "#ebad69");
-        }
-      }
-    }
-    if (themes[stage] === 1)
-      for (let i = 0; i < 30; i++) {
-        const a = x + rnd(95) - 45,
-          b = G - 63 - rnd(75);
-        oval(a, b, 18, 13, "#d9783c");
-        oval(a, b - 7, 16, 9, "#ffbe49");
-      }
-  }
-}
-
-function altitude() {
-  return themes[stage] === tower
-    ? 818
-    : themes[stage] === 2 || summits.includes(stage)
-      ? 540
-      : 0;
+let elevation = 0;
+function background(w: World, width: number, town = false) {
+  elevation =
+    Math.max(0, ...w.ledges.map((p) => p[2]), ...w.clouds.map((p) => p[2])) +
+    135;
+  const size = town ? width : W + 400;
+  far = layer(size, () => vista(c, stage, size, G, 0, false));
+  const span = town ? width : W + 920;
+  near = layer(
+    span,
+    () => vista(c, stage, span, G, elevation, true),
+    elevation,
+  );
 }
 function highlands() {
-  if (themes[stage] === 2) {
-    for (let x = 65; x < 1550; x += 158) {
-      box(x - 29, G - 550, 58, 550, "#392d49");
-      box(x - 20, G - 550, 17, 550, "#654158");
-      for (let h = 92; h < 565; h += 92) {
-        const y = G - h;
-        for (let i = 0; i < 9; i++) {
-          const a = x + rnd(160) - 80,
-            b = y + rnd(34);
-          oval(a, b, 46, 23, "#164852");
-          oval(a, b - 11, 38, 19, "#23735c");
-          oval(a, b - 18, 30, 13, "#398c5a");
-        }
-        for (let i = 0; i < 5; i++)
-          box(x + rnd(140) - 70, y + 15, 2, 22 + rnd(47), "#529f68");
-      }
-    }
-  }
-  if (summits.includes(stage) && themes[stage] !== 2) {
-    for (let h = 115; h <= 520; h += 85) {
-      const color =
-        stage === 30 ? "#d08742" : stage === 33 ? "#815341" : "#635594";
-      box(1100, G - h, 320, 12, color);
-      for (const x of [1110, 1328, 1410]) {
-        box(x, G - h, 12, 85, color);
-        box(x + 2, G - h, 3, 85, "#ffeec755");
-        star(x + 6, G - h + 8, 4, gold);
-      }
-    }
-  }
-  if (stage === 24) {
-    box(1180, G - 560, 130, 560, "#58394a");
-    for (let i = 0; i < 24; i++)
-      box(1182 + rnd(118), G - 550, 3 + rnd(4), 520, "#955444");
-    for (let i = 0; i < 5; i++) {
-      const x = 1245 + (i % 2 ? 80 : -80),
-        y = G - 120 - 85 * i;
-      oval(x, y + 9, 78, 16, "#87464a");
-      for (let n = 0; n < 12; n++)
-        oval(x - 76 + rnd(150), y + 12 + rnd(10), 21, 9, "#79bb49");
-    }
-  }
   if (themes[stage] === tower) {
-    box(0, G - 815, 500, 815, "#282644");
+    box(0, G - 815, end + 90, 815, "#282644");
     for (let y = G - 16; y > G - 816; y -= 16)
-      for (let x = 0; x < 500; x += 37)
+      for (let x = 0; x < 1100; x += 37)
         box(x + (y % 32 ? 0 : 18), y, 35, 14, "#423559");
     for (let y = G - 132; y > G - 830; y -= 170)
       for (const x of [92, 260, 428]) {
@@ -327,6 +243,13 @@ function highlands() {
         box(x - 2, y - 30, 5, 126, ink);
         box(x - 29, y + 22, 59, 5, ink);
       }
+    for (let y = G - 32; y > G - 805; y -= 168)
+      for (let k = 0; k < 156; k++) {
+        box(5 + k, y - k, 13, 6, "#834648");
+        box(458 - k, y - k, 13, 6, "#834648");
+        box(5 + k, y - k, 5, 2, "#e39551");
+        box(458 - k, y - k, 5, 2, "#e39551");
+      }
     for (const x of [14, 470]) {
       box(x, G - 805, 15, 805, ink);
       box(x + 4, G - 805, 4, 805, gold);
@@ -337,70 +260,27 @@ function scenery(w: World) {
   stage = w.stage;
   camera = 0;
   seed = 39 + stage * 11;
-  sky = layer(W, () => {
-    const g = c.createLinearGradient(0, 0, 0, G);
-    g.addColorStop(0, ["#3785de", "#9057ac", "#17184a"][stage % 3]);
-    g.addColorStop(0.65, ["#80e0f6", "#ff9a88", "#564eac"][stage % 3]);
-    g.addColorStop(1, cream);
-    c.fillStyle = g;
-    c.fillRect(0, 0, W, H);
-    const x = W * 0.72,
-      y = G * 0.29;
-    for (let j = 46; j >= 23; j -= 6) oval(x, y, j, j, "#fff5bb24");
-    oval(x, y, 21, 21, "#fff9d4");
-    if (stage % 3 === 2)
-      for (let j = 0; j < 90; j++) box(rnd(W), rnd(G), 1, 1, cream);
-  });
-  far = layer(W + 400, () => {
-    for (let j = 0; j < W + 400; j += 97) {
-      const y = G * (0.18 + rnd(46) / 100);
-      for (let k = 0; k < 10; k++) {
-        const r = rnd(23) + 6,
-          a = j + rnd(88),
-          b = y - rnd(16);
-        oval(a, b, r + 6, r, "#ffe7ce");
-        oval(a, b - 4, r + 3, r, stage % 3 === 2 ? "#adb3e4" : "#fff9e7");
-      }
-      box(j, y + 16, 108, 3, "#fff6e2");
-    }
-    for (let i = 0; i < W + 440; i += 42) {
-      const h = rnd(67) + 42;
-      for (let j = 0; j < h; j += 2) {
-        const r = Math.round(4 + j * 0.65);
-        box(i - r, G - h + j, 2 * r, 3, "#75b6d6");
-        box(i - r, G - h + j, r, 3, "#94d0e1");
-      }
-    }
-    for (let i = 140; i < W + 400; i += 287) {
-      turret(i, G - 119, 116, 12);
-      turret(i - 22, G - 92, 88, 8);
-      turret(i + 18, G - 78, 75, 10);
-    }
-    for (let i = 0; i < W + 400; i += 5)
-      pine(i, G, 39 + rnd(26) + Math.round(15 * Math.sin(i / 46)), "#5095a7");
-  });
-  near = layer(W + 900, () => {
-    for (let i = 0; i < W + 930; i += 9)
-      pine(i, G + 6, 23 + rnd(28), "#317e7f");
-    for (let i = 0; i < W + 950; i += 23)
-      oval(i, G, 18, 12 + rnd(14), "#245b62");
-    if (themes[stage] < 4) for (let i = 8; i < W + 1050; i += 330) tree(i, G);
-    landmarks();
-  });
+  background(w, end + 90);
   ground = layer(
     end + 90,
     () => {
       highlands();
       for (const [a, b, y] of w.ledges)
-        terrain(a, G - y, b - a, y ? 19 : H - G + 5);
-      if (themes[stage] < 3)
-        for (let i = 0; i < 45; i++) {
+        terrain(
+          a,
+          G - y,
+          stage === tower && !y ? end + 80 : b - a,
+          y ? 19 : H - G + 5,
+        );
+      if ([0, 2, 14, 15].includes(stage))
+        for (let i = 0; i < 18; i++) {
           const x = rnd(end);
           box(x, G - 7, 4, 5, cream);
           oval(x + 2, G - 8, 5, 3, "#b33253");
           oval(x + 2, G - 10, 4, 2, "#ff6951");
           box(x, G - 11, 2, 2, cream);
         }
+      if (stage === tower) return;
       box(122, G - 30, 4, 29, "#644052");
       box(110, G - 29, 28, 15, ink);
       box(111, G - 28, 26, 12, "#bb7045");
@@ -408,7 +288,7 @@ function scenery(w: World) {
       box(116, G - 23, 13, 3, cream);
       for (let k = 0; k < 5; k++) box(126 + k, G - 26 + k, 1, 9 - 2 * k, cream);
     },
-    altitude(),
+    elevation,
   );
 }
 export function resize() {
@@ -767,6 +647,21 @@ export const particles: {
   n: number;
   color: string;
 }[] = [];
+function drawClimbs(w: World) {
+  for (const { x, top, base, rope } of w.climbs) {
+    if (rope) {
+      box(x - 2, G - top - 5, 5, top - base + 5, ink);
+      box(x - 1, G - top - 5, 3, top - base + 5, "#fabc67");
+      for (let i = 0; i < top - base; i += 10)
+        box(x - 3, G - top + i, 7, 3, cream);
+    } else {
+      for (const a of [x - 6, x + 5])
+        box(a, G - top - 5, 3, top - base + 5, "#784341");
+      for (let n = 0; n < top - base; n += 7)
+        box(x - 6, G - top + n, 14, 2, "#ffcf89");
+    }
+  }
+}
 export function draw(w: World) {
   if (school(w)) {
     drawTown(w);
@@ -783,30 +678,12 @@ export function draw(w: World) {
   const dy = Math.round(
     Math.max(0, w.y - G + (stage === tower || w.canopy ? 148 : 92)),
   );
-  c.drawImage(sky, 0, 0);
-  c.drawImage(far, -Math.round(cam * 0.22), (dy * 0.15) | 0);
-  c.drawImage(near, -Math.round(cam * 0.56), (dy * 0.55) | 0);
-  if (themes[stage] === 6) {
-    box(0, 0, W, H, "#13205099");
-  } else if (stage % 3) {
-    box(0, 0, W, H, stage % 3 === 1 ? "#f05c6a3a" : "#2b146c88");
-  }
+  c.drawImage(far, -Math.round(cam * 0.22), 0);
+  c.drawImage(near, -Math.round(cam * 0.56), Math.round(dy * 0.55) - elevation);
   c.save();
   c.translate(-cam, dy);
-  c.drawImage(ground, 0, -altitude());
-  for (const { x, top, base, rope } of w.climbs) {
-    if (rope) {
-      box(x - 2, G - top - 5, 5, top - base + 5, ink);
-      box(x - 1, G - top - 5, 3, top - base + 5, "#fabc67");
-      for (let i = 0; i < top - base; i += 10)
-        box(x - 3, G - top + i, 7, 3, cream);
-    } else {
-      for (const a of [x - 6, x + 5])
-        box(a, G - top - 5, 3, top - base + 5, "#784341");
-      for (let n = 0; n < top - base; n += 7)
-        box(x - 6, G - top + n, 14, 2, "#ffcf89");
-    }
-  }
+  c.drawImage(ground, 0, -elevation);
+  drawClimbs(w);
   if (!stage) {
     for (const { x, role } of residents(0)) {
       const col =
@@ -823,6 +700,21 @@ export function draw(w: World) {
         box(x + q + 8, G - 44, 2, 18, ink);
       }
       box(x - 16, G - 49, 32, 47, ink);
+      for (const a of [-44, 21]) {
+        box(x + a, G - 24, 24, 7, "#994338");
+        for (let i = 0; i < 5; i++)
+          star(
+            x + a + i * 5,
+            G - 25 - (i % 2) * 3,
+            3,
+            i % 2 ? "#ff7292" : cream,
+          );
+      }
+      oval(x, G - 85, 11, 10, ink);
+      oval(x, G - 85, 9, 8, cream);
+      box(x - 1, G - 92, 2, 14, col);
+      box(x - 8, G - 86, 16, 2, col);
+      box(x - 31, G - 105, 7, 16, "#914e4e");
     }
     villagers(w);
   } else if (stage === tower) {
@@ -831,6 +723,15 @@ export function draw(w: World) {
     c.translate(370, y - 78);
     c.rotate(Math.sin(w.t * 0.07) * (w.p.rang ? 0.35 : 0.05));
     box(-2, -32, 4, 35, gold);
+    for (const d of [-1, 1])
+      for (let i = 0; i < 17; i++)
+        oval(
+          i * d,
+          -4 - i,
+          3,
+          Math.max(1, 6 - Math.abs(i - 8) * 0.6),
+          "#81db66",
+        );
     oval(0, 39, 7, 7, gold);
     for (let i = 0; i < 36; i++) {
       const r = 12 + Math.floor((i * i) / 115);
@@ -861,14 +762,31 @@ export function draw(w: World) {
   }
   roads(w);
 
-  for (let j = 0; j < 42; j++)
-    box(
-      cam + ((j * 147.37 + w.t * 0.18) % W),
-      G - ((j * 53.81) % G) + Math.sin(j + w.t * 0.05) * 5,
-      2,
-      2,
-      cream,
-    );
+  for (let j = 0; j < 34; j++) {
+    const wind = stage === 27 || stage === 18 || stage === 4;
+    const x = cam + ((j * 147.37 + w.t * (wind ? 0.85 : 0.18)) % W);
+    const y =
+      G -
+      dy -
+      ((j * 53.81 + w.t * (stage === 26 ? 0.35 : 0)) % G) +
+      Math.sin(j + w.t * 0.05) * 5;
+    if (stage === 27) box(x, y, 1, 7, "#bce8ff99");
+    else if ([6, 8, 18, 26, 29, 35].includes(stage))
+      star(
+        x,
+        y,
+        1 + Math.round(Math.sin(w.t * 0.05 + j)),
+        stage === 26 ? "#85faff" : cream,
+      );
+    else
+      box(
+        x,
+        y,
+        wind ? 5 : 2,
+        2,
+        [3, 9, 20, 21, 33].includes(stage) ? gold : cream,
+      );
+  }
   for (const b of w.bells)
     if (!b.taken) {
       const x = b.x,
@@ -1234,144 +1152,118 @@ function paintTown(w: World) {
       box(x + 5, base - 18, 3, 3, gold);
     }
   }
-  ground = layer(width, () => {
-    const g = c.createLinearGradient(0, 0, 0, G);
-    g.addColorStop(0, ["#606dae", "#12394a", "#161b4b", "#b34b62"][j]);
-    g.addColorStop(1, ["#ffd3b0", "#99e9a3", "#7dcad9", "#ffdc79"][j]);
-    c.fillStyle = g;
-    c.fillRect(0, 0, width, H);
-    if (interior) {
-      box(0, 0, width, H, "#211d34");
-      for (let x = 0; x < width; x += 90) {
-        box(x + 7, 0, 76, G, stone);
-        box(x + 11, G - 149, 68, 146, "#15173188");
-        if (j === 0) {
-          for (let a = 0; a < 9; a++)
-            box(x + 11, G - 145 + a * 16, 68, 2, stone);
-          for (const dx of [25, 45, 65]) {
-            box(x + dx - 2, G - 103, 5, 65, light);
-            box(x + dx - 8, G - 43, 17, 4, gold);
-            box(x + dx - 1, G - 39, 3, 13, roof);
-          }
-          oval(x + 45, G - 82, 18, 20, ink);
-          oval(x + 45, G - 82, 15, 17, roof);
-          star(x + 45, G - 82, 9, gold);
-        } else if (j === 1) {
-          box(x + 12, G - 142, 66, 136, "#367558");
-          for (let a = 0; a < 8; a++)
-            pine(x + 16 + 8 * a, G, 75 + rnd(65), "#16413c");
-          for (let a = 0; a < 4; a++)
-            oval(x + 14 + 17 * a, G - 137, 13, 9, "#7fa73c");
-          box(x + 42, G - 55, 6, 55, light);
-          for (const r of [22, 17, 11, 5])
-            oval(x + 45, G - 65, r, r, r === 17 || r === 5 ? "#d24e38" : cream);
-        } else if (j === 3) {
-          for (let a = 0; a < 6; a++)
-            box(x + 12 + a * 11, G - 148, 11, 148, a % 2 ? roof : "#67293c");
-          for (let a = 0; a < 4; a++) {
-            const y = G - 88 - rnd(31);
-            box(x + 16 + a * 19, G - 149, 2, y - G + 149, gold);
-            lantern(x + 16 + a * 19, y);
-          }
-          for (let a = 0; a < 3; a++) {
-            box(x + 20 + a * 20, G - 24, 17, 24, stone);
-            box(x + 21 + a * 20, G - 24, 15, 5, light);
-          }
-        } else
-          for (let a = 0; a < 6; a++) {
-            box(x + 13, G - 132 + a * 21, 64, 3, light);
-            for (let b = 0; b < 8; b++)
-              box(
-                x + 14 + b * 8,
-                G - 148 + a * 21,
-                5,
-                15,
-                [ink, roof, stone, accent][rnd(4)],
+  background(w, width, true);
+  ground = layer(
+    width,
+    () => {
+      if (interior) {
+        box(0, 0, width, H, "#211d34");
+        for (let x = 0; x < width; x += 90) {
+          box(x + 7, 0, 76, G, stone);
+          box(x + 11, G - 149, 68, 146, "#15173188");
+          if (j === 0) {
+            for (let a = 0; a < 9; a++)
+              box(x + 11, G - 145 + a * 16, 68, 2, stone);
+            for (const dx of [25, 45, 65]) {
+              box(x + dx - 2, G - 103, 5, 65, light);
+              box(x + dx - 8, G - 43, 17, 4, gold);
+              box(x + dx - 1, G - 39, 3, 13, roof);
+            }
+            oval(x + 45, G - 82, 18, 20, ink);
+            oval(x + 45, G - 82, 15, 17, roof);
+            star(x + 45, G - 82, 9, gold);
+          } else if (j === 1) {
+            box(x + 12, G - 142, 66, 136, "#367558");
+            for (let a = 0; a < 8; a++)
+              pine(x + 16 + 8 * a, G, 75 + rnd(65), "#16413c");
+            for (let a = 0; a < 4; a++)
+              oval(x + 14 + 17 * a, G - 137, 13, 9, "#7fa73c");
+            box(x + 42, G - 55, 6, 55, light);
+            for (const r of [22, 17, 11, 5])
+              oval(
+                x + 45,
+                G - 65,
+                r,
+                r,
+                r === 17 || r === 5 ? "#d24e38" : cream,
               );
-          }
-        box(x, 0, 7, G, light);
-        lantern(x + 4, G - 80);
-      }
-      for (const a of [60, trainerX]) {
-        oval(a, G - 94, 45, 47, ink);
-        box(a - 45, G - 94, 91, 94, ink);
-        box(a - 39, G - 94, 79, 94, "#312845");
-      }
-      box(43, G - 69, 35, 69, stone);
-      box(46, G - 65, 28, 65, ink);
-      label("Exit", 60, G - 78);
-      box(trainerX - 29, G - 135, 59, 94, roof);
-      box(trainerX - 26, G - 130, 53, 85, "#17162e70");
-      star(trainerX, G - 111, 10, accent);
-    } else {
-      const y = G * 0.33;
-      oval(175, y, 34, 34, "#ffe69f33");
-      oval(175, y, 21, 21, j === 2 ? "#d3fdff" : "#ffe396");
-      if (j === 0) {
-        for (let x = 0; x < width; x += 34) {
-          let a = G - 75 - rnd(72);
-          box(x, a, 32, 190, "#71678e");
-          spire(x + 16, a, 17, "#655581");
-          for (let b = 0; b < 4; b++)
-            box(x + 8, a + 6 + b * 18, 4, 9, "#ffd694");
+          } else if (j === 3) {
+            for (let a = 0; a < 6; a++)
+              box(x + 12 + a * 11, G - 148, 11, 148, a % 2 ? roof : "#67293c");
+            for (let a = 0; a < 4; a++) {
+              const y = G - 88 - rnd(31);
+              box(x + 16 + a * 19, G - 149, 2, y - G + 149, gold);
+              lantern(x + 16 + a * 19, y);
+            }
+            for (let a = 0; a < 3; a++) {
+              box(x + 20 + a * 20, G - 24, 17, 24, stone);
+              box(x + 21 + a * 20, G - 24, 15, 5, light);
+            }
+          } else
+            for (let a = 0; a < 6; a++) {
+              box(x + 13, G - 132 + a * 21, 64, 3, light);
+              for (let b = 0; b < 8; b++)
+                box(
+                  x + 14 + b * 8,
+                  G - 148 + a * 21,
+                  5,
+                  15,
+                  [ink, roof, stone, accent][rnd(4)],
+                );
+            }
+          box(x, 0, 7, G, light);
+          lantern(x + 4, G - 80);
         }
-        for (let x = 0; x < width; x += 100) {
-          stripe(x, G - 88, 14, 88, stone);
-          flag(x + 6, G - 130);
+        for (const a of [60, trainerX]) {
+          oval(a, G - 94, 45, 47, ink);
+          box(a - 45, G - 94, 91, 94, ink);
+          box(a - 39, G - 94, 79, 94, "#312845");
         }
-      } else if (j === 1) {
-        for (let x = 0; x < width; x += 16) pine(x, G, 90 + rnd(96), "#275c58");
-        for (let x = 0; x < width + 130; x += 120) {
-          box(x - 12, 0, 23, G, "#392d41");
-          box(x - 4, 0, 4, G, "#875447");
-          tree(x, G - 32);
-          for (let i = 0; i < 12; i++)
-            oval(x + rnd(100) - 50, rnd(55), 31, 18, "#1d5349");
-        }
-      } else if (j === 2) {
-        for (let i = 0; i < 210; i++) box(rnd(width), rnd(G), 1, 1, cream);
-        for (let x = 0; x < width; x += 48) {
-          const a = G - 65 - rnd(78);
-          box(x, a, 40, 140, "#34517c");
-          oval(x + 20, a, 20, 16, "#374985");
-          box(x + 19, a - 30, 2, 20, accent);
-          for (let i = 0; i < 4; i++) box(x + 12 + i * 6, a + 8, 3, 6, accent);
-        }
-        box(0, G - 47, width, 49, "#277a9a");
-        for (let i = 0; i < 165; i++)
-          box(rnd(width), G - 45 + rnd(40), rnd(15) + 4, 1, "#70ebff");
+        box(43, G - 69, 35, 69, stone);
+        box(46, G - 65, 28, 65, ink);
+        label("Exit", 60, G - 78);
+        box(trainerX - 29, G - 135, 59, 94, roof);
+        box(trainerX - 26, G - 130, 53, 85, "#17162e70");
+        star(trainerX, G - 111, 10, accent);
       } else {
-        for (let x = 0; x < width; x += 120)
-          oval(x, G - 48, 105, 38 + rnd(45), "#d78151");
-        for (let x = 70; x < width; x += 152)
-          oval(x, G - 12, 114, 45 + rnd(31), "#ffb954");
-        for (let x = 18; x < width; x += 173) palms(x, G);
+        if (j === 3) for (let x = 50; x < width; x += 315) palms(x, G);
+        for (const x of [20, 244, 407, 573, 752, 935])
+          if (Math.abs(x - t.door) > 128) house(x, G, 62 + rnd(17), 36);
+        house(t.door, G, 93, 60, true);
+        for (let x = 131; x < width; x += 214)
+          if (Math.abs(x - t.door) > 76) {
+            box(x, G - 57, 4, 57, ink);
+            box(x, G - 57, 21, 3, ink);
+            lantern(x + 17, G - 42);
+          }
       }
-      for (const x of [20, 244, 407, 573, 752, 935])
-        if (Math.abs(x - t.door) > 128) house(x, G, 62 + rnd(17), 36);
-      house(t.door, G, 93, 60, true);
-      for (let x = 131; x < width; x += 214)
-        if (Math.abs(x - t.door) > 76) {
-          box(x, G - 57, 4, 57, ink);
-          box(x, G - 57, 21, 3, ink);
-          lantern(x + 17, G - 42);
+      box(0, G, width, H - G, ink);
+      for (let x = 0; x < width; x += 24) {
+        stripe(x, G, 23, 15, stone);
+        box(x + 4, G + 7, 12, 2, "#ffffff25");
+      }
+      if (j === 2 && !interior) {
+        box(0, G + 16, width, H, "#15375a");
+        for (let i = 0; i < 430; i++)
+          box(rnd(width), G + 17 + rnd(H - G), rnd(25), 2, "#4cb0c055");
+      } else
+        for (let y = G + 18; y < H; y += 14)
+          for (let x = -16; x < width; x += 32)
+            box(x + (y % 4 ? 16 : 0), y, 30, 12, stone + "66");
+      if (interior) box(125, G, 212, 4, accent);
+      else
+        for (const [a, b, y] of w.ledges.slice(1)) {
+          const h = G - y;
+          box(a, h - 2, b - a, 13, ink);
+          stripe(a + 1, h, b - a - 2, 8, stone);
+          for (let x = a + 7; x < b - 9; x += 22) box(x, h + 4, 9, 2, light);
+          if (j === 1)
+            for (let x = a; x < b - 3; x += 6)
+              box(x, h + 8, 4, 3 + rnd(10), "#609444");
         }
-    }
-    box(0, G, width, H - G, ink);
-    for (let x = 0; x < width; x += 24) {
-      stripe(x, G, 23, 15, stone);
-      box(x + 4, G + 7, 12, 2, "#ffffff25");
-    }
-    if (j === 2 && !interior) {
-      box(0, G + 16, width, H, "#15375a");
-      for (let i = 0; i < 430; i++)
-        box(rnd(width), G + 17 + rnd(H - G), rnd(25), 2, "#4cb0c055");
-    } else
-      for (let y = G + 18; y < H; y += 14)
-        for (let x = -16; x < width; x += 32)
-          box(x + (y % 4 ? 16 : 0), y, 30, 12, stone + "66");
-    if (interior) box(125, G, 212, 4, accent);
-  });
+    },
+    elevation,
+  );
 }
 const faces = new Map<string, HTMLCanvasElement>();
 function actor(
@@ -1445,7 +1337,12 @@ function drawTown(w: World) {
   c.fillRect(0, 0, W, H);
   c.save();
   c.translate(-cam, dy);
-  c.drawImage(ground, 0, 0);
+  if (!interior) {
+    c.drawImage(far, 0, -dy);
+    c.drawImage(near, 0, -elevation - Math.round(dy * 0.32));
+  }
+  c.drawImage(ground, 0, -elevation);
+  drawClimbs(w);
   if (interior) {
     const x = trainerX;
     actor(w, s.teacher, x, towns[job + 1].kind, job + 1, true);
@@ -1454,7 +1351,7 @@ function drawTown(w: World) {
   } else {
     for (let i = 0; i < 64; i++) {
       const a = cam + ((i * 113.13 + w.t * 0.18) % W);
-      if (job === 2) box(a, (i * 71 + w.t * 3) % H, 1, 6, "#bcfaff88");
+      if (job === 2) box(a, (i * 71 + w.t * 0.25) % H, 2, 2, "#ffffff99");
       else if (job === 1)
         box(
           a,

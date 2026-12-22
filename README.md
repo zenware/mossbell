@@ -1,4 +1,4 @@
-# Mossbell 0.9
+# Mossbell 0.10
 
 [Play The Bellkeeper’s Trail](https://zenware.github.io/mossbell/)
 
@@ -12,6 +12,8 @@ A solo browser action RPG. Start as a Traveler in Willowbell. You can fight with
 4. Open the icon to play offline. Launch online for updates. Keep a backup in case site data gets cleared.
 
 ## Finding your way
+
+Every location has a hand-authored platform layout. Select a discovered stop on the map to see its platforms and climbs. The gold dot shows your position outdoors. The tower stays off the chart. Explore upper decks on side trails for extra hunts, or follow the ground path between towns.
 
 Five towns share a circular road. Leave Willowbell to the left or right and cross three hunting maps to reach another town. Every portal has a return gate. Tap a stop on the map to inspect the area's exits and local monsters. The gold ring marks your position.
 
@@ -102,6 +104,8 @@ Run `npm run pace` for four seeded level 1–20 playthroughs or `node pace.mjs 1
 - src/regions.ts defines the loop, hunting branches, gate pairs, encounter levels and local equipment preferences.
 - src/world.ts runs the fixed 60 Hz simulation, including enemy behavior, movement, combat and routes.
 - src/profile.ts holds character progression, seeded loot and save validation.
+- src/layout.ts defines ledges, rooftop routes, climbs and ascents for each saved area ID. The simulation and map preview use the same geometry.
+- src/scenery.ts paints the area palettes and layered landmarks from the concept sheets at runtime. No image files are required.
 - src/art.ts renders procedural pixel scenery and layered character sprites on Canvas 2D.
 - src/wardrobe.ts contains stable design IDs, dyes, class restrictions and stat choices.
 - src/sound.ts generates 36 eight-bar scores across 14 themes with Web Audio. Willowbell uses Ionian folk melodies, Briarholt a Dorian jig, Ironward a Mixolydian march, Tideglass a Lydian boat song and Saffron Reach a Phrygian vamp with 3+3+2 accents. Mines use Aeolian drones. Each map seeds its own phrases, ornaments and tempo. Sound variation is independent of simulation randomness.

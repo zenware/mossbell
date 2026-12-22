@@ -1,3 +1,4 @@
+import { layout } from "./layout.ts";
 import { rewards } from "./wardrobe.ts";
 import {
   areas,
@@ -10,8 +11,6 @@ import {
   openGates,
   mark,
   marked,
-  themes,
-  summits,
 } from "./regions.ts";
 export {
   areas,
@@ -153,57 +152,20 @@ export const packs = [
 
 export const merchant = 205,
   elder = 375;
-export const heights = [
-  [45, 82, 45, 58, 93, 40],
-  [52, 91, 48, 68, 106, 54],
-  [68, 110, 72, 40, 85, 120],
-  [57, 57, 117, 117, 57, 57],
-  [57, 105, 139, 93, 45, 78],
-  [41, 48, 94, 52, 46, 48],
-  [48, 90, 132, 132, 90, 48],
-  [55, 97, 75, 38, 74, 120],
-  [75, 123, 88, 133, 85, 44],
-];
+// [species, ledge index] for the branch-specific patrols.
+// prettier-ignore
+const roosts:Record<number,[number,number][]>={
+  6:[[10,4]],7:[[1,7]],8:[[3,7]],
+  24:[[0,7],[0,8],[0,9],[0,10]],25:[[0,2],[1,7],[0,9]],
+  26:[[7,4],[7,6]],27:[[3,4],[7,7]],28:[[6,2],[6,5]],
+  29:[[8,3]],30:[[8,7],[6,9]],31:[[4,4]],32:[[4,6]],
+  33:[[4,7]],34:[[10,3],[10,5]],35:[[10,7]]
+}
 const coyoteTicks = 6; // 100 ms after stepping off a ledge at 60 Hz.
 export function create(p = profile()) {
   const stage = p.stage,
-    level = levels[stage],
-    theme = themes[stage],
-    canopy = theme === 2 || summits.includes(stage);
-  const ledges = [
-    [0, end + 70, 0],
-    ...(heights[theme] ?? []).map((h, i) => {
-      const x = 155 + 182 * i + ((theme * i * 19) % 59);
-      // Long mill galleries, short dune outcrops, reed beds and mine galleries.
-      const width = [118, 118, 118, 158, 86, 149, 142, 117, 108][theme];
-      return [x, x + width, canopy && i === 5 ? 120 : h];
-    }),
-  ];
-  // Each upper floor overlaps the previous floor at its climb point.
-  if (stage === tower)
-    for (let i = 0; i < 8; i++)
-      ledges.push([i % 2 ? 215 : 120, i % 2 ? 410 : 320, (i + 1) * 85]);
-  if (canopy)
-    for (let i = 0; i < 4; i++)
-      ledges.push([i % 2 ? 1210 : 1110, i % 2 ? 1410 : 1310, 205 + i * 85]);
-  const climbs = ledges.slice(1).map(([l, , top], i) => {
-    const upper = stage === tower || (canopy && i >= 6);
-    const x =
-      canopy && i === 6 ? 1150 : upper ? l + (i % 2 ? 68 : 125) : l + 14;
-    return { x, top, base: upper ? top - 85 : 0, rope: (i + stage) % 2 === 0 };
-  });
-  if (stage === 22) {
-    // Two spans leave a gap over the fork. Jump it or drop to the side road.
-    ledges.push([83, 675, 169], [815, 1412, 169]);
-    for (const x of [119, 1372])
-      climbs.push({ x, base: 0, top: 169, rope: false });
-  }
-  if (edges.has(stage)) {
-    for (const x of [122, end - 74]) {
-      ledges.push([x - 42, x + 44, 86]);
-      climbs.push({ x, top: 86, base: 0, rope: false });
-    }
-  }
+    level = levels[stage];
+  const { ledges, climbs, clouds, canopy } = layout(stage);
   const bells = (stage === tower ? ledges.slice(1) : []).map(
     ([a, b, y], i) => ({
       x: (a + b) / 2,
@@ -211,12 +173,17 @@ export function create(p = profile()) {
       taken: !!(p.chimes & (1 << i)),
     }),
   );
-  const population = [...(packs[stage] ?? [])];
-  if (stage === 24) population.push(0, 0, 0, 0);
-  const mobs = population.map((kind, i) => {
+  // Optional hunts on upper decks leave the ground route intact.
+  const population = (packs[stage] ?? []).map((kind) => ({
+    kind,
+    platform: 0,
+  }));
+  for (const [kind, platform] of roosts[stage] ?? [])
+    population.push({ kind, platform });
+  const mobs = population.map(({ kind, platform }, i) => {
     const boss = kind >= 12,
       life = (19 + level * 8) * (boss ? 9 : 1);
-    const perch = i >= 6 ? ledges[i + 1] : undefined;
+    const perch = platform ? ledges[platform] : undefined;
     const x = perch
       ? (perch[0] + perch[1]) / 2
       : [262, 455, 650, 833, 1040, 1280][i];
@@ -224,6 +191,7 @@ export function create(p = profile()) {
     return {
       kind,
       home: x,
+      patrol: perch ? (perch[1] - perch[0]) / 2 - 13 : 0,
       floor,
       x,
       y: kind === 5 ? 100 : floor,
@@ -242,14 +210,6 @@ export function create(p = profile()) {
       t: 0,
     };
   });
-  const clouds =
-    level > 0
-      ? [
-          [606, 756, 282],
-          [815, 920, 328 + (stage % 3) * 10],
-          [990, 1110, 298],
-        ]
-      : [];
   return {
     p,
     stage,
@@ -429,6 +389,7 @@ export function door(w: World) {
   const action = interaction(w);
   if (action !== "Enter" && action !== "Exit") return;
   w.inside = action === "Enter";
+  Object.assign(w, layout(w.stage, w.inside));
   w.x = w.inside ? 60 : school(w).door;
   w.vx = w.vy = w.y = w.dash = w.slash = 0;
   w.ground = true;
@@ -879,6 +840,8 @@ function enemy(w: World, m: Mob, fx: FX) {
     m.push *= 0.82;
   } else m.push = 0;
 
+  if (m.patrol)
+    m.x = Math.max(m.home - m.patrol, Math.min(m.home + m.patrol, m.x));
   if (m.stun) {
     m.stun--;
     return;
@@ -922,7 +885,7 @@ function enemy(w: World, m: Mob, fx: FX) {
         m.x += dir * 0.36;
         break;
       case 3:
-        m.y = 38 + 30 * Math.sin(t * 0.065);
+        m.y = m.floor + 38 + 30 * Math.sin(t * 0.065);
         m.x += dir * 1.25;
         break;
       case 4:
@@ -934,7 +897,7 @@ function enemy(w: World, m: Mob, fx: FX) {
         break;
       case 7:
       case 13:
-        m.y = 40 + Math.sin(t * 0.06) * 23;
+        m.y = m.floor + 40 + Math.sin(t * 0.06) * 23;
         if (t % (m.boss ? 52 : 105) === 0) {
           fire(2 * dir, ((w.y - m.y) * 2) / Math.max(30, Math.abs(d)));
           if (m.boss) {
@@ -945,7 +908,7 @@ function enemy(w: World, m: Mob, fx: FX) {
         break;
       case 8:
         if (Math.abs(d) < 73) {
-          if (!m.y && t % 42 === 0) m.vy = 3;
+          if (m.y === m.floor && t % 42 === 0) m.vy = 3;
           m.x += dir * 1.7;
         }
         break;
@@ -967,9 +930,11 @@ function enemy(w: World, m: Mob, fx: FX) {
 
   if (k === 0 || k === 8 || k === 12) {
     m.y = Math.max(m.floor, m.y + m.vy);
-    if (m.floor) m.x = Math.max(m.home - 78, Math.min(m.home + 78, m.x));
+
     m.vy = Math.max(-6, m.vy - 0.21);
   }
+  if (m.patrol)
+    m.x = Math.max(m.home - m.patrol, Math.min(m.home + m.patrol, m.x));
   m.x = Math.min(
     edges.has(w.stage) ? end - 123 : end - 10,
     Math.max(edges.has(w.stage) ? 165 : 150, m.x),

@@ -217,7 +217,7 @@ test("both bosses can be defeated, respawn and award crowns; identical inputs re
     for (const n of [1, 14, 24, 25, 7, 25, 24, 14, 2, 10, 15, 16, 26, 27, 8]) {
       cross(w, n);
       if (n !== 7 && n !== 8) continue;
-      const boss = w.mobs.at(-1);
+      const boss = w.mobs.find((m) => m.boss);
       w.x = 1190;
       for (let j = 0; j < 1000 && boss.hp; j++)
         tick(w, 1, { attack: true, skill: j % 105 === 0 ? 2 : 0 });
@@ -344,7 +344,7 @@ test("both ambushers lock a warning, allow dodging and have a harmless recovery"
 test("a Ranger must approach and collect each landed drop; full bags leave gear behind", () => {
   const w = create(profile("Pip", 1));
   setup(w, 7);
-  const boss = w.mobs.at(-1);
+  const boss = w.mobs.find((m) => m.boss);
   w.mobs = [boss];
   boss.hp = 1;
   w.x = boss.x - 90;
@@ -940,4 +940,78 @@ test("regional scores stay in mode across ornaments and chord changes", async ()
     }
     assert.equal(s.melody.filter((n) => n !== null).at(-1), 0);
   });
+});
+
+test("all 36 locations have distinct traversable platforms and working climbs", () => {
+  const signatures = new Set();
+  for (let stage = 0; stage < areas.length; stage++) {
+    const w = create();
+    setup(w, stage);
+    w.mobs = [];
+    signatures.add(JSON.stringify(w.ledges));
+    const support = (x, y) =>
+      w.ledges.some(([l, r, h]) => l <= x && x <= r && h === y);
+    for (const gate of gates[stage])
+      assert.ok(support(gate.x, gate.y ?? 0), areas[stage]);
+    for (const a of w.climbs) {
+      const where = areas[stage] + " at " + a.x;
+      assert.ok(support(a.x, a.base) && support(a.x, a.top), where);
+      Object.assign(w, {
+        x: a.x,
+        y: a.base,
+        vx: 0,
+        vy: 0,
+        ground: true,
+        rope: false,
+      });
+      const frames = Math.ceil((a.top - a.base) / 2);
+      tick(w, frames, { up: true });
+      assert.equal(w.y, a.top, where);
+      tick(w, frames, { down: true });
+      assert.equal(w.y, a.base, where);
+    }
+    for (const [l, r, y] of w.ledges.slice(1))
+      assert.ok(
+        w.climbs.some((a) => a.x >= l && a.x <= r && a.top === y),
+        areas[stage],
+      );
+  }
+  assert.equal(signatures.size, areas.length);
+});
+test("each training hall isolates outdoor collision geometry and restores its rooftop routes", () => {
+  for (let j = 0; j < 4; j++) {
+    const w = create();
+    setup(w, schoolStart + j);
+    const original = w.ledges;
+    w.x = schools[j].door;
+    door(w);
+    assert.ok(w.inside);
+    assert.equal(w.ledges.length, 1);
+    assert.equal(w.climbs.length, 0);
+    door(w);
+    assert.deepEqual(w.ledges, original);
+  }
+});
+
+test("upper patrols stay on their own platforms, including after knockback", () => {
+  for (let id = 0; id < areas.length; id++) {
+    const w = create();
+    setup(w, id);
+    for (const m of w.mobs.filter((m) => m.floor)) {
+      const shelf = w.ledges.find(
+        ([a, b, h]) => h === m.floor && a <= m.home && b >= m.home,
+      );
+      assert.ok(shelf);
+      w.x = m.home + 55;
+      w.immune = 5000;
+      m.push = 28;
+      for (let i = 0; i < 180; i++) {
+        tick(w, 1);
+        assert.ok(
+          m.x >= shelf[0] && m.x <= shelf[1] && m.y >= m.floor,
+          areas[id],
+        );
+      }
+    }
+  }
 });
