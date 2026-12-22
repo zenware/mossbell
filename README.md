@@ -31,7 +31,7 @@ At level 12, return to your class trainer to learn either specialization. Change
 |---|---|---|
 | Knight | Vanguard sword finishers heal 6% HP | Lancer spear basics reach farther and deal 25% more damage |
 | Ranger | Windshot bow finishers pierce and refund one arrow on hit | Siegebreaker crossbow basics briefly stun ordinary foes |
-| Mage | Sunweaver staff fireballs deal 50% more damage | Runesmith wand basics restore 6 energy on hit |
+| Mage | Sunweaver staff fireballs deal 50% more damage | Runesmith wand basics restore 6 mana on hit |
 | Rogue | Nightblade dagger finishers deal double base damage | Gale kunai pierce and travel twice as far |
 
 Wisps lock their aim for half a second. Move away from the dotted line, stun the wisp or climb out of range. A wisp cannot start or finish a shot more than 110 world units above or below its target. Bolts travel at 1.75 units per tick at every angle.
@@ -62,7 +62,11 @@ The Drowned Ferryman guards the basement. Jump the rising water and move clear o
 
 Training opens at level 3. Four towns along the roads have trainers. Explore buildings and talk to the people inside. You can decline training or switch classes for free later. Switching refunds skill ranks and removes incompatible weapons from active use. You keep the items.
 
-Travel preserves your health. Five seconds after dealing or taking damage, you start recovering 2.5% of maximum health every half second, rounded up. Potions restore 40% immediately and grant +30% monster XP for the next 50 kills. Drinking again refreshes the count. XP+ shows the kills remaining. New characters start with three, and potion sellers stock more for 8 GP. Regional food stalls sell meals for 4 GP that restore 25% HP. A road cart charges 500 GP per trip between towns you’ve already visited. Walking is free.
+Travel preserves your health. Five seconds after dealing or taking damage, you start recovering 2.5% of maximum health every half second, rounded up. Health potions restore 40% immediately and grant +30% monster XP for the next 50 kills. Drinking again refreshes the count. XP+ shows the kills remaining. New characters start with three, and potion sellers stock more for 8 GP. Regional food stalls sell meals for 4 GP that restore 25% HP. A road cart charges 500 GP per trip between towns you’ve already visited. Walking is free.
+
+All five potion shops sell mana potions for 6 GP. Each restores up to 50 of your 100 mana. Traveling preserves mana, and saves retain whole mana points. Check **Build** for your regeneration rate.
+
+In **Menu → Auto potions**, set separate thresholds for health (10–40%) and mana (10–50%). Both default to Off for each character. On hunting trails and in the basement, a potion is used at or below the selected threshold if one is available. In the basement, health takes priority during the shared cooldown.
 
 ## Playing
 
@@ -72,7 +76,8 @@ Travel preserves your health. Five seconds after dealing or taking damage, you s
 | Climb | Hold up or down within 32 pixels of a grounded endpoint or 13 pixels in midair | W / S |
 | Jump | Hold ↑ on the right for height, press again in the air | Space |
 | Drop through | Hold down and jump | S + Space |
-| Drink potion | Tap ✚ | H |
+| Drink health potion | Tap ✚ | H |
+| Drink mana potion | Tap ◆ | F |
 | Attack | Hold crossed swords | X or J |
 | Class movement | Lower left skill | Shift |
 | Two combat skills | Top two skills | Q / E |
@@ -80,7 +85,7 @@ Travel preserves your health. Five seconds after dealing or taking damage, you s
 | Collect nearby drops | Pick up | Z or Enter |
 | Map / inventory / menu | Top buttons | M / B / P or Escape |
 
-Health, energy and experience run from top to bottom. Skills use 12, 20 or 35 energy, which regenerates automatically. Menu includes automatic basic attacks, left-handed mode, sound, and FPS and simulation timing.
+Health, mana and experience run from top to bottom. Skills use 12, 20 or 35 mana. Basic attacks are free. Mages recover 4 mana per second plus 0.1 per Intelligence, up to 8 per second before a tome adds 3. Menu includes automatic basic attacks, left-handed mode, sound, and FPS and simulation timing.
 
 - Knight charges, stuns and hits groups. Ranger fires from range and backflips. Mage blinks and freezes. Rogue moves quickly and can ambush foes.
 - Look for a gold ! above residents. Ask about local hunts, carry parcels between towns and help the armorers. Check Quests for progress.
@@ -108,7 +113,7 @@ Everyday weapons start with one bonus point. Sticks give Intelligence, simple sw
 | --- | --- | --- |
 | Knight | Sword and shield for damage reduction | Two-handed spear for reach |
 | Ranger | Two-handed bow for quick shots | Two-handed crossbow for piercing bolts |
-| Mage | Two-handed staff for heavier spells | Wand and tome for speed and energy |
+| Mage | Two-handed staff for heavier spells | Wand and tome for speed and mana |
 | Rogue | Dagger for fast melee | Kunai for ranged basic attacks |
 
 Two-handed weapons put the off-hand item back in your bag. An empty main hand uses a practice weapon with no gear bonus. Training equips an eligible class weapon from the bag if available. A universal weapon gives any class melee basics. Class skills remain available.
@@ -123,7 +128,7 @@ Earn three attribute points and one skill rank per level up to level 20. Build s
 | --- | --- |
 | Strength | Health and physical attack, strongest for Knights |
 | Dexterity | Critical chance and physical attack, strongest for Rangers and Rogues |
-| Intelligence | Mage attack and energy regeneration for everyone |
+| Intelligence | Mage attack and mana regeneration for everyone |
 | Vitality | Four health per point |
 | Agility | Movement and basic attack speed |
 | Luck | Critical damage and chance of higher rarity |
@@ -142,7 +147,7 @@ Run `devenv shell` to load Node 24, install npm dependencies and provide Python 
 
 For the optional multi-touch regression test, build the client, run `npm install --no-save --package-lock=false playwright` and `npx playwright install chromium`, then run `node controls.cjs`. Set `CHROMIUM_PATH` to use an existing Chromium executable. The test exercises both release orders, rapid action changes, lost pointer releases, slides, cancellation, focus loss and keyboard input.
 
-Run `npm run pace` for four seeded level 1–20 playthroughs or `node pace.mjs 1` for the Ranger route alone. The script runs actual movement, combat, hit pauses, drops, spending, travel, training and death recovery at 60 ticks per simulated second without rendering. It asserts 30–60 minutes per route. These are continuous hunting runs with no menus, side quests or tower bonus. They measure a repeatable baseline. Run `npm run pace -- --compare` to compare a generalist using starter gear, a character investing in class attack and equipping drops, and that same strategy with potions purchased in towns. The simulation skips shopping time. The 30–60 minute target applies to the equipped run without potions.
+Run `npm run pace` for four seeded level 1–20 playthroughs or `node pace.mjs 1` for the Ranger route alone. The script runs actual movement, combat, hit pauses, drops, spending, travel, training and death recovery at 60 ticks per simulated second without rendering. It asserts 30–60 minutes per route. These are continuous hunting runs with no menus, side quests or tower bonus. They measure a repeatable baseline. Run `npm run pace -- --compare` to compare a generalist using starter gear, a character investing in class attack and equipping drops, and that same strategy with health potions purchased in towns. The simulation skips shopping time. The 30–60 minute target applies to the equipped run without potions.
 
 - src/lore.ts defines regional stories, food, the ferry quest and creature materials.
 - src/regions.ts defines the loop, hunting branches, gate pairs, encounter levels and local equipment preferences.

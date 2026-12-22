@@ -1854,3 +1854,123 @@ test("all four classes can beat the Ferryman with timed dodges, but trading hits
       assert.deepEqual(parse(JSON.stringify(w.p)), w.p);
     }
 });
+
+import { drinkMana } from "./src/world.ts";
+import { manaPerSecond } from "./src/profile.ts";
+
+test("level ten Mage exhausts mana on repeated fireballs but keeps free basics", () => {
+  const p = profile("Ivy", 2);
+  p.level = 10;
+  p.stats[5] = 17;
+  assert.equal(stat(p, 5), 18);
+  const w = create(p);
+  assert.equal(manaPerSecond(p), 5.8);
+  for (let i = 0; i < 7; i++) {
+    tick(w, 1, { skill: 2 });
+    assert.equal(w.cool[2], 80);
+    tick(w, 79);
+  }
+  tick(w, 1, { skill: 2 });
+  assert.equal(w.cool[2], 0);
+  assert.ok(w.energy < 20);
+  tick(w, 1, { attack: true });
+  assert.ok(w.cool[0] > 0);
+  const left = w.energy;
+  cross(w, 1);
+  assert.equal(w.energy, left);
+  tick(w, 60);
+  assert.ok(Math.abs(w.energy - left - 5.8) < 1e-8);
+  tick(w, 1200);
+  assert.equal(w.energy, 100);
+  p.stats[5] = 55;
+  assert.equal(manaPerSecond(p), 8);
+  assert.equal(manaPerSecond(profile("Kit", 0)), 19.2);
+});
+test("mana potions restore up to 50, never spend at full or revive, and leave XP alone", () => {
+  const w = create(profile("Ivy", 2));
+  w.p.manaPotions = 2;
+  assert.ok(!drinkMana(w));
+  w.energy = 12;
+  assert.ok(drinkMana(w));
+  assert.equal(w.energy, 62);
+  w.hp = 0;
+  assert.ok(!drinkMana(w));
+  w.hp = 1;
+  assert.ok(drinkMana(w));
+  assert.equal(w.energy, 100);
+  assert.equal(w.p.manaPotions, 0);
+  assert.equal(w.p.boostedKills, 0);
+  assert.equal(w.hp, 1);
+  w.energy = 0;
+  assert.ok(!drinkMana(w));
+});
+test("auto potions are opt-in, independent and only trigger on dangerous maps", () => {
+  const w = create(profile("Ivy", 2));
+  const p = w.p;
+  p.manaPotions = 3;
+  w.hp = 1;
+  w.energy = 5;
+  tick(w, 1);
+  p.autoHealth = 30;
+  p.autoMana = 20;
+  tick(w, 1);
+  assert.equal(p.potions, 3);
+  assert.equal(p.manaPotions, 3);
+  cross(w, 1);
+  w.energy = 39;
+  tick(w, 1, { skill: 2 });
+  assert.equal(p.potions, 2);
+  assert.equal(p.manaPotions, 2);
+  assert.ok(w.energy > 69 && w.energy < 70);
+  tick(w, 20);
+  assert.equal(p.potions, 2);
+  assert.equal(p.manaPotions, 2);
+  p.autoMana = 0;
+  w.energy = 1;
+  tick(w, 1);
+  assert.equal(p.manaPotions, 2);
+  w.hp = 0;
+  tick(w, 1);
+  assert.equal(p.potions, 2);
+});
+test("auto health wins the shared basement cooldown", () => {
+  const w = create(profile("Ivy", 2));
+  w.p.level = 20;
+  equipExpedition(w.p);
+  setup(w, basement);
+  w.p.autoHealth = 40;
+  w.p.autoMana = 50;
+  w.p.manaPotions = 2;
+  w.energy = 0;
+  w.hp = 1;
+  tick(w, 1);
+  assert.equal(w.p.potions, 2);
+  assert.ok(!drinkMana(w));
+  tick(w, 299);
+  assert.equal(w.p.manaPotions, 2);
+  tick(w, 1);
+  assert.equal(w.p.manaPotions, 1);
+});
+test("mana and potion settings migrate, round-trip and reject invalid saves", () => {
+  const old = profile();
+  for (const key of ["mana", "manaPotions", "autoHealth", "autoMana"])
+    delete old[key];
+  assert.deepEqual(parse(JSON.stringify(old)), profile());
+  const next = {
+    ...old,
+    mana: 23,
+    manaPotions: 17,
+    autoHealth: 30,
+    autoMana: 20,
+  };
+  const p = parse(JSON.stringify(next));
+  assert.deepEqual(p, next);
+  assert.equal(create(p).energy, 23);
+  for (const invalid of [
+    { mana: 101 },
+    { manaPotions: 1000 },
+    { autoHealth: 50 },
+    { autoMana: -1 },
+  ])
+    assert.throws(() => parse(JSON.stringify({ ...next, ...invalid })));
+});

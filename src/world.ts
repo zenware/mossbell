@@ -46,6 +46,7 @@ import {
   power,
   add,
   maxHP,
+  manaPerSecond,
   attack,
   bonusAttack,
   xp,
@@ -288,7 +289,7 @@ export function create(p = profile()) {
     hp: p.health < 0 ? maxHP(p) : Math.max(1, Math.min(p.health, maxHP(p))),
     push: 0,
     combo: 0,
-    energy: 100,
+    energy: p.mana,
     ground: true,
     jumps: airJumps(p),
     lastKill: -Infinity,
@@ -354,10 +355,10 @@ export function atCart(w: World) {
   );
 }
 function arrive(w: World, n: number, x: number) {
-  const { p, hp, drops, day } = w;
+  const { p, hp, drops, day, energy } = w;
   p.stage = n;
   p.visited = mark(p.visited, n);
-  Object.assign(w, create(p), { x, drops, day, immune: 90 });
+  Object.assign(w, create(p), { x, drops, day, energy, immune: 90 });
   w.hp = hp || Math.ceil(maxHP(p) * 0.35);
   w.dir = x > 850 ? -1 : 1;
 }
@@ -746,6 +747,16 @@ export function drink(w: World, fx: FX = () => {}) {
   const n = Math.min(Math.ceil(maxHP(w.p) * 0.4), maxHP(w.p) - w.hp);
   w.hp += n;
   fx("bell", w.x, w.y + 38, "+" + n + " HP");
+  return true;
+}
+export function drinkMana(w: World, fx: FX = () => {}) {
+  if (w.healingDelay || !w.hp || w.energy >= 100 || !w.p.manaPotions)
+    return false;
+  w.p.manaPotions--;
+  if (w.stage === basement) w.healingDelay = 300;
+  const amount = Math.min(50, 100 - w.energy);
+  w.energy += amount;
+  fx("bell", w.x, w.y + 46, "+" + Math.ceil(amount) + " MP");
   return true;
 }
 // Slimes slide, boars charge, and bosses barely budge.
@@ -1474,13 +1485,8 @@ export function step(w: World, i: Input, fx: FX = () => {}) {
         d.landed = true;
       }
     }
-  w.energy = Math.min(
-    100,
-    w.energy +
-      0.32 +
-      0.008 * stat(p, 5) +
-      (p.bag[p.gear[4]]?.form === "tome" ? 0.05 : 0),
-  );
+  if (w.energy < 100)
+    w.energy = Math.min(100, w.energy + manaPerSecond(p) / 60);
   if (w.immune) w.immune--;
   if (w.slash) w.slash--;
   if (w.drop) w.drop--;
@@ -1662,6 +1668,12 @@ export function step(w: World, i: Input, fx: FX = () => {}) {
     }
     return --b.ttl > 0;
   });
+  // Resolve damage and spending first. Health takes priority during the
+  // shared basement cooldown. Never spend supplies while resting in town.
+  if (w.hp && w.level > 0 && !w.healingDelay) {
+    if (p.autoHealth && w.hp * 100 <= p.autoHealth * maxHP(p)) drink(w, fx);
+    if (p.autoMana && w.energy <= p.autoMana) drinkMana(w, fx);
+  }
 }
 
 export const postX = 570;

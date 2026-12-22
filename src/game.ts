@@ -49,6 +49,7 @@ import {
   rescue,
   pickup,
   drink,
+  drinkMana,
   nearby,
   schoolStart,
   school,
@@ -102,6 +103,7 @@ import {
   value,
   add,
   maxHP,
+  manaPerSecond,
   attack,
   need,
   points,
@@ -210,6 +212,7 @@ function write(raw: string | null, bank = book.bank) {
 }
 function save() {
   if (slot < 0) return false;
+  p.mana = Math.floor(w.energy);
   p.health = w.hp || Math.ceil(maxHP(p) * 0.35);
   return write(JSON.stringify(p));
 }
@@ -918,6 +921,8 @@ function build() {
         " attack · " +
         maxHP(p) +
         " HP · " +
+        manaPerSecond(p).toFixed(1) +
+        " mana/s · " +
         p.xp +
         " / " +
         need(p) +
@@ -1055,7 +1060,7 @@ function supplies() {
     " · Shot 1 / Volley 3 / Rain 5</p>" +
     grid(
       button(
-        "Potion ×" + p.potions + " · 40% HP · +30% XP for 50 kills",
+        "Health potion ×" + p.potions + " · 40% HP · +30% XP for 50 kills",
         () => {
           drink(w, fx);
           show("Bag");
@@ -1063,6 +1068,15 @@ function supplies() {
         "green",
         !!w.healingDelay || !p.potions || w.hp >= maxHP(p),
       ) +
+        button(
+          "Mana potion ×" + p.manaPotions + " · +50 MP",
+          () => {
+            drinkMana(w, fx);
+            show("Bag");
+          },
+          "green",
+          !!w.healingDelay || !p.manaPotions || w.energy >= 100,
+        ) +
         p.meals
           .map((n, i) =>
             n
@@ -1296,7 +1310,12 @@ function shop() {
         8,
         () => p.potions++,
         p.potions >= 999,
-      )
+      ) +
+      "<p>Restore 50 mana · Carrying " +
+      p.manaPotions +
+      "</p>" +
+      buy("Mana potion", 6, () => p.manaPotions++, p.manaPotions >= 999) +
+      button("Auto potions", () => show("AutoPotions"))
     );
   if (npc.role === "Food")
     return (
@@ -1675,6 +1694,39 @@ function fieldGuide() {
     "</div>"
   );
 }
+function autoPotions() {
+  function choices(key: "autoHealth" | "autoMana", title: string, max: number) {
+    return (
+      "<h3>" +
+      title +
+      " · " +
+      (p[key] ? p[key] + "%" : "Off") +
+      "</h3>" +
+      '<div class="thresholds">' +
+      Array.from({ length: max / 10 + 1 }, (_, index) => {
+        const value = index * 10;
+        return button(
+          value ? value + "%" : "Off",
+          () => {
+            p[key] = value;
+            show("AutoPotions");
+          },
+          p[key] === value ? "on" : "",
+        );
+      }).join("") +
+      "</div>"
+    );
+  }
+  return (
+    "<h2>Auto potions</h2><p>On hunting trails and in the basement, use a potion when the bar reaches the selected percentage or lower. Settings apply to " +
+    p.name +
+    ".</p>" +
+    choices("autoHealth", "Health ×" + p.potions, 40) +
+    choices("autoMana", "Mana ×" + p.manaPotions, 50) +
+    "<p>Health potions restore 40% HP. Mana potions restore 50 MP. In the basement, health takes priority and both share the five-second cooldown with meals.</p>" +
+    button("Back to menu", () => show("Menu"))
+  );
+}
 function menu() {
   return (
     "<h2>" +
@@ -1693,6 +1745,7 @@ function menu() {
           perf = !perf;
           show("Menu");
         }) +
+        button("Auto potions", () => show("AutoPotions")) +
         button(auto ? "Auto attack on" : "Auto attack off", () => {
           auto = !auto;
           show("Menu");
@@ -1735,7 +1788,7 @@ function menu() {
       : "") +
     "<p>Look for ! above townspeople. Inspect crossed oars on the roads and read the notes on items in your Bag.</p>" +
     "<p>Chain three basic attacks within a second of each other for a stronger finisher. A gold attack button means the finisher is ready. Taking damage interrupts the chain. Look for crowned elites, smash crates on high ledges and visit armorers to craft sets. On tall trails, approach a class marker on the ground and interact for a shortcut.</p>" +
-    "<p>Defeat another monster within 5 seconds at 75% HP or higher for ★ up to +25% XP based on attack from stats and gear. Tap ✚ or press H to drink a potion. Healing starts five seconds after the last hit. Hold attack to swing or shoot. Hold jump for height. Double jump at Lv 5 (Lv 3 with Cloud boots), triple jump at Lv 20. Hold ↑ or ↓ on ropes and ladders. Press ↓ and jump to drop through a platform.</p><small>A/D move · W/S climb · Space jump · X attack · Shift evade · Q/E skills · Enter interact · Z pick up · M map · B bag · P pause</small>" +
+    "<p>Defeat another monster within 5 seconds at 75% HP or higher for ★ up to +25% XP based on attack from stats and gear. Tap ✚ or press H for health, ◆ or F for mana. Set thresholds in Menu → Auto potions. Healing starts five seconds after the last hit. Hold attack to swing or shoot. Hold jump for height. Double jump at Lv 5 (Lv 3 with Cloud boots), triple jump at Lv 20. Hold ↑ or ↓ on ropes and ladders. Press ↓ and jump to drop through a platform.</p><small>A/D move · W/S climb · Space jump · X attack · Shift evade · Q/E skills · Enter interact · Z pick up · M map · B bag · P pause</small>" +
     grid(
       button("Delete character", () => show("Delete")) +
         button("View roads", () => show("Map"), "green"),
@@ -1783,6 +1836,7 @@ function show(page: string) {
     },
     Bank: bank,
     Menu: menu,
+    AutoPotions: autoPotions,
   };
   if (page === "Home") main.innerHTML = home();
   else if (page === "Create") {
@@ -1928,13 +1982,14 @@ el("context").onclick = () => {
   interact();
 };
 el("pause").onclick = () => show("Menu");
-function usePotion() {
-  if (!screen && drink(w, fx)) {
+function usePotion(use = drink) {
+  if (!screen && use(w, fx)) {
     save();
     hud();
   }
 }
-el("potion").onclick = usePotion;
+el("potion").onclick = () => usePotion();
+el("mana").onclick = () => usePotion(drinkMana);
 el("map").onclick = () => show("Map");
 el("bag").onclick = () => show("Bag");
 const buttons = ["dash", "one", "two"];
@@ -2084,6 +2139,7 @@ window.onkeydown = (e) => {
   }
   if (screen) return;
   if (e.code === "KeyH") usePotion();
+  if (e.code === "KeyF") usePotion(drinkMana);
   if (e.code === "KeyM") show("Map");
   if (e.code === "KeyB") show("Bag");
   if (e.code === "Enter" || (e.code === "KeyZ" && context() === "Pickup")) {
@@ -2128,6 +2184,7 @@ function hud() {
     w.inside,
     w.chain,
     p.potions,
+    p.manaPotions,
     Math.ceil(w.healingDelay / 60),
     p.boostedKills,
     p.arrows,
@@ -2160,6 +2217,12 @@ function hud() {
       ? Math.ceil(w.healingDelay / 60) + "s"
       : "✚ " + p.potions;
     flask.disabled = !!w.healingDelay || !p.potions || w.hp >= maxHP(p);
+    const mana = el("mana") as HTMLButtonElement;
+    mana.hidden = p.job === traveler;
+    mana.textContent = w.healingDelay
+      ? Math.ceil(w.healingDelay / 60) + "s"
+      : "◆ " + p.manaPotions;
+    mana.disabled = !!w.healingDelay || !p.manaPotions || w.energy >= 100;
     el("vitals").innerHTML =
       row(
         "<span>Lv " +

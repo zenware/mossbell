@@ -569,6 +569,18 @@
         max-width: 36vw;
       }
     }
+    #mana {
+      color: #8becff;
+      background: #213f69;
+    }
+    .thresholds {
+      display: flex;
+      gap: 4px;
+    }
+    .thresholds button {
+      flex: 1;
+      padding: 4px 2px;
+    }
     #potion {
       color: #ffb5ab;
       background: #622e48;
@@ -729,6 +741,17 @@
       overflow: hidden;
       font-size: 11px;
     }
+    @media (max-width: 820px) {
+      header section { gap: 3px; }
+      header button { padding: 4px 6px; font-size: 12px; }
+    }
+    @media (max-width: 410px) {
+      header section { gap: 2px; }
+      header button { padding: 4px 3px; font-size: 11px; }
+      #vitals { min-width: 0; flex: 1; }
+      #vitals .row { flex-wrap: wrap; gap: 1px 4px; }
+      #location { top: calc(81px + env(safe-area-inset-top)); }
+    }
   </style>
   <canvas id="scene"></canvas>
   <div id="hud" hidden>
@@ -736,6 +759,7 @@
       <div id="vitals"></div>
       <section>
         <button id="potion" aria-label="Drink health potion">✚</button
+        ><button id="mana" aria-label="Drink mana potion">◆</button
         ><button id="map">Map</button><button id="bag">Bag</button
         ><button id="pause" aria-label="Menu">☰</button>
       </section>

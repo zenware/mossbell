@@ -95,7 +95,7 @@ export const arms = {
   dagger: [3, 2, 1, "Quick strikes"],
   kunai: [3, 4, 1, "Thrown blades"],
   shield: [0, 1, 0, "20% damage reduction"],
-  tome: [2, 5, 0, "+3 energy/s"],
+  tome: [2, 5, 0, "+3 mana/s"],
 } as const;
 export type Arm = keyof typeof arms;
 const defaults: Arm[] = ["sword", "bow", "staff", "dagger", "stick"];
@@ -124,7 +124,7 @@ export const specializations = [
   ],
   [
     ["Sunweaver", "Staff fireballs deal 50% more damage."],
-    ["Runesmith", "Wand basics restore 6 energy on hit."],
+    ["Runesmith", "Wand basics restore 6 mana on hit."],
   ],
   [
     ["Nightblade", "Dagger finishers deal double damage."],
@@ -445,6 +445,10 @@ export function profile(name = "Pip", job = traveler) {
     xp: 0,
     coins: 15,
     potions: 3,
+    manaPotions: 0,
+    mana: 100,
+    autoHealth: 0,
+    autoMana: 0,
     boostedKills: 0,
     arrows: 120,
     masteries: [-1, -1, -1, -1],
@@ -594,6 +598,14 @@ const weights = [
   [0.4, 0.9, 0],
   [0.65, 0.65, 0],
 ];
+export function manaPerSecond(p: Profile) {
+  const intelligence = stat(p, 5);
+  const rate =
+    p.job === 2
+      ? Math.min(8, 4 + 0.1 * intelligence)
+      : 19.2 + 0.48 * intelligence;
+  return rate + (p.bag[p.gear[4]]?.form === "tome" ? 3 : 0);
+}
 export function statHints(p: Profile) {
   const [str, dex, int] = weights[p.job];
   const bonus = (a: number) => (a ? "+" + a + " attack · " : "");
@@ -603,7 +615,7 @@ export function statHints(p: Profile) {
     "Run speed · faster basics",
     "+1.5% crit damage · loot",
     bonus(dex) + "+0.6% crit chance",
-    bonus(int) + "+0.48 energy/s",
+    bonus(int) + (p.job === 2 ? "+0.1 mana/s up to 8/s" : "+0.48 mana/s"),
   ];
 }
 export function attack(p: Profile) {
@@ -760,6 +772,10 @@ export function parse(raw: string): Profile {
   for (const [key, max] of [
     ["arrows", 1e12],
     ["boostedKills", 50],
+    ["manaPotions", 999],
+    ["mana", 100],
+    ["autoHealth", 40],
+    ["autoMana", 50],
     ["relay", relay.length],
     ["weaving", 5],
     ["referral", 3],
