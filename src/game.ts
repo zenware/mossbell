@@ -10,6 +10,7 @@ import {
   setText,
 } from "./workshop.ts";
 import {
+  guideGoal,
   customs,
   errands,
   observations,
@@ -1809,26 +1810,33 @@ function fieldGuide() {
     "Fires a fan. Below half HP, move between the three lightning lanes.",
     "Jump over the flood. Step out of the marked lanes. Below half HP, three lanes strike and the warnings shorten. Meals and potions share a five-second cooldown.",
   ];
-  return (
-    '<h2>Field Guide</h2><div class="field-guide">' +
-    beasts
-      .map(
-        (name, i) =>
-          '<article><canvas aria-hidden="true" width="360" height="300"></canvas><strong>' +
-          name +
-          "</strong><small>" +
-          tells[i] +
-          "<br>Drops " +
-          (i === 14
-            ? "Ferryman’s Obol"
-            : i
-              ? materials[i]
-              : "lime, azure or rose slime drops by habitat") +
-          "</small></article>",
-      )
-      .join("") +
-    "</div>"
-  );
+  const seen = p.guideKills.filter((n) => n > 0).length;
+  const unlocked = p.guideKills.filter((n, k) => n >= guideGoal(k)).length;
+  const entries = beasts
+    .map((name, i) => {
+      const kills = p.guideKills[i],
+        goal = guideGoal(i);
+      if (!kills) return "";
+      if (kills < goal)
+        return `<article class="research"><strong>${name}</strong>
+      <small>${kills} / ${goal} defeated</small>
+      <progress value="${kills}" max="${goal}" aria-label="${name} progress"></progress>
+      <small>${goal - kills} more to unlock</small></article>`;
+      const drop =
+        i === 14
+          ? "Ferryman’s Obol"
+          : i
+            ? materials[i]
+            : "lime, azure or rose slime drops by habitat";
+      return `<article><canvas data-kind="${i}" aria-hidden="true" width="360" height="300"></canvas>
+      <strong>${name}</strong><small>${kills} defeated</small><small>${tells[i]}<br>Drops ${drop}</small></article>`;
+    })
+    .join("");
+  return `<h2>Field Guide · ${unlocked}/${beasts.length} unlocked</h2>
+    <p>Defeat ${guideGoal(0)} of a kind or beat a boss once to reveal its portrait, attacks and drops. Elite kills count toward their species.</p>
+    ${seen === 0 ? "<p>Defeat your first creature to start tracking it here.</p>" : ""}
+    <div class="field-guide">${entries}</div>
+    ${seen < beasts.length ? "<p>" + (beasts.length - seen) + " still undiscovered</p>" : ""}`;
 }
 function autoPotions() {
   function choices(key: "autoHealth" | "autoMana", title: string, max: number) {
@@ -2025,7 +2033,8 @@ function show(page: string) {
   if (page === "Guide")
     main
       .querySelectorAll<HTMLCanvasElement>(".field-guide canvas")
-      .forEach((node, k) => {
+      .forEach((node) => {
+        const k = Number(node.dataset.kind);
         const g = node.getContext("2d")!;
         g.translate(180, 32);
         g.scale(2.5, 2.5);
@@ -2488,14 +2497,17 @@ function tick() {
     show("Fall");
     return;
   }
-  if (crowns !== p.bosses) {
-    toast(
-      p.bosses === 3
-        ? "Both crowns won! Claim your reward in Quests."
-        : "First crown won! Check Quests.",
-    );
-    save();
-  } else if (p.level !== level || w.t % 180 === 0) save();
+  if (w.unlocked.length) {
+    const names = w.unlocked.map((k) => beasts[k]).join(", ");
+    const crown =
+      crowns === p.bosses
+        ? ""
+        : p.bosses === 3
+          ? " · Both crowns won! Claim your reward in Quests."
+          : " · First crown won! Check Quests.";
+    toast("Field Guide unlocked · " + names + crown);
+  }
+  if (w.unlocked.length || p.level !== level || w.t % 180 === 0) save();
   if (delay && !--delay) el("toast").textContent = "";
   for (let j = particles.length - 1; j >= 0; j--) {
     const a = particles[j];

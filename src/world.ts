@@ -1,4 +1,5 @@
 import {
+  guideGoal,
   errands,
   landings,
   customs,
@@ -115,23 +116,7 @@ export type Drop = {
   floor: number;
   landed: boolean;
 } & Reward;
-export const beasts = [
-  "Slime",
-  "Puffcap",
-  "Snail",
-  "Bat",
-  "Boar",
-  "Spider",
-  "Beetle",
-  "Wisp",
-  "Mimic",
-  "Sprout",
-  "Golem",
-  "Shaman",
-  "Cap King",
-  "Sky Warden",
-  "The Drowned Ferryman",
-];
+export { beasts } from "./lore.ts";
 export const packs = [
   [],
   [0, 2, 0, 9, 1, 2],
@@ -296,6 +281,7 @@ export function create(p = profile()) {
     ground: true,
     jumps: airJumps(p),
     lastKill: -Infinity,
+    unlocked: [] as number[],
     healingDelay: 0,
     coyote: coyoteTicks,
     buffer: 0,
@@ -865,6 +851,7 @@ function hit(
   if (m.hp) return;
   m.respawn = m.boss ? 1800 : 390;
   p.kills++;
+  if (++p.guideKills[m.kind] === guideGoal(m.kind)) w.unlocked.push(m.kind);
   if (
     w.level >= 11 &&
     p.level >= 11 &&
@@ -1487,6 +1474,7 @@ function rideShortcut(w: World, fx: FX) {
   }
 }
 export function step(w: World, i: Input, fx: FX = () => {}) {
+  w.unlocked.length = 0;
   if (!w.hp) return;
   const p = w.p;
   w.t++;

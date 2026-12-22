@@ -1,3 +1,25 @@
+// Creature order is part of the save format. Append new species.
+export const beasts = [
+  "Slime",
+  "Puffcap",
+  "Snail",
+  "Bat",
+  "Boar",
+  "Spider",
+  "Beetle",
+  "Wisp",
+  "Mimic",
+  "Sprout",
+  "Golem",
+  "Shaman",
+  "Cap King",
+  "Sky Warden",
+  "The Drowned Ferryman",
+];
+export function guideGoal(kind: number) {
+  return kind >= 12 ? 1 : 5;
+}
+
 // Material IDs 0–13 follow the bestiary. New varieties append to preserve saves.
 export const materials = [
   "Lime Slime Drop",

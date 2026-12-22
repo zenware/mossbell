@@ -51,7 +51,7 @@ Wisps lock their aim for half a second. Move away from the dotted line, stun the
 
 ## Field Guide
 
-Open **Menu → Field Guide** for all 12 creatures and three bosses, plus notes on how to read their attacks. The illustrations use the same drawing functions as combat. Heroes, villagers, gear and scenery share the creatures’ smooth outlines and shaded curves.
+Open **Menu → Field Guide** to track each character’s discoveries. The first kill reveals a name and progress. Defeat five of a species or beat a boss once to unlock the portrait, attack notes and drops. Elites count toward their species, and all three slime varieties share one entry. Older saves retain recorded crown victories and start fresh counts for the other creatures. The illustrations use the same drawing functions as combat. Heroes, villagers, gear and scenery share the creatures’ smooth outlines and shaded curves.
 
 ## The old shore
 

@@ -1,4 +1,4 @@
-import { errands, materials, relay, customs } from "./lore.ts";
+import { beasts, errands, materials, relay, customs } from "./lore.ts";
 import {
   slots,
   wearSlots,
@@ -514,6 +514,7 @@ export function profile(name = "Pip", job = traveler) {
     stats: [0, 0, 0, 0, 0, 0],
     skills: [0, 0, 0],
     kills: 0,
+    guideKills: beasts.map(() => 0),
     visited: 1,
     bosses: 0,
     quests: 0,
@@ -809,6 +810,17 @@ export function parse(raw: string): Profile {
       (p.stage !== basement || p.level === 20),
   );
   check(Array.isArray(a.bag) && a.bag.length <= 40);
+  if (a.guideKills !== undefined) {
+    check(Array.isArray(a.guideKills) && a.guideKills.length <= beasts.length);
+    a.guideKills.forEach((count: number, kind: number) => {
+      int(count, 1e12);
+      p.guideKills[kind] = count;
+    });
+  } else {
+    // Older saves only recorded individual victories for the two crowns.
+    if (p.bosses & 1) p.guideKills[12] = 1;
+    if (p.bosses & 2) p.guideKills[13] = 1;
+  }
   if (a.towerFrom !== undefined) {
     check(summits.includes(a.towerFrom));
     p.towerFrom = a.towerFrom;

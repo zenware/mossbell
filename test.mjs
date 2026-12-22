@@ -2175,3 +2175,83 @@ test("banked, replacement and ordinary pieces cannot skip class commissions", ()
   assert.equal(equippedPieces(p, set), 4);
   assert.throws(() => validateItem({ ...old, issue: 1 }));
 });
+
+import { guideGoal } from "./src/lore.ts";
+
+test("Field Guide tracks each character and species, including elites and slime variants", () => {
+  let w = create();
+  const other = profile();
+  for (const [index, stage] of [1, 24, 25, 1, 24, 25].entries()) {
+    setup(w, stage);
+    const m = w.mobs.find((m) => m.kind === 0);
+    w.mobs = [m];
+    m.elite = index === 4;
+    m.hp = 1;
+    w.x = m.x - 20;
+    tick(w, 1, { attack: true });
+    assert.equal(w.p.guideKills[0], index + 1);
+    assert.equal(w.p.guideKills[1], 0);
+    assert.deepEqual(w.unlocked, index === 4 ? [0] : []);
+    tick(w, 1);
+    assert.deepEqual(w.unlocked, []);
+    w = create(parse(JSON.stringify(w.p)));
+  }
+  assert.equal(guideGoal(0), 5);
+  assert.equal(other.guideKills[0], 0);
+});
+
+test("one Nova can unlock two species without crediting a living target", () => {
+  const w = create(profile("Ivy", 2));
+  setup(w, 1);
+  w.mobs = w.mobs.slice(0, 3);
+  w.p.guideKills[0] = w.p.guideKills[2] = 4;
+  w.p.kills = 8;
+  for (const [i, m] of w.mobs.entries()) {
+    m.x = w.x + 30;
+    m.hp = i === 2 ? 1000 : 1;
+  }
+  tick(w, 1, { skill: 3 });
+  assert.deepEqual(w.unlocked, [0, 2]);
+  assert.equal(w.p.guideKills[0], 5);
+  assert.equal(w.p.guideKills[2], 5);
+  assert.ok(w.mobs[2].hp > 0);
+});
+
+test("each boss unlocks on the first victory including the Ferryman", () => {
+  for (const stage of [7, 8, basement]) {
+    const w = create();
+    w.p.level = 20;
+    setup(w, stage);
+    const m = w.mobs.find((m) => m.boss);
+    w.mobs = [m];
+    m.hp = 1;
+    w.x = m.x - 25;
+    tick(w, 1, { attack: true });
+    assert.equal(guideGoal(m.kind), 1);
+    assert.deepEqual(w.unlocked, [m.kind]);
+    assert.equal(parse(JSON.stringify(w.p)).guideKills[m.kind], 1);
+  }
+});
+
+test("legacy guides recover earned crowns only and reject malformed kill counts", () => {
+  const old = profile();
+  old.kills = 350;
+  delete old.guideKills;
+  for (const bosses of [0, 1, 2, 3]) {
+    const p = parse(JSON.stringify({ ...old, bosses }));
+    assert.deepEqual(
+      p.guideKills,
+      beasts.map((_, k) =>
+        k === 12 ? bosses & 1 : k === 13 ? bosses >> 1 : 0,
+      ),
+    );
+  }
+  for (const guideKills of [
+    [-1],
+    [1.5],
+    ["5"],
+    null,
+    Array(beasts.length + 1).fill(0),
+  ])
+    assert.throws(() => parse(JSON.stringify({ ...old, guideKills })));
+});
