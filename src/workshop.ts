@@ -8,7 +8,8 @@ import {
   type Collection,
   type Recipe,
 } from "./profile.ts";
-import { contact, type World } from "./world.ts";
+import { errands, relay } from "./lore.ts";
+import { contact, towns, type residents, type World } from "./world.ts";
 
 // Each recipe consumes two distinct stacks. Set membership follows the
 // design, so found, bought and banked pieces count just like crafted ones.
@@ -56,5 +57,71 @@ export function craft(w: World, set: Collection, recipe: Recipe) {
   w.p.materials[a] -= n;
   w.p.materials[b] -= m;
   w.p.bag.push(result(recipe));
+  if (w.p.weaving === 3 && recipe[0] === "cuffs") w.p.weaving++;
   return true;
+}
+
+// Stage 3 advances only inside craft(), after both stacks have been debited.
+export const weaving = [
+  {
+    name: "Thorn",
+    line: "My brother Keel sent me half a pattern. The bottom edge is fraying. Bring me two lengths of Spider Silk from Whisper Woods and I’ll show you the stitch.",
+    action: "Take the pattern",
+  },
+  {
+    name: "Thorn",
+    line: "Two lengths of Spider Silk. One for each side of the fold. Leave the tiny knots in.",
+    action: "Give 2 Spider Silk",
+  },
+  {
+    name: "Keel",
+    line: "Thorn’s edging! Hold it up to my half. Those little gaps are the width of a child’s wrist.",
+    action: "Join the halves",
+  },
+  {
+    name: "Keel",
+    line: "Make a pair of cuffs at my bench. Keep them. I’ll take an impression of the seam for Thorn.",
+    action: "Open workshop",
+  },
+  {
+    name: "Thorn",
+    line: "Look where the seams meet. Two oars, crossed. Mother wore these on the night she took us over the water.",
+    action: "Hand over the impression",
+  },
+];
+export function advanceWeaving(w: World) {
+  const p = w.p,
+    step = weaving[p.weaving];
+  if (!step || contact(w)?.name !== step.name || p.weaving === 3) return false;
+  if (p.weaving === 1) {
+    if (p.materials[5] < 2) return false;
+    p.materials[5] -= 2;
+  } else if (p.weaving === 4) {
+    p.coins += 90;
+    p.materials[5] += 3;
+  }
+  p.weaving++;
+  return true;
+}
+
+export function hasRequest(
+  w: World,
+  npc: ReturnType<typeof residents>[number],
+) {
+  const p = w.p;
+  const stop = relay[p.relay];
+  if (stop && towns[stop.town].stage === w.stage && npc.role === stop.role)
+    return true;
+  if (npc.role === "Keeper") {
+    const i = towns.findIndex((t) => t.stage === w.stage);
+    return p.contracts[i] === -1 || p.contracts[i] === towns[i].count;
+  }
+  return (
+    weaving[p.weaving]?.name === npc.name ||
+    errands.some((job, i) =>
+      p.parcels[i] === 0
+        ? job.from === npc.name
+        : p.parcels[i] === 1 && job.to === npc.name,
+    )
+  );
 }

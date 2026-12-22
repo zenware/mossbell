@@ -1,5 +1,19 @@
-import { craft, craftBlock, result, setText } from "./workshop.ts";
-import { customs, origin, materials, relay, harvest } from "./lore.ts";
+import {
+  weaving,
+  advanceWeaving,
+  craft,
+  craftBlock,
+  result,
+  setText,
+} from "./workshop.ts";
+import {
+  customs,
+  errands,
+  observations,
+  materials,
+  relay,
+  harvest,
+} from "./lore.ts";
 import { brush } from "./brush.ts";
 import { emblem } from "./costume.ts";
 import { illustrate } from "./creatures.ts";
@@ -37,6 +51,9 @@ import {
   beasts,
   packs,
   towns,
+  residents,
+  parcel,
+  inspectPost,
   contact,
   contract,
   tower,
@@ -71,6 +88,7 @@ import {
   slots,
   hues,
   itemName,
+  itemStory,
   effect,
   sell,
   value,
@@ -908,18 +926,15 @@ function openWorkshop() {
   show("Workshop");
 }
 function workshop() {
-  const local = contact(w)?.role === "Armor";
-  const sets = collections
-    .slice()
-    .sort((a, b) => Number(b.stage === w.stage) - Number(a.stage === w.stage));
+  if (contact(w)?.role !== "Armor") return "";
+  const sets = collections.filter((set) => set.stage === w.stage);
   return (
     "<h2>Armorer’s workshop</h2><p>" +
     (made ||
-      "Bring the listed materials to the armorer in each town. Matching drops and shop pieces also count.") +
+      "Bring me the materials below. Matching drops and shop pieces also count.") +
     "</p>" +
     sets
       .map((set) => {
-        const town = towns.find((t) => t.stage === set.stage)!;
         return (
           "<h3>" +
           areas[set.stage] +
@@ -963,21 +978,24 @@ function workshop() {
                   "<br>" +
                   ingredients(b, q) +
                   "</small></span>" +
-                  (local && w.stage === town.stage
-                    ? button(
-                        blocked || "Craft",
-                        () => {
-                          if (craft(w, set, recipe)) {
-                            made = itemName(it) + " added to Bag";
-                            if (sound) chime("bell");
-                            show("Workshop");
-                            main.scrollTop = 0;
-                          }
-                        },
-                        "green",
-                        !!blocked,
-                      )
-                    : ""),
+                  button(
+                    blocked || "Craft",
+                    () => {
+                      if (craft(w, set, recipe)) {
+                        made =
+                          itemName(it) +
+                          " added to Bag" +
+                          (it.design === "cuffs" && p.weaving === 4
+                            ? ". Take the impression to Thorn in Briarholt."
+                            : "");
+                        if (sound) chime("bell");
+                        show("Workshop");
+                        main.scrollTop = 0;
+                      }
+                    },
+                    "green",
+                    !!blocked,
+                  ),
               );
             })
             .join("")
@@ -1000,7 +1018,9 @@ function supplies() {
               materials[i] +
               " ×" +
               count +
-              "</span>" +
+              "<small>" +
+              observations[i] +
+              "</small></span>" +
               button(
                 "Fletch 30",
                 () => {
@@ -1099,7 +1119,6 @@ function bag() {
       },
       "green",
     ) +
-    button("Recipes", openWorkshop) +
     "</div></div>" +
     collections
       .filter((set) => equippedPieces(p, set) > 0)
@@ -1141,6 +1160,8 @@ function bag() {
                       effect(it) +
                       " · " +
                       requirement(it) +
+                      "<br>" +
+                      itemStory(it) +
                       "</small></span>" +
                       button(
                         on ? "Worn" : "Equip",
@@ -1265,7 +1286,7 @@ function shop() {
     return (
       title +
       "<p>" +
-      customs[i].story +
+      customs[i].greeting +
       "</p><p>Eat from Bag → Supplies for 25% HP · Carrying " +
       p.meals[i] +
       "</p>" +
@@ -1319,26 +1340,91 @@ function shop() {
       .join("")
   );
 }
-function chronicles() {
+function destination(name: string) {
+  const town = towns.find((t) =>
+    residents(t.stage).some((r) => r.name === name),
+  )!;
+  return name + " · " + areas[town.stage];
+}
+function deliveries(speaker?: string) {
+  let html = "";
+  for (const [i, job] of errands.entries()) {
+    const state = p.parcels[i];
+    const target = state ? job.to : job.from;
+    if (speaker ? speaker !== target : !state) continue;
+    html +=
+      "<h3>" +
+      job.title +
+      (state === 2 ? " ✓" : "") +
+      "</h3><p>“" +
+      (state === 2 ? job.reply : job.offer) +
+      "”</p>";
+    if (state < 2) {
+      html += "<small>To " + destination(job.to) + " · 35 GP + 120 XP</small>";
+      if (speaker)
+        html += button(
+          state ? "Deliver" : "Accept",
+          () => {
+            parcel(w, i, fx);
+            show("Quests");
+          },
+          "green",
+        );
+    }
+  }
+  return html;
+}
+function seam(speaker?: string) {
+  const step = weaving[p.weaving];
+  if (speaker ? speaker !== step?.name : !p.weaving) return "";
+  if (!step)
+    return "<h3>Two halves ✓</h3><p>“" + weaving[4].line + "” — Thorn</p>";
+  const hint = [
+    "",
+    "Bring 2 Spider Silk from Whisper Woods · " + p.materials[5] + "/2",
+    "Take the edging to Keel",
+    "Craft Spellbinder Cuffs at Keel’s bench",
+    "Return the impression for 90 GP and 3 Spider Silk",
+  ][p.weaving];
   return (
-    "<h2>When the lake rose</h2><p>" +
-    origin +
-    "</p>" +
-    customs
-      .map(
-        (v, i) =>
-          "<h3>" + areas[towns[i].stage] + "</h3><p>" + v.story + "</p>",
-      )
-      .join("")
+    "<h3>Two halves · " +
+    destination(step.name) +
+    "</h3>" +
+    (speaker ? "<p>“" + step.line + "”</p>" : "") +
+    "<small>" +
+    hint +
+    "</small>" +
+    (speaker
+      ? button(
+          step.action,
+          () => {
+            if (p.weaving === 3) return openWorkshop();
+            advanceWeaving(w);
+            show(p.weaving === 1 || p.weaving === 3 ? "Armor" : "Quests");
+          },
+          "green",
+          p.weaving === 1 && p.materials[5] < 2,
+        )
+      : "")
   );
 }
-function story() {
+function requests() {
+  const npc = contact(w);
+  if (!npc) return "";
+  const stop = relay[p.relay];
+  const ferry =
+    stop && towns[stop.town].stage === w.stage && stop.role === npc.role;
+  const tasks =
+    deliveries(npc.name) + seam(npc.name) + (ferry ? story(true) : "");
+  return tasks ? "<h2>" + npc.name + " · Requests</h2>" + tasks : "";
+}
+function story(atCounter = false) {
   const stop = relay[p.relay];
   if (!stop)
     return "<h3>The ferry bell · Complete</h3><p>" + relay[5].line + "</p>";
   const t = towns[stop.town],
-    v = customs[stop.town];
-  const here = w.stage === t.stage && contact(w)?.role === "Mayor";
+    v = residents(t.stage).find((n) => n.role === stop.role)!;
+  const here = atCounter && contact(w)?.name === v.name;
   return (
     "<h3>" +
     stop.title +
@@ -1349,8 +1435,8 @@ function story() {
       ? "<p>“" + relay[p.relay - 1].line + "”</p>"
       : "<p>The oldest bell in Willowbell has fallen silent.</p>") +
     tile(
-      "<span>Mayor " +
-        v.mayor +
+      "<span>" +
+        v.name +
         " · " +
         areas[t.stage] +
         "<small>" +
@@ -1373,7 +1459,7 @@ function story() {
               stop.count ? "Give ×2" : "Accept",
               () => {
                 advanceRelay(w, fx);
-                show("Mayor");
+                show("Quests");
                 main.scrollTop = 0;
               },
               "green",
@@ -1441,24 +1527,25 @@ function mayor() {
     " · " +
     areas[w.stage] +
     "</h2>" +
-    story() +
-    letters() +
-    "<p>" +
-    customs[i].story +
-    "</p>" +
-    button("Read the chronicles", () => show("Lore"))
+    letters()
   );
 }
 function journal() {
-  const local = contact(w)?.role === "Quests";
-  const route = story() + letters();
+  const local = screen === "Keeper";
   return (
-    (local ? "" : route) +
-    "<h2>Town requests</h2>" +
+    (local
+      ? "<h2>" + contact(w)?.name + " · " + contact(w)?.title + "</h2>"
+      : "<h2>Requests</h2>" +
+        deliveries() +
+        seam() +
+        story() +
+        letters() +
+        "<h3>Local hunts</h3>") +
     towns
       .map((t, i) => {
         const n = p.contracts[i],
           here = local && w.stage === t.stage;
+        if (local && !here) return "";
         if (!here && n < 0)
           return known(t.stage)
             ? "<p>" + areas[t.stage] + " · Speak to " + t.giver + "</p>"
@@ -1503,7 +1590,7 @@ function journal() {
                         : "Claim",
                     () => {
                       contract(w, i, fx);
-                      show("Quests");
+                      show("Keeper");
                     },
                     "green",
                     n >= 0 && (n < t.count || p.bag.length >= 40),
@@ -1514,22 +1601,23 @@ function journal() {
         );
       })
       .join("") +
-    tile(
-      "<span>Two crowns<small>Defeat both bosses · " +
-        ((p.bosses & 1) + (p.bosses >> 1)) +
-        "/2 · Royal sword</small></span>" +
-        button(
-          p.quests & 4 ? "Done" : "Claim",
-          () => {
-            claim(w, 2, fx);
-            show("Quests");
-          },
-          "green",
-          !!(p.quests & 4) || p.bosses !== 3 || p.bag.length >= 40,
-        ),
-    ) +
-    (local ? route : "") +
-    (p.rang ? "<p>Dawn chorus · +20% monster XP</p>" : "")
+    (local
+      ? ""
+      : tile(
+          "<span>Two crowns<small>Defeat both bosses · " +
+            ((p.bosses & 1) + (p.bosses >> 1)) +
+            "/2 · Royal sword</small></span>" +
+            button(
+              p.quests & 4 ? "Done" : "Claim",
+              () => {
+                claim(w, 2, fx);
+                show("Quests");
+              },
+              "green",
+              !!(p.quests & 4) || p.bosses !== 3 || p.bag.length >= 40,
+            ),
+        )) +
+    (!local && p.rang ? "<p>Dawn chorus · +20% monster XP</p>" : "")
   );
 }
 function fieldGuide() {
@@ -1606,7 +1694,6 @@ function menu() {
             show("Menu");
           },
         ) +
-        button("Chronicles", () => show("Lore")) +
         button("Field Guide", () => show("Guide"), "green") +
         button("Export save", () => download(p, p.name)) +
         button(
@@ -1625,6 +1712,7 @@ function menu() {
     navigator.maxTouchPoints > 0
       ? "<p>On iPhone, back up first. In Safari choose Share → Add to Home Screen → Open as Web App. Launch online and use Import save on the empty title screen. The app and browser save separately.</p>"
       : "") +
+    "<p>Look for ! above townspeople. Inspect crossed oars on the roads and read the notes on items in your Bag.</p>" +
     "<p>Chain three basic attacks within a second of each other for a stronger finisher. A gold attack button means the finisher is ready. Taking damage interrupts the chain. Look for crowned elites, smash crates on high ledges and visit armorers to craft sets. On tall trails, approach a class marker on the ground and interact for a shortcut.</p>" +
     "<p>Defeat another monster within 5 seconds at 75% HP or higher for ★ up to +25% XP based on attack from stats and gear. Tap ✚ or press H to drink a potion. Healing starts five seconds after the last hit. Hold attack to swing or shoot. Hold jump for height. Double jump at Lv 5 (Lv 3 with Cloud boots), triple jump at Lv 20. Hold ↑ or ↓ on ropes and ladders. Press ↓ and jump to drop through a platform.</p><small>A/D move · W/S climb · Space jump · X attack · Shift evade · Q/E skills · Enter interact · Z pick up · M map · B bag · P pause</small>" +
     grid(
@@ -1667,7 +1755,11 @@ function show(page: string) {
     Food: shop,
     Potions: shop,
     Mayor: mayor,
-    Lore: chronicles,
+    Keeper: journal,
+    Inspect: () => {
+      const note = inspectPost(w);
+      return note ? "<h2>" + note[0] + "</h2><p>" + note[1] + "</p>" : "";
+    },
     Bank: bank,
     Menu: menu,
   };
@@ -1710,7 +1802,9 @@ function show(page: string) {
             show("Home");
           }),
       );
-  else main.innerHTML = nav + pages[page]();
+  else
+    main.innerHTML =
+      nav + (page === contact(w)?.role ? requests() : "") + pages[page]();
   main.querySelectorAll<HTMLCanvasElement>("[data-stack]").forEach((node) => {
     const g = node.getContext("2d")!;
     g.translate(42, 42);
@@ -1806,6 +1900,7 @@ function context() {
   if (atGate(w)) return "Portal";
   if (atCart(w)) return "Cart";
   if (atShortcut(w)) return "Shortcut";
+  if (inspectPost(w)) return "Inspect";
   return contact(w)?.role ?? interaction(w);
 }
 el("context").onclick = () => {
@@ -2077,25 +2172,27 @@ function hud() {
     el("context").hidden = !context();
     const g = atGate(w);
     el("context").textContent =
-      context() === "Shortcut"
-        ? technique[p.job]
-        : context() === "Pickup"
-          ? "Pick up ×" + nearby(w).length
-          : g
-            ? known(g.to)
-              ? "To " + areas[g.to]
-              : "Enter portal"
-            : context() === "Cart"
-              ? "Road cart"
-              : context() === "Enter"
-                ? "Enter"
-                : context() === "Exit"
-                  ? "Leave hall"
-                  : context() === "Train"
-                    ? "Talk · " + school(w).teacher
-                    : context() === "Ring"
-                      ? "Ring bell"
-                      : "Talk · " + (contact(w)?.name ?? context());
+      context() === "Inspect"
+        ? "Inspect"
+        : context() === "Shortcut"
+          ? technique[p.job]
+          : context() === "Pickup"
+            ? "Pick up ×" + nearby(w).length
+            : g
+              ? known(g.to)
+                ? "To " + areas[g.to]
+                : "Enter portal"
+              : context() === "Cart"
+                ? "Road cart"
+                : context() === "Enter"
+                  ? "Enter"
+                  : context() === "Exit"
+                    ? "Leave hall"
+                    : context() === "Train"
+                      ? "Talk · " + school(w).teacher
+                      : context() === "Ring"
+                        ? "Ring bell"
+                        : "Talk · " + (contact(w)?.name ?? context());
     el("perf").hidden = !perf;
     el("pause").textContent =
       (p.job !== traveler && points(p, true)) || points(p, false)

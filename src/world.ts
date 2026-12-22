@@ -1,4 +1,11 @@
-import { customs, materials, relay, harvest } from "./lore.ts";
+import {
+  errands,
+  landings,
+  customs,
+  materials,
+  relay,
+  harvest,
+} from "./lore.ts";
 import { layout } from "./layout.ts";
 import { rewards } from "./wardrobe.ts";
 import {
@@ -597,10 +604,14 @@ export function residents(stage: number) {
     v.armor,
   ];
   return (
-    ["Weapons", "Quests", "Bank", "Mayor", "Potions", "Food", "Armor"] as const
+    ["Weapons", "Keeper", "Bank", "Mayor", "Potions", "Food", "Armor"] as const
   ).map((role, index) => ({
     x: districts[i][index],
     name: names[index],
+    title:
+      role === "Keeper"
+        ? ["Gardener", "Miller", "Climber", "Boatman", "Caravanner"][i]
+        : role,
     role,
     kind: [2, 4, 5].includes(index) ? (t.kind + index) % 6 : t.kind,
   }));
@@ -614,7 +625,7 @@ export function advanceRelay(w: World, fx: FX = () => {}) {
     stop = relay[p.relay];
   if (
     !stop ||
-    contact(w)?.role !== "Mayor" ||
+    contact(w)?.role !== stop.role ||
     w.stage !== towns[stop.town].stage ||
     p.materials[stop.id] < stop.count
   )
@@ -665,7 +676,7 @@ export function eat(w: World, i: number) {
 export function contract(w: World, i: number, fx: FX = () => {}) {
   const t = towns[i],
     p = w.p;
-  if (!t || t.stage !== w.stage || contact(w)?.role !== "Quests") return false;
+  if (!t || t.stage !== w.stage || contact(w)?.role !== "Keeper") return false;
   if (p.contracts[i] === -1) {
     p.contracts[i] = 0;
     return true;
@@ -1568,4 +1579,23 @@ export function step(w: World, i: Input, fx: FX = () => {}) {
     }
     return --b.ttl > 0;
   });
+}
+
+export const postX = 570;
+export function inspectPost(w: World) {
+  if (w.ground && w.y === 0 && Math.abs(w.x - postX) < 44)
+    return landings[w.stage];
+}
+
+export function parcel(w: World, i: number, fx: FX = () => {}) {
+  const job = errands[i],
+    state = w.p.parcels[i];
+  if (!job || state >= 2 || contact(w)?.name !== (state ? job.to : job.from))
+    return false;
+  w.p.parcels[i]++;
+  if (state === 1) {
+    w.p.coins += 35;
+    gain(w, 120, fx);
+  }
+  return true;
 }

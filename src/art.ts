@@ -1,4 +1,5 @@
-import { harvest, relay, materials } from "./lore.ts";
+import { hasRequest } from "./workshop.ts";
+import { landings, harvest, relay, materials } from "./lore.ts";
 import { brush } from "./brush.ts";
 import { platform, climbs, house, gate, wagon } from "./landscape.ts";
 import { hero, portrait, emblem } from "./costume.ts";
@@ -22,6 +23,7 @@ import {
   beasts,
   towns,
   residents,
+  postX,
   tower,
 } from "./world.ts";
 import { profile, jobs, traveler, colors, scarves } from "./profile.ts";
@@ -331,6 +333,24 @@ export function draw(w: World) {
   c.translate(-cam + jolt * w.kick, dy - Math.abs(jolt) * 0.6);
   drawLayer(ground, 0, -elevation);
   daylight(w, cam, dy);
+  if (landings[w.stage]) {
+    const b = brush(c);
+    b.at(postX, G, 1, 0, () => {
+      b.rect(-4, -49, 8, 49, 2, "#855344");
+      b.rect(-15, -38, 30, 17, 3, "#b87a4e");
+      b.line("M-7 -34L7 -25M7 -34L-7 -25", cream, 2);
+      if (w.stage === 1) b.bell(9, -16, 0.9);
+      if (w.stage === 2) {
+        b.line("M-19 0L-10 -44M-5 0L4 -44", "#97603e", 3);
+        for (let i = 0; i < 4; i++)
+          b.rect(-19 + i * 2, -6 - i * 10, 15, 3, 1, "#b5f19a");
+      }
+      if (w.stage === 3) b.rect(-8, -19, 16, 7, 2, "#9197ab");
+      if (w.stage === 4) b.path("M0 -48L24 -41L0 -37Z", "#f57554");
+      if (w.stage === 5) b.dot(0, -47, 5, 7, "#afffff", 1);
+      b.star(0, -61, presentation.reduced ? 4 : 4 + Math.sin(w.t * 0.05), gold);
+    });
+  }
 
   if (!stage) {
     villagers(w);
@@ -929,13 +949,15 @@ function villagers(w: World) {
       b.star(13, 24, 4 + 2 * Math.sin(w.t * 0.07));
     });
   }
-  residents(w.stage).forEach(({ x, name, role, kind }, i) => {
+  residents(w.stage).forEach((npc, i) => {
+    const { x, name, kind } = npc;
+    const request = hasRequest(w, npc);
     actor(w, name, x, kind, i);
     label(
-      name + " · " + role,
+      (request ? "! " : "") + name + " · " + npc.title,
       x,
       G - 62,
-      role === "Quests" || role === "Mayor" ? gold : cream,
+      request ? gold : cream,
     );
   });
 }
@@ -969,7 +991,6 @@ function drawTown(w: World) {
   }
   drawLayer(ground, 0, -elevation);
   daylight(w, cam, dy);
-
   if (interior) {
     const x = trainerX;
     actor(w, s.teacher, x, towns[job + 1].kind, job + 1, true);

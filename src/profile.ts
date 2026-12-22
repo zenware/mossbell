@@ -1,4 +1,4 @@
-import { materials, relay, customs } from "./lore.ts";
+import { errands, materials, relay, customs } from "./lore.ts";
 import {
   slots,
   wearSlots,
@@ -444,6 +444,8 @@ export function profile(name = "Pip", job = traveler) {
     materials: materials.map(() => 0),
     meals: customs.map(() => 0),
     relay: 0,
+    weaving: 0,
+    parcels: errands.map(() => 0),
     referral: -1,
     letters: 0,
     health: -1,
@@ -751,12 +753,20 @@ export function parse(raw: string): Profile {
     ["arrows", 1e12],
     ["boostedKills", 50],
     ["relay", relay.length],
+    ["weaving", 5],
     ["referral", 3],
     ["letters", 15],
   ] as const) {
     if (a[key] === undefined) continue;
     int(a[key], max, key === "referral" ? -1 : 0);
     p[key] = a[key];
+  }
+  if (a.parcels !== undefined) {
+    check(Array.isArray(a.parcels) && a.parcels.length <= errands.length);
+    a.parcels.forEach((state: number, i: number) => {
+      int(state, 2);
+      p.parcels[i] = state;
+    });
   }
   if (a.masteries !== undefined) {
     check(Array.isArray(a.masteries) && a.masteries.length === 4);
@@ -803,4 +813,70 @@ export function parse(raw: string): Profile {
   check(p.gear[4] === -1 || arms[heldArm(p)][2] !== 2);
   check(points(p, true) >= 0 && points(p, false) >= 0);
   return p;
+}
+
+const inscriptions: Partial<Record<Design, string>> = {
+  straw:
+    "A woven brim lined with puffcap gills. Pickers can see their hands beneath the leaves long after sunset.",
+  clogs:
+    "The soles are cut from a single oar. Set them side by side and the grain runs true.",
+  shawl:
+    "Tiny brass tongues are stitched into the hem. They chime when a child takes a step.",
+  helm: "A smith’s first hinge holds the visor. This one bears a pair of crossed oars.",
+  brigandine:
+    "Hammered flat beneath each rivet is a coin good for one crossing.",
+  fists:
+    "The palms are pale with shell dust. Foundry hands test the sand by squeezing it in a closed fist.",
+  feather:
+    "A puffcap filament glows under the brim. Ladder tenders can spot a missing rung from below.",
+  greencoat:
+    "A loose blue stitch runs down the back. Pull it and the coat opens into a sling for carrying a climber home.",
+  fingers:
+    "Smooth along the palms, rough at the fingertips. Just right for climbing wet rope.",
+  point:
+    "The point sags toward the nearest wisp. Apprentices turn it backward to find their way home.",
+  moonthread:
+    "The lining holds a reflection of the night it was woven. There are two moons in the water.",
+  cuffs:
+    "The pattern stops at the inside of each wrist. Press them together to see two crossed oars.",
+  hood: "Stiffened with beetle shell. Fine red sand still trickles out of the seams.",
+  twilight:
+    "The buckles have little teeth. Caravan guards store this suit well away from the water chests.",
+  wraps:
+    "Worn by the people who mend the striped sails. Each knot marks a well.",
+  robe: "Woven from the lower web. In the rain the sleeves draw up, leaving both hands free.",
+  cloud:
+    "The soles are lined with air pockets from a slime’s skin. A few still hold the scent of willow blossom.",
+  guard:
+    "On the clasp, the mill wheel has eight spokes. The one on Old Mill Road has seven.",
+  trail:
+    "A different household’s mark on every patch. No family tends the ladders alone.",
+  tide: "A hollow bead holds a wick short enough to have burned all the way under the bridge.",
+  sun: "An old compass with its needle removed. A strip of sailcloth points the way instead.",
+  spore:
+    "Every gill pulses at once. Somewhere under the keep a thousand smaller caps answer.",
+  comet:
+    "Held to the ear, the stones carry the sound of waves breaking far overhead.",
+  crown: "The thorns bend inward when a bell sounds.",
+};
+const traces = [
+  "A pair of crossed oars sits beneath the grip. The stamp is almost worn away.",
+  "A spare button bears the number of a landing.",
+  "Red sand lies deep in the stitching, even after a good wash.",
+  "An old ferry token serves as the clasp.",
+  "In the corner, a maker’s mark of two crossed oars.",
+  "A child’s name is sewn inside the brim in fading green thread.",
+  "A dark band circles each knee. Salt has stiffened the cloth below it.",
+  "The palms are worn in narrow stripes the width of a ladder rung.",
+  "A tiny clapper hangs inside each drop.",
+  "Five knots hold the fastening. One has been picked loose.",
+  "The reverse bears the faded stripes of a caravan sail.",
+];
+export function itemStory(it: Item) {
+  if (it.design && inscriptions[it.design]) return inscriptions[it.design];
+  if (it.slot === 0 && it.power === 18 && form(it) === "shortsword")
+    return "One half of the blade beads with dew. The other sheds a fine dust of spores.";
+  if (it.form === "tome")
+    return "The first pages are a list of passengers. The spells begin halfway down the last column.";
+  return traces[it.slot];
 }

@@ -23,7 +23,7 @@ Outdoor light changes over twelve minutes of active play. The cycle continues ac
 
 ## Workshops and specializations
 
-Open **Bag → Recipes** to check materials and known hunting grounds. Each town armorer crafts three local pieces. Two matching pieces give +2 to the regional attribute, three also give +3 Luck. Matching drops and purchased pieces count. Crafting consumes materials only when the piece fits in your bag.
+Speak to an armorer and choose **Craft equipment** to see that town’s three recipes and gathering hints. Thorn in Briarholt has a pattern to share. Two matching pieces give +2 to the regional attribute, three also give +3 Luck. Matching drops and purchased pieces count. Crafting consumes materials only when the piece fits in your bag.
 
 At level 12, return to your class trainer to learn either specialization. Change freely at that trainer. Your choice persists separately for each class. Check **Build** for the active weapon requirement.
 
@@ -42,7 +42,7 @@ Open **Menu → Field Guide** for all 12 creatures and both bosses, plus notes o
 
 ## The old shore
 
-Read **Menu → Chronicles** for the flood that shaped the five regions and the local customs that grew from it. Talk to Mayor Alder in Willowbell to repair the ferry bell. Each mayor along the shore needs local materials. The journal records the next town, ingredient and hunting ground. The story is separate from local hunts. At level 3 any mayor can write a letter to a trainer. A letter gives you a clue and a one-time delivery reward. It is optional for training.
+Inspect the crossed-oar posts along the trails. Look in **Bag** and **Supplies** for details on gear and creature materials. Talk to Mayor Alder in Willowbell about the ferry bell, then follow the leads to craftspeople along the shore. The journal records the next town, ingredient and hunting ground. The story is separate from local hunts. At level 3 any mayor can write a letter to a trainer. A letter gives you a clue and a one-time delivery reward. It is optional for training.
 
 **Bag** shows your current outfit. **Bag → Supplies** holds meals, potions, arrows and creature materials outside the 40 gear slots. Slime drops match the local lime, azure or rose varieties. A Ranger starts with 120 arrows. Bow and crossbow attacks cost one, Volley costs three and Arrow Rain costs five. Fletch 30 arrows from one material, buy 60 for 5 GP at any weapon shop, or ask for 10 free arrows when empty. The field guide lists all creature drops.
 
@@ -79,7 +79,7 @@ Travel preserves your health. Five seconds after dealing or taking damage, you s
 Health, energy and experience run from top to bottom. Skills use 12, 20 or 35 energy, which regenerates automatically. Menu includes automatic basic attacks, left-handed mode, sound, and FPS and simulation timing.
 
 - Knight charges, stuns and hits groups. Ranger fires from range and backflips. Mage blinks and freezes. Rogue moves quickly and can ambush foes.
-- Find the local quest giver in each town. Accept the hunt, defeat the named animals on the specified trail and return for your reward. Check Quests for progress.
+- Look for a gold ! above residents. Ask about local hunts, carry parcels between towns and help the armorers. Check Quests for progress.
 - Double jump unlocks at level 5, or level 3 while wearing Cloud Boots or other gear with that perk. Triple jump unlocks at level 20 for everyone. Look for gold sparks marking cloud paths on three trails. Explore high places to discover the hidden Belltower. Only that map contains collectible bells. Collecting bells restores health and grants XP. Ringing the summit bell grants gear and Dawn chorus. Neither drops coins.
 - Any class can find any weapon. Sticks, simple swords, axes and clubs work for everyone. Check Bag for level requirements, material and rarity.
 - Weapons and armor have separate vendors. Each training town stocks only its own specialty weapons and class clothing alongside general equipment. Monsters can drop stronger equipment with perks. On the trails immediately outside a training town, its class accounts for 47.2% of hand gear rolls. Other classes remain possible. The 36% everyday weapon share stays constant.

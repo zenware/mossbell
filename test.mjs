@@ -474,7 +474,7 @@ test("every town has a mixed population, a local hunt and limited stock", () => 
     );
     assert.ok(stock(p).every((it) => it.tier === 0 && it.perk === -1));
     assert.ok(routes[t.stage].includes(t.trail));
-    const x = npcs.find((n) => n.role === "Quests").x;
+    const x = npcs.find((n) => n.role === "Keeper").x;
     w.x = x;
     assert.ok(contract(w, i));
     cross(w, t.trail);
@@ -1117,7 +1117,7 @@ test("ferry circuit takes local materials once and persists across reloads", () 
       stage = towns[stop.town].stage;
     setup(w, stage);
     assert.equal(advanceRelay(w), false);
-    w.x = residents(stage).find((a) => a.role === "Mayor").x;
+    w.x = residents(stage).find((a) => a.role === stop.role).x;
     if (stop.count) {
       assert.ok(routes[stage].includes(stop.trail));
       assert.ok(
@@ -1595,4 +1595,100 @@ test("empty kills still grant XP and healthy follow-ups stack with a saved potio
   w.t += 300;
   w.p.boostedKills = 0;
   assert.equal(kill(), base);
+});
+
+import { errands, landings, observations, materials } from "./src/lore.ts";
+import { parcel, inspectPost, postX } from "./src/world.ts";
+import { advanceWeaving, hasRequest } from "./src/workshop.ts";
+import { itemStory } from "./src/profile.ts";
+
+function visitResident(w, name) {
+  const town = towns.find((t) =>
+    residents(t.stage).some((n) => n.name === name),
+  );
+  setup(w, town.stage);
+  const npc = residents(w.stage).find((n) => n.name === name);
+  w.x = npc.x;
+  assert.equal(contact(w)?.name, name);
+  return npc;
+}
+
+test("parcels travel between distinct towns, survive reloads and pay only once", () => {
+  let w = create();
+  for (const [i, job] of errands.entries()) {
+    const to = visitResident(w, job.to),
+      end = w.stage;
+    assert.ok(!parcel(w, i));
+    const from = visitResident(w, job.from);
+    assert.notEqual(w.stage, end);
+    assert.ok(hasRequest(w, from));
+    assert.ok(parcel(w, i));
+    assert.ok(!parcel(w, i));
+    w = create(parse(JSON.stringify(w.p)));
+    visitResident(w, job.to);
+    assert.ok(hasRequest(w, to));
+    const gold = w.p.coins;
+    assert.ok(parcel(w, i));
+    assert.equal(w.p.coins, gold + 35);
+    assert.ok(!parcel(w, i));
+  }
+});
+
+test("Thorn and Keel require silk, an actual craft and a return trip", () => {
+  let w = create();
+  assert.ok(hasRequest(w, visitResident(w, "Thorn")));
+  assert.ok(advanceWeaving(w));
+  w.p.materials[5] = 1;
+  assert.ok(!advanceWeaving(w));
+  w.p.materials[5]++;
+  assert.ok(advanceWeaving(w));
+  assert.equal(w.p.materials[5], 0);
+  assert.ok(!advanceWeaving(w));
+  w = create(parse(JSON.stringify(w.p)));
+  visitResident(w, "Keel");
+  assert.ok(advanceWeaving(w));
+  assert.ok(!advanceWeaving(w));
+  const set = collections.find((s) => s.stage === w.stage);
+  const cuffs = set.pieces.find((r) => r[0] === "cuffs");
+  assert.ok(!craft(w, set, cuffs));
+  w.p.materials.fill(10);
+  assert.ok(craft(w, set, set.pieces[0]));
+  assert.equal(w.p.weaving, 3);
+  assert.ok(craft(w, set, cuffs));
+  assert.equal(w.p.weaving, 4);
+  w = create(parse(JSON.stringify(w.p)));
+  visitResident(w, "Thorn");
+  const gold = w.p.coins;
+  assert.ok(advanceWeaving(w));
+  assert.equal(w.p.coins, gold + 90);
+  assert.equal(w.p.bag.at(-1).design, "cuffs");
+  assert.ok(!advanceWeaving(w));
+});
+
+test("older saves start with no errands and reject corrupt quest progress", () => {
+  const old = profile();
+  delete old.parcels;
+  delete old.weaving;
+  assert.deepEqual(parse(JSON.stringify(old)), profile());
+  for (const invalid of [{ parcels: [3] }, { parcels: [-1] }, { weaving: 6 }]) {
+    assert.throws(() => parse(JSON.stringify({ ...old, ...invalid })));
+  }
+});
+
+test("road clues require proximity and item clues cover supplies and crafted gear", () => {
+  assert.equal(observations.length, materials.length);
+  assert.ok(observations.every((s) => s.length > 20));
+  for (const set of collections)
+    for (const recipe of set.pieces)
+      assert.ok(itemStory(result(recipe)).length > 20);
+  const w = create();
+  for (const id of Object.keys(landings).map(Number)) {
+    setup(w, id);
+    assert.ok(!inspectPost(w));
+    w.x = postX;
+    assert.ok(!atGate(w) && !atShortcut(w));
+    assert.equal(inspectPost(w), landings[id]);
+    w.y = 50;
+    assert.ok(!inspectPost(w));
+  }
 });
