@@ -1,4 +1,4 @@
-# Mossbell 0.13
+# Mossbell 0.14
 
 [Play The Bellkeeper’s Trail](https://zenware.github.io/mossbell/)
 
@@ -15,6 +15,12 @@ A solo browser action RPG. Start as a Traveler in Willowbell. You can fight with
 
 Open **Menu → Field Guide** for all 12 creatures and both bosses, plus notes on how to read their attacks. The illustrations use the same drawing functions as combat. Heroes, villagers, gear and scenery share the creatures’ smooth outlines and shaded curves.
 
+## The old shore
+
+Read **Menu → Chronicles** for the flood that shaped the five regions and the local customs that grew from it. Talk to Mayor Alder in Willowbell to repair the ferry bell. Each mayor along the shore needs local materials. The journal records the next town, ingredient and hunting ground. The story is separate from local hunts. At level 3 any mayor can write a letter to a trainer. A letter gives you a clue and a one-time delivery reward. It is optional for training.
+
+**Bag** shows your current outfit. **Bag → Supplies** holds meals, potions, arrows and creature materials outside the 40 gear slots. Slime drops match the local lime, azure or rose varieties. A Ranger starts with 120 arrows. Bow and crossbow attacks cost one, Volley costs three and Arrow Rain costs five. Fletch 30 arrows from one material, buy 60 for 5 GP at any weapon shop, or ask for 10 free arrows when empty. The field guide lists all creature drops.
+
 ## Finding your way
 
 Every location has a hand-authored platform layout. Select a discovered stop on the map to see its platforms and climbs. The gold dot shows your position outdoors. The tower stays off the chart. Explore upper decks on side trails for extra hunts, or follow the ground path between towns.
@@ -27,7 +33,7 @@ The Belltower stays off the atlas even after discovery. Its exit takes you back 
 
 Training opens at level 3. Four towns along the roads have trainers. Explore buildings and talk to the people inside. You can decline training or switch classes for free later. Switching refunds skill ranks and removes incompatible weapons from active use. You keep the items.
 
-Travel preserves your health. Five seconds after dealing or taking damage, you start recovering 2.5% of maximum health every half second, rounded up. Potions restore 40% immediately. New characters start with three, and outfitters sell more for 8 GP. A road cart charges 500 GP per trip between towns you’ve already visited. Walking is free.
+Travel preserves your health. Five seconds after dealing or taking damage, you start recovering 2.5% of maximum health every half second, rounded up. Potions restore 40% immediately. New characters start with three, and potion sellers stock more for 8 GP. Regional food stalls sell meals for 4 GP that restore 25% HP. A road cart charges 500 GP per trip between towns you’ve already visited. Walking is free.
 
 ## Playing
 
@@ -51,9 +57,9 @@ Health, energy and experience run from top to bottom. Skills use 12, 20 or 35 en
 - Find the local quest giver in each town. Accept the hunt, defeat the named animals on the specified trail and return for your reward. Check Quests for progress.
 - The first town’s Cloud boots grant an extra jump. Look for gold sparks marking cloud paths on three trails. Explore high places to discover the hidden Belltower. Only that map contains collectible bells.
 - Any class can find any weapon. Sticks, simple swords, axes and clubs work for everyone. Check Bag for level requirements, material and rarity.
-- Outfitting shops sell starter equipment. Each training town stocks only its own specialty weapons and class clothing alongside general supplies and potions. Monsters can drop stronger equipment with perks. On the trails immediately outside a training town, its class accounts for 47.2% of hand gear rolls. Other classes remain possible. The 36% everyday weapon share stays constant.
+- Weapons and armor have separate vendors. Each training town stocks only its own specialty weapons and class clothing alongside general equipment. Monsters can drop stronger equipment with perks. On the trails immediately outside a training town, its class accounts for 47.2% of hand gear rolls. Other classes remain possible. The 36% everyday weapon share stays constant.
 - Step out of the marked area while a spider winds up or a sprout tunnels. Their target stays fixed.
-- Coins and gear need to land before pickup. A full bag leaves gear on the ground. Loose drops stay when you backtrack, but disappear on reload or character change.
+- Coins, creature materials and gear need to land before pickup. A full bag leaves gear on the ground. Loose drops stay when you backtrack, but disappear on reload or character change.
 - Defeat the Cap King and Sky Warden and collect the royal reward. The world stays open afterward.
 
 ## Equipment
@@ -105,6 +111,7 @@ Use Node 24 and npm. Run `npm ci`, `npm test`, then `npm run build`. Open index.
 
 Run `npm run pace` for four seeded level 1–20 playthroughs or `node pace.mjs 1` for the Ranger route alone. The script runs actual movement, combat, hit pauses, drops, spending, travel, training and death recovery at 60 ticks per simulated second without rendering. It asserts 30–60 minutes per route. These are continuous hunting runs with no menus, side quests or tower bonus. They measure a repeatable baseline, not human playtime.
 
+- src/lore.ts defines regional stories, food, the ferry quest and creature materials.
 - src/regions.ts defines the loop, hunting branches, gate pairs, encounter levels and local equipment preferences.
 - src/world.ts runs the fixed 60 Hz simulation, including enemy behavior, movement, combat and routes.
 - src/profile.ts holds character progression, seeded loot and save validation.

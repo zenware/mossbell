@@ -677,6 +677,34 @@
         font-size: 10px;
       }
     }
+    .tile .sample {
+      width: 36px;
+      height: 36px;
+      flex-shrink: 0;
+    }
+    .dressing {
+      display: flex;
+      gap: 14px;
+      align-items: center;
+      padding: 8px 12px;
+      border-radius: 16px;
+      background: linear-gradient(120deg, #493b69, #282946);
+      border: 1px solid #8a759e;
+    }
+    .dressing canvas {
+      display: block;
+      width: clamp(84px, 27vw, 136px);
+      height: auto;
+      background: radial-gradient(ellipse, #ffffdf42, transparent 72%);
+    }
+    .dressing small {
+      display: block;
+      margin: 4px 0 7px;
+    }
+    .dressing button {
+      font-size: 13px;
+      padding: 7px 10px;
+    }
     .outfit {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));

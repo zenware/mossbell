@@ -1,3 +1,4 @@
+import { harvest } from "./lore.ts";
 // Original field-guide designs. Local coordinates: centre x=0, feet y=96.
 // Curves are rasterized on demand, never fetched as sprite sheets.
 import type { World } from "./world.ts";
@@ -15,6 +16,7 @@ export function illustrate(
   c: CanvasRenderingContext2D,
   k: number,
   phase: number,
+  stage = 0,
 ) {
   const wave = Math.sin(phase),
     lift = Math.cos(phase),
@@ -171,12 +173,19 @@ export function illustrate(
   }
   switch (k) {
     case 0: {
+      const id = harvest(0, stage);
+      const [light, mid, dark] =
+        id === 14
+          ? ["#bdffff", "#65cfff", "#277bdd"]
+          : id === 15
+            ? ["#ffdee9", "#ff85b3", "#d54184"]
+            : ["#e9ff68", "#ceef4b", "#82b72b"];
       c.translate(0, 96);
       c.scale(1 + 0.055 * wave, 1 - 0.07 * wave);
       c.translate(0, -96);
       shape(
         "M-1 95C-51 96 -59 35 -10 28C24 24 19 7 11 16C1 27 -6 11 9 6C32 -2 34 25 39 43C54 79 28 96 -1 95Z",
-        shade("#e9ff68", "#82b72b", 5, 93, "#ceef4b"),
+        shade(light, dark, 5, 93, mid),
       );
       line("M-38 46C-28 28 0 32 12 21M15 8Q27 8 29 24", "#ffffbe", 2.7);
       line("M-31 75Q-3 103 27 80", "#f6ff8f", 4);
@@ -184,15 +193,7 @@ export function illustrate(
       oval(-3, 32, 3, 2, white);
       oval(25, 19, 2.4, 6, white, 0, -0.35);
       pair((d) => {
-        oval(
-          36,
-          66 + d * wave * 4,
-          9,
-          11,
-          shade("#f2ff6f", "#95cb26", 54, 74),
-          2,
-          0.5,
-        );
+        oval(36, 66 + d * wave * 4, 9, 11, shade(light, dark, 54, 74), 2, 0.5);
         oval(36, 61 + d * wave * 4, 4, 2, white, 0, 0.5);
       });
       c.save();
@@ -604,11 +605,12 @@ export function clearPoses() {
 export function creature(
   c: CanvasRenderingContext2D,
   m: World["mobs"][number],
+  stage = 0,
 ) {
   const k = m.kind;
   const rate = k === 3 || k === 6 || (k === 5 && m.phase > 0) ? 0.43 : 0.24;
   const frame = Math.floor((m.t + m.home) * rate) % 16;
-  const key = k * 16 + frame;
+  const key = harvest(k, stage) * 16 + frame;
   let tile = cache.get(key);
   if (!tile) {
     tile = document.createElement("canvas");
@@ -618,7 +620,7 @@ export function creature(
     const g = tile.getContext("2d")!;
     g.scale(scale, scale);
     g.translate(72, 12);
-    illustrate(g, k, (frame * tau) / 16);
+    illustrate(g, k, (frame * tau) / 16, stage);
     cache.set(key, tile);
   }
   const stride = k === 4 && m.t % 120 >= 70 && m.t % 120 < 99;

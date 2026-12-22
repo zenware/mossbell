@@ -372,6 +372,10 @@ function head(b: Brush, p: Profile, role: number, m: Motion) {
   if (worn) at(0, -16, 0.94, -0.05, () => hat(b, worn, capColor));
   else if (role === 0) at(0, -15, 0.86, -0.14, () => hat(b, "band", "#df5352"));
   else if (role === 1) at(0, -16, 0.85, 0, () => hat(b, "straw", "#e3a848"));
+  if (role === 3) {
+    path("M-16 -17L-19 -30L-8 -25L0 -34L9 -25L19 -30L16 -17Z", gold);
+    dot(0, -23, 3, 4, "#e84e57", 1);
+  }
   if (role === 2) bell(-17, 22, 0.56);
 }
 
@@ -400,7 +404,15 @@ function doll(c: CanvasRenderingContext2D, p: Profile, m: Motion, role = -1) {
   const scarf = scarves[p.scarf];
   const cloth =
     role >= 0
-      ? ["#ae4059", "#347964", "#493273"][role]
+      ? [
+          "#ae4059",
+          "#347964",
+          "#493273",
+          "#974631",
+          "#8042ae",
+          "#cc5536",
+          "#375899",
+        ][role]
       : dye(
           gear(1),
           ["#de793c", "#569343", "#814ab5", "#623e7e", "#377dc0"][p.job],
@@ -505,7 +517,7 @@ function doll(c: CanvasRenderingContext2D, p: Profile, m: Motion, role = -1) {
           at(0, -2, 0.79, 0.16, () => weapon(b, form(gear(4)), gear(4).power));
       }
       if (main && npc) {
-        if (role === 0) {
+        if (role === 5) {
           line("M-5 1Q6 -24 15 0", ink, 3);
           path("M-6 -4H17L14 9H-3Z", shade(-4, 12, "#ffd782", leather), 2);
           line("M1 -2L2 6M8 -2L7 6", cream, 1.3);
@@ -518,7 +530,16 @@ function doll(c: CanvasRenderingContext2D, p: Profile, m: Motion, role = -1) {
             dot(1, 3, 4, 4, "#ea424a", 1.3);
             line("M-4 -5H4M-4 -2H1", leather, 1.4);
           });
-        else {
+        else if (role === 0 || role === 6)
+          at(3, 0, 0.65, 0.33, () =>
+            weapon(b, role === 0 ? "sword" : "shield", 3),
+          );
+        else if (role === 3) bell(7, -3, 1.1);
+        else if (role === 4) {
+          rect(3, -15, 7, 12, 2, gold);
+          dot(6, -2, 9, 9, "#ea4073", 2);
+          dot(4, -5, 3, 3, white);
+        } else {
           rect(-3, -14, 17, 24, 3, "#336190", 2);
           rect(0, -12, 14, 3, 1, cream, 1);
           bell(6, 0, 0.6);

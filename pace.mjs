@@ -19,6 +19,7 @@ import {
   schools,
   trainerX,
   pickup,
+  fletch,
   rescue,
 } from "./src/world.ts";
 import assert from "node:assert/strict";
@@ -96,6 +97,11 @@ function play(job, seed = 51) {
       if (w.x < 150) dir = 1;
       target = dir > 0 ? 1360 : 120;
     }
+    if (p.job === 1 && p.arrows < 10)
+      fletch(
+        p,
+        p.materials.findIndex((n) => n > 0),
+      );
     const range = [50, 190, 190, 40, 40][p.job];
     const foe = w.mobs.find(
       (m) => m.hp && m.y >= 0 && m.y < 46 && Math.abs(m.x - w.x) < range,
@@ -104,7 +110,7 @@ function play(job, seed = 51) {
     step(w, {
       jump: false,
       move: foe ? 0 : Math.sign(target - w.x),
-      attack: true,
+      attack: p.job !== 1 || !!foe,
       skill,
     });
     if (frames % 10 === 0 && pickup(w)) {

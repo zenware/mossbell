@@ -1,3 +1,4 @@
+import { harvest, relay, materials } from "./lore.ts";
 import { brush } from "./brush.ts";
 import { platform, climbs, house, gate, wagon } from "./landscape.ts";
 import { hero, portrait, emblem } from "./costume.ts";
@@ -21,7 +22,7 @@ import {
   residents,
   tower,
 } from "./world.ts";
-import { profile, jobs, traveler, colors, scarves, hues } from "./profile.ts";
+import { profile, jobs, traveler, colors, scarves } from "./profile.ts";
 export const canvas = document.querySelector("canvas")!;
 let c = canvas.getContext("2d")!;
 let W = 0,
@@ -162,21 +163,7 @@ function scenery(w: World) {
           oval(x + 2, G - 10, 4, 2, "#ff6951");
           box(x, G - 11, 2, 2, cream);
         }
-      if (!stage)
-        for (const { x, role } of residents(0))
-          house(
-            c,
-            0,
-            x,
-            G,
-            51,
-            73,
-            role === "Shop"
-              ? "#ba3544"
-              : role === "Bank"
-                ? "#574ca5"
-                : "#198e83",
-          );
+      if (!stage) district(w);
       climbs(c, w, G);
     },
     elevation,
@@ -336,7 +323,7 @@ export function draw(w: World) {
         c.fillStyle = glow;
         c.fillRect(-48, -68, 96, 96);
       }
-      const height = creature(c, m);
+      const height = creature(c, m, w.stage);
       c.restore();
       if (m.y < 0) {
         for (let j = -2; j <= 2; j++)
@@ -365,7 +352,13 @@ export function draw(w: World) {
         );
       }
       if (m.boss || Math.abs(m.x - w.x) < 110)
-        label(beasts[m.kind], m.x, top - 9);
+        label(
+          m.kind === 0
+            ? materials[harvest(0, w.stage)].replace(" Drop", "")
+            : beasts[m.kind],
+          m.x,
+          top - 9,
+        );
     }
   drops(w);
   effects(w);
@@ -496,11 +489,47 @@ function label(str: string, x: number, y: number, col = cream) {
 }
 // One cached streetscape per visit. Moving effects and the actors are drawn on top.
 let interior = false;
+function district(w: World) {
+  const b = brush(c);
+  residents(w.stage).forEach(({ x, role }, i) => {
+    const roof = [
+      "#b23b45",
+      "#198e83",
+      "#574ca5",
+      "#b06827",
+      "#7f50ad",
+      "#d9503b",
+      "#30699e",
+    ][i];
+    if (role === "Food" || role === "Potions") {
+      b.at(x, G, 1, 0, () => {
+        for (const d of [-40, 36]) b.rect(d, -83, 5, 83, 2, "#a46140");
+        b.rect(-42, -23, 84, 23, 3, "#a86438");
+        for (let k = 0; k < 9; k++)
+          b.rect(-45 + k * 10, -84, 10, 16, 4, k % 2 ? cream : roof);
+        b.path("M-46 -82L-28 -99H28L46 -82Z", b.shade(-99, 17, cream, roof));
+        for (const d of [-33, 32]) {
+          if (role === "Food")
+            b.dot(d, -28, 8, 6, b.shade(-34, 12, cream, "#ea8334"), 1.5);
+          else {
+            b.rect(d - 3, -39, 6, 11, 2, gold);
+            b.dot(d, -29, 7, 7, "#e63a82", 1.5);
+            b.dot(d - 2, -32, 2, 2, cream);
+          }
+        }
+      });
+    } else {
+      const civic = role === "Mayor";
+      house(c, stage, x, G, civic ? 50 : 39, civic ? 96 : 74, roof);
+      if (civic) b.bell(x, G - 92, 1.26);
+    }
+  });
+}
 function paintTown(w: World) {
   const t = school(w),
     j = stage - schoolStart,
     accent = t.color;
-  const width = Math.max(W, w.inside ? 410 : 1010);
+  const width = Math.max(W, w.inside ? 410 : end + 70);
   const stone = ["#615f83", "#60413e", "#36476a", "#b96245"][j];
   const light = ["#bbc2d7", "#b8804e", "#7199b0", "#ffc378"][j];
   const roof = ["#ac394a", "#29705f", "#284489", "#a43e5c"][j];
@@ -607,9 +636,7 @@ function paintTown(w: World) {
         star(trainerX, G - 111, 10, accent);
       } else {
         if (j === 3) for (let x = 50; x < width; x += 315) palms(x, G);
-        for (const x of [20, 244, 407, 573, 752, 935])
-          if (Math.abs(x - t.door) > 128)
-            house(c, stage, x, G, 36, 62 + rnd(17), roof);
+        district(w);
         house(c, stage, t.door, G, 60, 93, roof, true);
         for (let x = 131; x < width; x += 214)
           if (Math.abs(x - t.door) > 76) {
@@ -662,9 +689,22 @@ function actor(
   c.restore();
 }
 function villagers(w: World) {
+  if (!w.stage && w.p.relay === relay.length) {
+    const b = brush(c);
+    b.at(573, G - 113, 1, 0.13 * Math.sin(w.t * 0.055), () => {
+      b.line("M0 0V25", ink, 3);
+      b.bell(0, 36, 1.8);
+      b.star(13, 24, 4 + 2 * Math.sin(w.t * 0.07));
+    });
+  }
   residents(w.stage).forEach(({ x, name, role, kind }, i) => {
     actor(w, name, x, kind, i);
-    label(name + " · " + role, x, G - 62, role === "Quests" ? gold : cream);
+    label(
+      name + " · " + role,
+      x,
+      G - 62,
+      role === "Quests" || role === "Mayor" ? gold : cream,
+    );
   });
 }
 function drawTown(w: World) {
@@ -753,6 +793,59 @@ function roads(w: World) {
   wagon(c, x, G);
   label("Cart", x, G - 65);
 }
+export function materialIcon(b: ReturnType<typeof brush>, id: number) {
+  const { dot, path, line, star, shade, rect } = b;
+  const gem = shade(-10, 20, cream, "#e27b26", gold);
+  if (id === 0 || id >= 14) {
+    path(
+      "M0 -13C-2 -6 -11 -3 -9 4C-6 14 8 12 9 4Q10 -2 0 -13Z",
+      shade(
+        -12,
+        22,
+        cream,
+        id === 0 ? "#71ba2e" : id === 14 ? "#268aff" : "#f4529f",
+      ),
+    );
+    dot(-4, 0, 2, 3, "white");
+  } else if (id === 1 || id === 12) {
+    dot(0, 5, 11, 4, cream, 2);
+    path("M-12 4Q-10 -10 0 -10Q10 -10 12 4Z", id === 1 ? "#fa5645" : gold);
+    dot(-3, -5, 3, 2, cream);
+    dot(6, 0, 2, 2, cream);
+    if (id === 12) star(6, -8, 5);
+  } else if (id === 2 || id === 5 || id === 6) {
+    dot(
+      0,
+      0,
+      11,
+      10,
+      shade(-10, 19, cream, ["#b275cc", "", "", "#e2deff", "#19beac"][id - 2]),
+      2,
+    );
+    if (id === 6) line("M0 -9V9M-9 -4H9", ink);
+    else if (id === 5) line("M-7 -6L7 6M-9 1L6 -6M-5 8L8 -2", "white");
+    else line("M-9 4Q-6 -10 3 -5C13 0 3 8 -1 3Q-4 -1 2 -1", ink, 1.5);
+  } else if (id === 3) path("M-11 8Q-9 -12 12 -9L7 -4L9 2L3 1L0 7Z", "#8865bf");
+  else if (id === 4) path("M-8 -8Q-7 4 11 5Q-4 15 -12 -2Z", cream);
+  else if (id === 7)
+    path("M-3 -12Q-3 -4 5 -4L8 -8C15 15 -18 14 -7 -2Z", "#56f9ee");
+  else if (id === 8) {
+    rect(-1, -3, 4, 14, 1, gold);
+    rect(1, 6, 6, 4, 1, gold);
+    dot(0, -5, 6, 6, gem, 2);
+    dot(0, -5, 2, 2, ink);
+  } else if (id === 9) {
+    path("M-7 -4Q-3 4 0 12Q11 0 6 -4Z", "#ff786a");
+    dot(-3, -7, 6, 3, "#93db55", 1.6, 0.4);
+  } else if (id === 10) path("M-9 -1L0 -12L9 -3L4 9L-5 7Z", "#8edbf6");
+  else {
+    path(
+      "M-9 8Q-9 -8 10 -11L8 0L4 0L5 4Q-2 10 -9 8Z",
+      id === 11 ? "#96df46" : "#9dc9ff",
+    );
+    line("M-11 11L5 -5", ink, 1.5);
+  }
+}
 function drops(w: World) {
   for (const d of w.drops) {
     if (d.stage !== w.stage) continue;
@@ -762,12 +855,42 @@ function drops(w: World) {
     const b = brush(c);
     b.at(x, y - 2, 1, 0, () => {
       if (d.kind === "coins") {
-        c.scale(0.45 + 0.55 * Math.abs(Math.cos(w.t * 0.08)), 1);
-        b.dot(0, 0, 6, 7, b.shade(-7, 14, cream, "#ed7a23", gold), 1.3);
-        b.star(0, 0, 5, cream);
+        const t = w.t * 0.075 + x,
+          face = Math.abs(Math.cos(t)),
+          edge = 4.8 * Math.sin(t);
+        const rim = b.shade(-12, 21, "#ffea68", "#aa4120", "#ee8221");
+        b.at(0, -3, 1, -0.14, () => {
+          for (let j = 0; j <= 5; j++)
+            b.dot(
+              edge * (0.5 - j / 5),
+              0,
+              Math.max(0.6, face * 10),
+              10,
+              rim,
+              j === 0 ? 1.6 : 0.5,
+              0,
+              j ? "#af6221" : ink,
+            );
+          if (face > 0.09)
+            b.at(-edge / 2, 0, 1, 0, () => {
+              c.scale(face, 1);
+              b.dot(
+                0,
+                0,
+                10,
+                10,
+                b.shade(-10, 20, "#fffeb0", "#f1881f", gold),
+                1.4,
+              );
+              b.dot(0, 0, 7.4, 7.4, rim, 1, 0, cream);
+              b.star(0, 0, 6.5, cream);
+              b.line("M-7 -4Q-5 -8 -1 -8", "white", 1.6);
+            });
+        });
+      } else if (d.kind === "material") {
+        b.at(0, -2, 0.85, 0, () => materialIcon(b, d.id));
       } else {
-        b.dot(0, -3, 12, 12, "#fff6db", 2, 0, hues[d.item.tier]);
-        b.at(0, -3, 0.32, 0, () => emblem(c, d.item));
+        b.at(0, -5, 0.37, 0, () => emblem(c, d.item));
         if (w.t % 42 < 18) b.star(9, -11, 4);
       }
     });

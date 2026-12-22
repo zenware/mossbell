@@ -1,3 +1,4 @@
+import { customs, materials, relay, harvest } from "./lore.ts";
 import { layout } from "./layout.ts";
 import { rewards } from "./wardrobe.ts";
 import {
@@ -87,6 +88,10 @@ export const schools = [
 ];
 export const fare = 500;
 export const cartX = (stage: number) => (stage === 0 ? 514 : 185);
+type Reward =
+  | { kind: "coins"; amount: number }
+  | { kind: "gear"; item: Item }
+  | { kind: "material"; id: number };
 export type Drop = {
   stage: number;
   x: number;
@@ -94,7 +99,7 @@ export type Drop = {
   vy: number;
   floor: number;
   landed: boolean;
-} & ({ kind: "coins"; amount: number } | { kind: "gear"; item: Item });
+} & Reward;
 export const beasts = [
   "Slime",
   "Puffcap",
@@ -240,6 +245,7 @@ export function create(p = profile()) {
     slash: 0,
     rain: null as null | { x: number; y: number; dmg: number; ticks: number },
     dash: 0,
+    warnAmmo: 0,
     cool: [0, 0, 0, 0],
     drops: [] as Drop[],
     shots: [] as {
@@ -315,12 +321,7 @@ export function ride(w: World, n: number) {
 export function rescue(w: World) {
   if (!w.hp) arrive(w, 0, 110);
 }
-function drop(
-  w: World,
-  x: number,
-  y: number,
-  reward: { kind: "coins"; amount: number } | { kind: "gear"; item: Item },
-) {
+function drop(w: World, x: number, y: number, reward: Reward) {
   let floor = 0;
   for (const [l, r, h] of [...w.ledges, ...w.clouds])
     if (x >= l && x <= r && h <= y) floor = Math.max(h, floor);
@@ -353,7 +354,11 @@ export function pickup(w: World, fx: FX = () => {}) {
   w.drops = w.drops.filter((d) => {
     if (!reachable(w, d) || !w.hp) return true;
     if (d.kind === "coins") coins += d.amount;
-    else if (w.p.bag.length < 40) {
+    else if (d.kind === "material") {
+      w.p.materials[d.id]++;
+      items++;
+      last = materials[d.id];
+    } else if (w.p.bag.length < 40) {
       w.p.bag.push(d.item);
       items++;
       last = itemName(d.item);
@@ -366,7 +371,7 @@ export function pickup(w: World, fx: FX = () => {}) {
   w.p.coins += coins;
   const msg = [
     coins ? "+" + coins + " GP" : "",
-    items > 1 ? items + " items" : last,
+    last + (items > 1 ? " + " + (items - 1) + " more" : ""),
     full ? "Bag full" : "",
   ]
     .filter(Boolean)
@@ -404,6 +409,7 @@ export function train(w: World) {
     w.p.job === w.stage - schoolStart
   )
     return false;
+  deliver(w);
   w.p.job = w.stage - schoolStart;
   const p = w.p;
   // A trainer lends a basic class weapon when the hand is empty.
@@ -458,7 +464,6 @@ export const towns = [
     giver: "Pipkin",
     seller: "Fern",
     banker: "Dew",
-    bank: 818,
     trail: 1,
     targets: [0, 2],
     count: 8,
@@ -470,7 +475,6 @@ export const towns = [
     giver: "Bram",
     seller: "Anvil",
     banker: "Penny",
-    bank: 600,
     trail: 3,
     targets: [4],
     count: 6,
@@ -482,7 +486,6 @@ export const towns = [
     giver: "Sorrel",
     seller: "Ash",
     banker: "Burr",
-    bank: 430,
     trail: 2,
     targets: [0, 1],
     count: 10,
@@ -494,7 +497,6 @@ export const towns = [
     giver: "Ripple",
     seller: "Mist",
     banker: "Finn",
-    bank: 655,
     trail: 5,
     targets: [7, 11],
     count: 8,
@@ -506,31 +508,99 @@ export const towns = [
     giver: "Suri",
     seller: "Gilt",
     banker: "Pip",
-    bank: 475,
     trail: 4,
     targets: [6, 8],
     count: 8,
     name: "Caravan raiders",
   },
 ];
+// Weapons, local hunt, bank, mayor, apothecary, kitchen, armorer.
+const districts = [
+  [merchant, elder, 818, 660, 1000, 1150, 1300],
+  [312, 805, 600, 1130, 1280, 960, 695],
+  [990, 805, 430, 1300, 300, 1150, 692],
+  [1160, 805, 655, 310, 990, 1300, 405],
+  [1300, 805, 475, 990, 1150, 305, 580],
+];
 export function residents(stage: number) {
-  const t = towns.find((a) => a.stage === stage);
-  return t
-    ? [
-        {
-          x: stage ? 300 : merchant,
-          name: t.seller,
-          role: "Shop",
-          kind: t.kind,
-        },
-        { x: stage ? 805 : elder, name: t.giver, role: "Quests", kind: t.kind },
-        { x: t.bank, name: t.banker, role: "Bank", kind: (t.kind + 2) % 6 },
-      ]
-    : [];
+  const i = towns.findIndex((t) => t.stage === stage);
+  if (i < 0) return [];
+  const t = towns[i],
+    v = customs[i];
+  const names = [
+    t.seller,
+    t.giver,
+    t.banker,
+    v.mayor,
+    v.potions,
+    v.food,
+    v.armor,
+  ];
+  return (
+    ["Weapons", "Quests", "Bank", "Mayor", "Potions", "Food", "Armor"] as const
+  ).map((role, index) => ({
+    x: districts[i][index],
+    name: names[index],
+    role,
+    kind: [2, 4, 5].includes(index) ? (t.kind + index) % 6 : t.kind,
+  }));
 }
 export function contact(w: World) {
   if (!w.inside && w.y < 32)
     return residents(w.stage).find((r) => Math.abs(w.x - r.x) < 46);
+}
+export function advanceRelay(w: World, fx: FX = () => {}) {
+  const p = w.p,
+    stop = relay[p.relay];
+  if (
+    !stop ||
+    contact(w)?.role !== "Mayor" ||
+    w.stage !== towns[stop.town].stage ||
+    p.materials[stop.id] < stop.count
+  )
+    return false;
+  p.materials[stop.id] -= stop.count;
+  p.relay++;
+  if (stop.count) {
+    const final = p.relay === relay.length;
+    p.coins += final ? 150 : 30;
+    gain(w, final ? 600 : 160, fx);
+  }
+  return true;
+}
+export function refer(w: World, j: number) {
+  if (
+    contact(w)?.role !== "Mayor" ||
+    w.p.level < trainingLevel ||
+    !schools[j] ||
+    w.p.letters & (1 << j)
+  )
+    return false;
+  w.p.referral = j;
+  return true;
+}
+export function deliver(w: World) {
+  const p = w.p,
+    j = p.referral;
+  if (
+    j < 0 ||
+    interaction(w) !== "Train" ||
+    w.stage !== schoolStart + j ||
+    p.level < trainingLevel ||
+    p.letters & (1 << j)
+  )
+    return false;
+  p.letters |= 1 << j;
+  p.referral = -1;
+  p.coins += 25;
+  if (j === 1) p.arrows += 60;
+  return true;
+}
+export function eat(w: World, i: number) {
+  if (!w.p.meals[i] || !w.hp || w.hp >= maxHP(w.p)) return false;
+  w.p.meals[i]--;
+  w.hp = Math.min(maxHP(w.p), w.hp + Math.ceil(maxHP(w.p) * 0.25));
+  return true;
 }
 export function contract(w: World, i: number, fx: FX = () => {}) {
   const t = towns[i],
@@ -663,17 +733,30 @@ function hit(
   });
   if (m.boss) p.bosses |= 1 << (m.kind - 12);
   const coins = (w.level + 3) * (m.boss ? 10 : 1) * (perk(p, 3) ? 2 : 1);
-  drop(w, m.x - 9, m.y, { kind: "coins", amount: coins });
+  drop(w, m.x, m.y, { kind: "material", id: harvest(m.kind, w.stage) });
+  drop(w, m.x - 23, m.y, { kind: "coins", amount: coins });
   const reward = Math.round(
     (12 + w.level * 5) * (m.boss ? 6 : 1) * (p.rang ? 1.2 : 1),
   );
   fx("poof", m.x, m.y + 49, "+" + reward + " XP");
   if (m.boss || random(p) < 0.43)
-    drop(w, m.x + 10, m.y, {
+    drop(w, m.x + 23, m.y, {
       kind: "gear",
       item: loot(p, w.level, m.boss, m.kind, w.stage),
     });
   gain(w, reward, fx);
+}
+export function arrowCost(p: Profile, s: number) {
+  if (p.job !== 1) return 0;
+  if (s === 3) return 5;
+  if (s === 2) return 3;
+  return s === 0 && ["bow", "crossbow"].includes(heldArm(p)) ? 1 : 0;
+}
+export function fletch(p: Profile, id: number) {
+  if (!p.materials[id] || p.arrows > 1e12 - 30) return false;
+  p.materials[id]--;
+  p.arrows += 30;
+  return true;
 }
 function cast(w: World, s: number, fx: FX) {
   const p = w.p,
@@ -694,6 +777,20 @@ function cast(w: World, s: number, fx: FX) {
   const cost = [0, 12, 20, 35][s];
   if (j === traveler && s !== 0) return;
   if (w.cool[s] || w.energy < cost) return;
+  const ammo = arrowCost(p, s);
+  if (ammo > p.arrows) {
+    if (w.t >= w.warnAmmo) {
+      fx(
+        "empty",
+        w.x,
+        w.y + 35,
+        "Need " + ammo + " arrows · Fletch in Bag or visit Weapons",
+      );
+      w.warnAmmo = w.t + 120;
+    }
+    return;
+  }
+  p.arrows -= ammo;
   w.cool[s] = [
     Math.round(([24, 21, 28, 14, 24][j] * tempo) / (1 + 0.012 * stat(p, 2))),
     85 - rank * 4,
@@ -1065,10 +1162,7 @@ export function step(w: World, i: Input, fx: FX = () => {}) {
   else if (i.attack) cast(w, 0, fx);
   w.x = Math.max(
     20,
-    Math.min(
-      w.inside ? 340 : w.stage === tower ? 455 : school(w) ? 940 : end + 32,
-      w.x,
-    ),
+    Math.min(w.inside ? 340 : w.stage === tower ? 455 : end + 32, w.x),
   );
   w.bells.forEach((b, k) => {
     if (!b.taken && Math.abs(b.x - w.x) < 20 && Math.abs(b.y - w.y - 15) < 24) {

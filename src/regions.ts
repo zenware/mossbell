@@ -68,7 +68,7 @@ function road(a: number, b: number, x: number, y = 0) {
 for (const [i, id] of circuit.entries()) {
   const town = i % 4 === 0;
   const next = circuit[(i + 1) % circuit.length];
-  road(id, next, town && id !== 0 ? 909 : end);
+  road(id, next, end);
   if (town) continue;
   const adjacent = i % 2 === 1;
   levels[id] = adjacent ? (i === 1 || i === 19 ? 1 : 2) : 4;

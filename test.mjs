@@ -359,14 +359,14 @@ test("a Ranger must approach and collect each landed drop; full bags leave gear 
   w.x = boss.x - 90;
   tick(w, 1, { attack: true });
   while (!w.drops.length && w.t < 25) tick(w, 1);
-  assert.equal(w.drops.length, 2);
+  assert.equal(w.drops.length, 3);
   assert.equal(pickup(w), 0);
   tick(w, 60);
   assert.equal(pickup(w), 0);
   assert.equal(w.p.coins, 15);
   assert.equal(w.p.bag.length, 1);
   w.x = boss.x;
-  assert.equal(nearby(w).length, 2);
+  assert.equal(nearby(w).length, 3);
   while (w.p.bag.length < 40) add(w.p, loot(w.p, 1));
   assert.ok(pickup(w) > 0);
   assert.equal(w.drops.length, 1);
@@ -465,8 +465,8 @@ test("every town has a mixed population, a local hunt and limited stock", () => 
       w = create(p);
     setup(w, t.stage);
     const npcs = residents(t.stage);
-    assert.equal(npcs.filter((r) => r.kind === t.kind).length, 2);
-    assert.equal(npcs.length, 3);
+    assert.equal(npcs.filter((r) => r.kind === t.kind).length, 4);
+    assert.equal(npcs.length, 7);
     assert.equal(
       stock(p, i ? i - 1 : undefined)[0].weapon,
       i ? i - 1 : undefined,
@@ -1072,4 +1072,155 @@ test("charges, patrols and burrows keep facing their path after the player moves
     tick(w, 2);
     assert.ok(m.x > x && m.facing === 1, "heading " + kind);
   }
+});
+
+import {
+  advanceRelay,
+  contact,
+  refer,
+  deliver,
+  fletch,
+  eat,
+  packs,
+  atCart,
+} from "./src/world.ts";
+import { harvest, relay } from "./src/lore.ts";
+test("all town services stand clear of carts, portals, doors and one another", () => {
+  for (const t of towns) {
+    const w = create();
+    setup(w, t.stage);
+    const people = residents(t.stage);
+    assert.equal(new Set(people.map((n) => n.role)).size, 7);
+    for (const n of people) {
+      for (const offset of [-45, 0, 45]) {
+        w.x = n.x + offset;
+        assert.equal(contact(w)?.role, n.role);
+        assert.ok(
+          !atGate(w) && !atCart(w) && !interaction(w),
+          t.stage + " " + n.role,
+        );
+      }
+    }
+  }
+});
+test("ferry circuit takes local materials once and persists across reloads", () => {
+  let p = profile();
+  for (const [j, stop] of relay.entries()) {
+    const w = create(p),
+      stage = towns[stop.town].stage;
+    setup(w, stage);
+    assert.equal(advanceRelay(w), false);
+    w.x = residents(stage).find((a) => a.role === "Mayor").x;
+    if (stop.count) {
+      assert.ok(routes[stage].includes(stop.trail));
+      assert.ok(
+        packs[stop.trail].some((k) => harvest(k, stop.trail) === stop.id),
+      );
+      assert.equal(advanceRelay(w), false);
+      p.materials[stop.id] = stop.count;
+    }
+    assert.ok(advanceRelay(w));
+    assert.equal(p.materials[stop.id], 0);
+    assert.equal(advanceRelay(w), false);
+    p = parse(JSON.stringify(p));
+    assert.equal(p.relay, j + 1);
+  }
+});
+test("any mayor refers a level three character to each trainer, once per letter", () => {
+  for (const t of towns)
+    for (let j = 0; j < 4; j++) {
+      const w = create();
+      setup(w, t.stage);
+      w.x = residents(t.stage).find((n) => n.role === "Mayor").x;
+      assert.equal(refer(w, j), false);
+      w.p.level = 3;
+      assert.ok(refer(w, j));
+      assert.equal(deliver(w), false);
+      setup(w, j + schoolStart);
+      w.x = schools[j].door;
+      door(w);
+      w.x = trainerX;
+      assert.ok(deliver(w));
+      assert.equal(deliver(w), false);
+      assert.equal(w.p.job, 4);
+      setup(w, t.stage);
+      w.x = residents(t.stage).find((n) => n.role === "Mayor").x;
+      assert.equal(refer(w, j), false);
+    }
+});
+test("Ranger spends arrows only on successful ranged casts, including crossbows", () => {
+  for (const [skill, cost] of [
+    [0, 1],
+    [1, 0],
+    [2, 3],
+    [3, 5],
+  ]) {
+    const w = create(profile("Pip", 1));
+    w.p.arrows = cost;
+    tick(w, 1, { skill, attack: true });
+    assert.equal(w.p.arrows, 0);
+    if (cost) {
+      const dry = create(profile("Pip", 1));
+      dry.p.arrows = cost - 1;
+      tick(dry, 1, { skill, attack: true });
+      assert.equal(dry.p.arrows, cost - 1);
+      assert.equal(dry.energy, 100);
+      assert.equal(dry.cool[skill], 0);
+      assert.equal(dry.shots.length, 0);
+      assert.ok(!dry.rain);
+    }
+  }
+  const w = create(profile("Pip", 1));
+  w.p.bag = stock(w.p, 1);
+  w.p.gear[0] = w.p.bag.findIndex((i) => i.form === "crossbow");
+  assert.equal(heldArm(w.p), "crossbow");
+  tick(w, 1, { attack: true });
+  assert.equal(w.p.arrows, 119);
+});
+test("three slime varieties drop matching stacks that can be fletched", () => {
+  const w = create();
+  for (const [stage, id] of [
+    [1, 0],
+    [24, 14],
+    [25, 15],
+  ]) {
+    setup(w, stage);
+    const m = w.mobs.find((m) => m.kind === 0);
+    w.mobs = [m];
+    w.x = m.x - 20;
+    m.hp = 1;
+    tick(w, 1, { attack: true });
+    tick(w, 50);
+    w.x = m.x;
+    w.p.materials[id] = 1;
+    pickup(w);
+    assert.equal(w.p.materials[id], 2);
+    assert.ok(fletch(w.p, id));
+    assert.equal(w.p.materials[id], 1);
+  }
+  assert.equal(w.p.arrows, 210);
+});
+test("old saves get supplies, empty quivers stay empty and meals heal only when needed", () => {
+  const p = profile();
+  for (const key of [
+    "meals",
+    "materials",
+    "arrows",
+    "relay",
+    "referral",
+    "letters",
+  ])
+    delete p[key];
+  const w = create(parse(JSON.stringify(p)));
+  assert.equal(w.p.arrows, 120);
+  w.p.meals[0] = 1;
+  assert.ok(!eat(w, 0));
+  w.hp = 1;
+  assert.ok(eat(w, 0));
+  assert.ok(w.hp > 1);
+  assert.equal(w.p.meals[0], 0);
+  w.p.arrows = 0;
+  assert.equal(parse(JSON.stringify(w.p)).arrows, 0);
+  w.p.materials[1] = -1;
+  assert.throws(() => parse(JSON.stringify(w.p)));
 });

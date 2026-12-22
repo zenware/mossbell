@@ -1,3 +1,4 @@
+import { materials, relay, customs } from "./lore.ts";
 import {
   slots,
   wearSlots,
@@ -335,6 +336,12 @@ export function profile(name = "Pip", job = traveler) {
     xp: 0,
     coins: 15,
     potions: 3,
+    arrows: 120,
+    materials: materials.map(() => 0),
+    meals: customs.map(() => 0),
+    relay: 0,
+    referral: -1,
+    letters: 0,
     health: -1,
     rest: 0,
     stats: [0, 0, 0, 0, 0, 0],
@@ -626,6 +633,24 @@ export function parse(raw: string): Profile {
       p[key] = a[key];
     }
 
+  for (const key of ["materials", "meals"] as const) {
+    if (a[key] === undefined) continue;
+    check(Array.isArray(a[key]) && a[key].length <= p[key].length);
+    a[key].forEach((v: number, i: number) => {
+      int(v, 1e12);
+      p[key][i] = v;
+    });
+  }
+  for (const [key, max] of [
+    ["arrows", 1e12],
+    ["relay", relay.length],
+    ["referral", 3],
+    ["letters", 15],
+  ] as const) {
+    if (a[key] === undefined) continue;
+    int(a[key], max, key === "referral" ? -1 : 0);
+    p[key] = a[key];
+  }
   if (a.stats?.length === 4) {
     int(a.stats[0], 57);
     check(

@@ -1,3 +1,14 @@
+import { customs, origin, materials, relay } from "./lore.ts";
+import {
+  arrowCost,
+  advanceRelay,
+  refer,
+  deliver,
+  eat,
+  fletch,
+  schools,
+} from "./world.ts";
+import { brush } from "./brush.ts";
 import { emblem } from "./costume.ts";
 import { illustrate } from "./creatures.ts";
 import { layout } from "./layout.ts";
@@ -70,7 +81,15 @@ import {
   stock,
   validateItem,
 } from "./profile.ts";
-import { draw, resize, particles, floats, rings, portrait } from "./art.ts";
+import {
+  materialIcon,
+  draw,
+  resize,
+  particles,
+  floats,
+  rings,
+  portrait,
+} from "./art.ts";
 import { enable, music, chime, unlock } from "./sound.ts";
 const el = (id: string) => document.getElementById(id)!;
 const main = document.querySelector("main")!;
@@ -161,6 +180,10 @@ function toast(s: string) {
   delay = 170;
 }
 const fx: FX = (k, x, y, text) => {
+  if (k === "empty" && text) {
+    toast(text);
+    return;
+  }
   if (sound) chime(k === "nova" ? "slash" : k);
   if (text) {
     if (text.length > 12) toast(text);
@@ -204,7 +227,7 @@ function start(i: number, a: Profile) {
   draw(w);
   close();
   if (!w.stage && !p.kills && p.contracts[0] < 0) {
-    toast("Find Pipkin to start a hunt →");
+    toast("Meet Pipkin and Mayor Alder →");
     delay = 100;
   }
 }
@@ -346,7 +369,7 @@ function home() {
       ? "Storage unavailable or unreadable. Export before closing."
       : book.slots.every((s) => s !== null)
         ? "All slots full · manage in Menu"
-        : "Saved on this device · v0.13") +
+        : "Saved on this device · v0.14") +
     '</small><small id="offline">' +
     offlineStatus +
     "</small>"
@@ -552,7 +575,7 @@ function mapPage() {
             ? "Level " +
               levels[id] +
               (edges.has(id) ? " · Rest at either gate" : "")
-            : "Town · Bank and outfitter") +
+            : "Town · Mayor, bank and four shops") +
           "</p>" +
           (levels[id]
             ? "<small>" +
@@ -649,6 +672,16 @@ function trainer() {
           : "<p>Changing class refunds your skill points. Incompatible items return to your bag.</p>") +
     row(
       button("Leave hall", leaveHall) +
+        (p.referral === j
+          ? button(
+              "Deliver letter · 25 GP" + (j === 1 ? " + 60 arrows" : ""),
+              () => {
+                deliver(w);
+                show("Train");
+              },
+              "green",
+            )
+          : "") +
         (same || p.level < trainingLevel
           ? ""
           : button(
@@ -770,6 +803,64 @@ function build() {
       : list(true))
   );
 }
+function supplies() {
+  const stacks = p.materials
+    .map((count, i) =>
+      count
+        ? tile(
+            '<canvas class="sample" width="84" height="84" data-stack="' +
+              i +
+              '"></canvas><span>' +
+              materials[i] +
+              " ×" +
+              count +
+              "</span>" +
+              button(
+                "Fletch 30",
+                () => {
+                  fletch(p, i);
+                  show("Bag");
+                },
+                "green",
+              ),
+          )
+        : "",
+    )
+    .join("");
+  return (
+    "<h2>Supplies</h2><p>Arrows ×" +
+    p.arrows +
+    " · Shot 1 / Volley 3 / Rain 5</p>" +
+    grid(
+      button(
+        "Potion ×" + p.potions + " · 40% HP",
+        () => {
+          drink(w, fx);
+          show("Bag");
+        },
+        "green",
+        !p.potions || w.hp >= maxHP(p),
+      ) +
+        p.meals
+          .map((n, i) =>
+            n
+              ? button(
+                  customs[i].meal + " ×" + n + " · 25% HP",
+                  () => {
+                    eat(w, i);
+                    show("Bag");
+                  },
+                  "green",
+                  w.hp >= maxHP(p),
+                )
+              : "",
+          )
+          .join(""),
+    ) +
+    "<p>Fletching uses one material per bundle. Keep some for the mayors. Weapon shops also sell arrows.</p>" +
+    stacks
+  );
+}
 let bagFilter = -1;
 function bag() {
   const order = [0, 4, 5, 1, 6, 7, 2, 10, 3, 8, 9];
@@ -781,7 +872,7 @@ function bag() {
       return button(
         label +
           '<small style="color:' +
-          (it ? hues[it.tier] : "#c6c6c6") +
+          (bagFilter === k ? "#392546" : it ? hues[it.tier] : "#c6c6c6") +
           '">' +
           (it ? itemName(it) : k < 0 ? p.bag.length + " / 40" : "—") +
           "</small>",
@@ -796,91 +887,101 @@ function bag() {
     .join("");
 
   return (
-    "<p>" +
+    '<div class="dressing"><div data-cat="0"></div><div><strong>' +
+    p.name +
+    " · " +
+    jobs[p.job] +
+    "</strong><small>" +
     p.coins +
     " gold · " +
     protection +
     " armor · " +
     Math.round((protection * 100) / (100 + protection)) +
-    "% less damage</p>" +
-    (p.gear[0] === -1
-      ? "<p>Using a practice " + heldArm(p) + " until you equip a weapon.</p>"
-      : "") +
-    grid(
-      button(
-        "Potion ×" + p.potions + " · restore 40%",
-        () => {
-          drink(w, fx);
-          show("Bag");
-        },
-        "green",
-        !p.potions || w.hp >= maxHP(p),
-      ),
+    "% less damage</small>" +
+    (p.gear[0] === -1 ? "<small>Practice " + heldArm(p) + "</small>" : "") +
+    button(
+      bagFilter === -2
+        ? "Equipment"
+        : "Supplies · " +
+            (p.job === 1
+              ? p.arrows + " arrows"
+              : p.materials.reduce((a, b) => a + b, 0) + " materials"),
+      () => {
+        bagFilter = bagFilter === -2 ? -1 : -2;
+        show("Bag");
+        main.scrollTop = 0;
+      },
+      "green",
     ) +
-    '<div class="outfit">' +
-    filters +
-    "</div>" +
-    (bagFilter >= 0 && !p.bag.some((it) => it.slot === bagFilter)
-      ? "<p>No items for this slot yet.</p>"
-      : "") +
-    order
-      .filter(
-        (k) =>
-          (bagFilter < 0 || bagFilter === k) &&
-          p.bag.some((it) => it.slot === k),
-      )
-      .map(
-        (k) =>
-          "<strong>" +
-          slots[k] +
-          (k === 4 && arms[heldArm(p)][2] === 2
-            ? " · Requires a one-handed weapon"
-            : "") +
-          "</strong>" +
-          p.bag
-            .map((it, i) => {
-              if (it.slot !== k) return "";
-              const on = p.gear[k] === i;
-              return tile(
-                gearIcon(it) +
-                  '<span style="color:' +
-                  hues[it.tier] +
-                  '">' +
-                  itemName(it) +
-                  "<small>" +
-                  effect(it) +
-                  " · " +
-                  requirement(it) +
-                  "</small></span>" +
-                  button(
-                    on ? "Worn" : "Equip",
-                    () => {
-                      equip(p, i);
-                      w.hp = Math.min(w.hp, maxHP(p));
-                      show("Bag");
-                    },
-                    on ? "on" : "green",
-                    on ||
-                      !usable(p, it) ||
-                      (it.slot === 4 && arms[heldArm(p)][2] === 2),
-                  ) +
-                  (on
-                    ? button("Remove", () => {
-                        p.gear[k] = -1;
-                        if (k === 0 && arms[heldArm(p)][2] === 2)
-                          p.gear[4] = -1;
-                        w.hp = Math.min(w.hp, maxHP(p));
-                        show("Bag");
-                      })
-                    : button("Sell " + value(it), () => {
-                        sell(p, i);
-                        show("Bag");
-                      })),
-              );
-            })
-            .join(""),
-      )
-      .join("<br>")
+    "</div></div>" +
+    (bagFilter === -2
+      ? supplies()
+      : '<div class="outfit">' +
+        filters +
+        "</div>" +
+        (bagFilter >= 0 && !p.bag.some((it) => it.slot === bagFilter)
+          ? "<p>No items for this slot yet.</p>"
+          : "") +
+        order
+          .filter(
+            (k) =>
+              (bagFilter < 0 || bagFilter === k) &&
+              p.bag.some((it) => it.slot === k),
+          )
+          .map(
+            (k) =>
+              "<strong>" +
+              slots[k] +
+              (k === 4 && arms[heldArm(p)][2] === 2
+                ? " · Requires a one-handed weapon"
+                : "") +
+              "</strong>" +
+              p.bag
+                .map((it, i) => {
+                  if (it.slot !== k) return "";
+                  const on = p.gear[k] === i;
+                  return tile(
+                    gearIcon(it) +
+                      '<span style="color:' +
+                      hues[it.tier] +
+                      '">' +
+                      itemName(it) +
+                      "<small>" +
+                      effect(it) +
+                      " · " +
+                      requirement(it) +
+                      "</small></span>" +
+                      button(
+                        on ? "Worn" : "Equip",
+                        () => {
+                          equip(p, i);
+                          main.scrollTop = 0;
+                          w.hp = Math.min(w.hp, maxHP(p));
+                          show("Bag");
+                        },
+                        on ? "on" : "green",
+                        on ||
+                          !usable(p, it) ||
+                          (it.slot === 4 && arms[heldArm(p)][2] === 2),
+                      ) +
+                      (on
+                        ? button("Remove", () => {
+                            p.gear[k] = -1;
+                            main.scrollTop = 0;
+                            if (k === 0 && arms[heldArm(p)][2] === 2)
+                              p.gear[4] = -1;
+                            w.hp = Math.min(w.hp, maxHP(p));
+                            show("Bag");
+                          })
+                        : button("Sell " + value(it), () => {
+                            sell(p, i);
+                            show("Bag");
+                          })),
+                  );
+                })
+                .join(""),
+          )
+          .join("<br>"))
   );
 }
 function bank() {
@@ -934,29 +1035,64 @@ function bank() {
 }
 function shop() {
   const npc = contact(w);
-  if (npc?.role !== "Shop") return "";
-  const goods = stock(p, school(w) ? w.stage - schoolStart : undefined);
-  return (
+  if (!npc) return "";
+  const i = towns.findIndex((t) => t.stage === w.stage);
+  const title =
     "<h2>" +
     npc.name +
-    "’s outfitter</h2><p>Hunt monsters for rarer pieces with perks.</p><strong>" +
+    " · " +
+    npc.role +
+    "</h2><strong>" +
     p.coins +
-    " gold · Equip purchases in Bag</strong>" +
-    grid(
-      button(
-        "Health potion · 8 GP",
-        () => {
-          p.coins -= 8;
-          p.potions++;
-          show("Shop");
-        },
-        "green",
-        p.coins < 8 || p.potions >= 999,
-      ) +
-        "<small>Carrying " +
-        p.potions +
-        " · restores 40% HP</small>",
-    ) +
+    " GP</strong>";
+  function buy(label: string, cost: number, run: () => void, full = false) {
+    return button(
+      label + " · " + cost + " GP",
+      () => {
+        p.coins -= cost;
+        run();
+        show(npc!.role);
+      },
+      "green",
+      full || p.coins < cost,
+    );
+  }
+  if (npc.role === "Potions")
+    return (
+      title +
+      "<p>Restore 40% HP · Carrying " +
+      p.potions +
+      "</p>" +
+      buy("Health potion", 8, () => p.potions++, p.potions >= 999)
+    );
+  if (npc.role === "Food")
+    return (
+      title +
+      "<p>" +
+      customs[i].story +
+      "</p><p>Eat from Bag → Supplies for 25% HP · Carrying " +
+      p.meals[i] +
+      "</p>" +
+      buy(customs[i].meal, 4, () => p.meals[i]++, p.meals[i] >= 1e12)
+    );
+  const weapons = npc.role === "Weapons";
+  const goods = stock(p, school(w) ? w.stage - schoolStart : undefined).filter(
+    (it) => (it.slot === 0 || it.slot === 4) === weapons,
+  );
+  return (
+    title +
+    "<p>Equip purchases in Bag. Monsters carry rarer pieces.</p>" +
+    (weapons
+      ? grid(
+          buy("60 arrows", 5, () => (p.arrows += 60), p.arrows > 1e12 - 60) +
+            (p.arrows === 0
+              ? button("Free 10 arrows", () => {
+                  p.arrows = 10;
+                  show("Weapons");
+                })
+              : "<small>Quiver ×" + p.arrows + "</small>"),
+        )
+      : "") +
     goods
       .map((it) => {
         const price = value(it) * 2;
@@ -976,7 +1112,7 @@ function shop() {
               () => {
                 p.coins -= price;
                 add(p, it);
-                show("Shop");
+                show(npc.role);
               },
               "green",
               p.coins < price || p.bag.length >= 40,
@@ -986,9 +1122,141 @@ function shop() {
       .join("")
   );
 }
+function chronicles() {
+  return (
+    "<h2>When the lake rose</h2><p>" +
+    origin +
+    "</p>" +
+    customs
+      .map(
+        (v, i) =>
+          "<h3>" + areas[towns[i].stage] + "</h3><p>" + v.story + "</p>",
+      )
+      .join("")
+  );
+}
+function story() {
+  const stop = relay[p.relay];
+  if (!stop)
+    return "<h3>The ferry bell · Complete</h3><p>" + relay[5].line + "</p>";
+  const t = towns[stop.town],
+    v = customs[stop.town];
+  const here = w.stage === t.stage && contact(w)?.role === "Mayor";
+  return (
+    "<h3>" +
+    stop.title +
+    " · " +
+    (p.relay + 1) +
+    "/6</h3>" +
+    (p.relay
+      ? "<p>“" + relay[p.relay - 1].line + "”</p>"
+      : "<p>The oldest bell in Willowbell has fallen silent.</p>") +
+    tile(
+      "<span>Mayor " +
+        v.mayor +
+        " · " +
+        areas[t.stage] +
+        "<small>" +
+        (stop.count
+          ? materials[stop.id] +
+            " · " +
+            p.materials[stop.id] +
+            "/" +
+            stop.count +
+            "<br>" +
+            beasts[stop.id] +
+            " · " +
+            areas[stop.trail] +
+            "<br>" +
+            (p.relay === 5 ? "150 GP + 600 XP" : "30 GP + 160 XP")
+          : "Start the journey around the old shore") +
+        "</small></span>" +
+        (here
+          ? button(
+              stop.count ? "Give ×2" : "Accept",
+              () => {
+                advanceRelay(w, fx);
+                show("Mayor");
+                main.scrollTop = 0;
+              },
+              "green",
+              p.materials[stop.id] < stop.count,
+            )
+          : ""),
+    )
+  );
+}
+function letters() {
+  const j = p.referral,
+    s = schools[j],
+    here = contact(w)?.role === "Mayor";
+  return (
+    "<h3>Letters of introduction</h3>" +
+    (p.level < trainingLevel
+      ? "<p>At level " +
+        trainingLevel +
+        ", speak to any mayor about a trade.</p>"
+      : (s
+          ? "<p>Deliver the " +
+            jobs[j] +
+            " letter to " +
+            s.teacher +
+            ". Look inside " +
+            s.hall +
+            " in " +
+            s.town +
+            ". Reward 25 GP" +
+            (j === 1 ? " and 60 arrows" : "") +
+            ".</p>"
+          : p.letters === 15
+            ? "<p>All four letters delivered.</p>"
+            : "<p>Choose a trade with any mayor. You can train independently.</p>") +
+        (here && p.letters !== 15
+          ? "<small>Choosing another trade replaces the current letter.</small>" +
+            grid(
+              schools
+                .map((_, k) =>
+                  button(
+                    jobs[k] +
+                      (p.letters & (1 << k)
+                        ? " ✓"
+                        : k === j
+                          ? " · Active"
+                          : ""),
+                    () => {
+                      refer(w, k);
+                      show("Mayor");
+                    },
+                    k === j ? "on" : "",
+                    !!(p.letters & (1 << k)) || k === j,
+                  ),
+                )
+                .join(""),
+            )
+          : ""))
+  );
+}
+function mayor() {
+  const i = towns.findIndex((t) => t.stage === w.stage);
+  return (
+    "<h2>Mayor " +
+    customs[i].mayor +
+    " · " +
+    areas[w.stage] +
+    "</h2>" +
+    story() +
+    letters() +
+    "<p>" +
+    customs[i].story +
+    "</p>" +
+    button("Read the chronicles", () => show("Lore"))
+  );
+}
 function journal() {
   const local = contact(w)?.role === "Quests";
+  const route = story() + letters();
   return (
+    (local ? "" : route) +
     "<h2>Town requests</h2>" +
     towns
       .map((t, i) => {
@@ -1003,6 +1271,8 @@ function journal() {
           "<span>" +
             t.name +
             "<small>" +
+            customs[i].hunt +
+            "<br>" +
             t.giver +
             " · " +
             areas[t.stage] +
@@ -1057,6 +1327,7 @@ function journal() {
           !!(p.quests & 4) || p.bosses !== 3 || p.bag.length >= 40,
         ),
     ) +
+    (local ? route : "") +
     (p.rang ? "<p>Dawn chorus · +20% monster XP</p>" : "")
   );
 }
@@ -1086,6 +1357,8 @@ function fieldGuide() {
           name +
           "</strong><small>" +
           tells[i] +
+          "<br>Drops " +
+          (i ? materials[i] : "lime, azure or rose slime drops by habitat") +
           "</small></article>",
       )
       .join("") +
@@ -1119,6 +1392,7 @@ function menu() {
           el("hud").classList.toggle("mirror", mirror);
           show("Menu");
         }) +
+        button("Chronicles", () => show("Lore")) +
         button("Field Guide", () => show("Guide"), "green") +
         button("Export save", () => download(p, p.name)) +
         button(
@@ -1172,7 +1446,12 @@ function show(page: string) {
     Bag: bag,
     Build: build,
     Quests: journal,
-    Shop: shop,
+    Weapons: shop,
+    Armor: shop,
+    Food: shop,
+    Potions: shop,
+    Mayor: mayor,
+    Lore: chronicles,
     Bank: bank,
     Menu: menu,
   };
@@ -1216,6 +1495,12 @@ function show(page: string) {
           }),
       );
   else main.innerHTML = nav + pages[page]();
+  main.querySelectorAll<HTMLCanvasElement>("[data-stack]").forEach((node) => {
+    const g = node.getContext("2d")!;
+    g.translate(42, 42);
+    g.scale(3, 3);
+    materialIcon(brush(g), Number(node.dataset.stack));
+  });
   if (page === "Guide")
     main
       .querySelectorAll<HTMLCanvasElement>(".field-guide canvas")
@@ -1296,7 +1581,7 @@ function context() {
   const loot = nearby(w);
   if (
     loot.length &&
-    (!atGate(w) || p.bag.length < 40 || loot.some((d) => d.kind === "coins"))
+    (!atGate(w) || p.bag.length < 40 || loot.some((d) => d.kind !== "gear"))
   )
     return "Pickup";
   if (summit(w)) return "Ring";
@@ -1443,6 +1728,7 @@ function hud() {
   const key = [
     w.inside,
     p.potions,
+    p.arrows,
     Math.ceil(p.rest / 60),
     p.chimes,
     p.rang,
@@ -1480,7 +1766,9 @@ function hud() {
             : "") +
           "</span><strong>" +
           p.coins +
-          "g</strong>",
+          "g" +
+          (p.job === 1 ? " · ➶ " + p.arrows : "") +
+          "</strong>",
       ) +
       bar(w.hp, maxHP(p), "#ff716e") +
       bar(w.energy, 100, "#5ed7ea") +
@@ -1526,7 +1814,10 @@ function hud() {
     const n = w.cool[k + 1],
       label = n ? (n / 60).toFixed(1) : skills[p.job][k];
     if (el(b).textContent !== label) el(b).textContent = label;
-    el(b).classList.toggle("cool", n > 0 || w.energy < [12, 20, 35][k]);
+    el(b).classList.toggle(
+      "cool",
+      n > 0 || w.energy < [12, 20, 35][k] || p.arrows < arrowCost(p, k + 1),
+    );
   });
 }
 function tick() {
