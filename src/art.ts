@@ -210,7 +210,10 @@ export const particles: {
   color: string;
 }[] = [];
 export function draw(w: World) {
-  if (stage !== w.stage) clearPoses();
+  if (stage !== w.stage) {
+    clearPoses();
+    faces.clear();
+  }
   if (school(w)) {
     drawTown(w);
     return;
@@ -333,7 +336,7 @@ export function draw(w: World) {
         c.fillStyle = glow;
         c.fillRect(-48, -68, 96, 96);
       }
-      const height = creature(c, m, w.x);
+      const height = creature(c, m);
       c.restore();
       if (m.y < 0) {
         for (let j = -2; j <= 2; j++)
@@ -635,22 +638,24 @@ function actor(
   role: number,
   master = false,
 ) {
-  const cacheKey = stage + ":" + name;
+  const blink = (w.t + x) % 213 < 7;
+  const cacheKey = stage + ":" + name + ":" + blink;
   let face = faces.get(cacheKey);
   if (!face) {
     const p = profile(name, master ? w.stage - schoolStart : traveler);
     p.kind = kind;
     p.fur = (role + stage * 3) % colors.length;
     p.scarf = (stage + role) % scarves.length;
-    face = portrait(p, master ? -1 : role);
+    face = portrait(p, master ? -1 : role, blink, true);
     faces.set(cacheKey, face);
   }
   c.save();
   c.translate(x, G);
+  c.scale(w.x < x ? -1 : 1, 1);
   if (master) c.scale(1.4, 1.4);
   const bob = Math.sin(w.t * 0.065 + x);
   oval(0, -1, 17, 3, "#32153849");
-  c.drawImage(face, -29, -59 + bob, 62, 62);
+  c.drawImage(face, -32, -60 + bob, 64, 64);
   if (master)
     for (const d of [-1, 1])
       star(d * 23, -34 + 4 * Math.sin(w.t * 0.07 + d), 3, school(w).color);

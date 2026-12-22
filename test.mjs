@@ -1024,3 +1024,52 @@ test("upper patrols stay on their own platforms, including after knockback", () 
     }
   }
 });
+
+function facingEncounter(kind) {
+  const w = create();
+  setup(w, 1);
+  const m = w.mobs[0];
+  Object.assign(m, { x: 500, home: 500, kind, boss: kind >= 12 });
+  w.mobs = [m];
+  w.x = 600;
+  return { w, m };
+}
+
+test("all enemy types turn when the player crosses sides", () => {
+  for (let kind = 0; kind < 14; kind++) {
+    const { w, m } = facingEncounter(kind);
+    tick(w, 1);
+    assert.equal(m.facing, 1, "right " + kind);
+    w.x = 400;
+    if (kind === 6) m.t = 85; // returning on its patrol
+    tick(w, 1);
+    assert.equal(m.facing, -1, "left " + kind);
+  }
+});
+test("hopping slimes turn in flight and retain their heading at overlap", () => {
+  const { w, m } = facingEncounter(0);
+  m.t = 59;
+  tick(w, 3);
+  assert.ok(m.x > 500 && m.y > 0 && m.facing === 1);
+  w.x = 400;
+  tick(w, 1);
+  assert.equal(m.facing, -1);
+  w.x = m.x;
+  tick(w, 1);
+  assert.equal(m.facing, -1);
+});
+test("charges, patrols and burrows keep facing their path after the player moves", () => {
+  for (const [kind, frames] of [
+    [4, 1],
+    [6, 1],
+    [9, 20],
+  ]) {
+    const { w, m } = facingEncounter(kind);
+    if (kind === 4) m.t = 68;
+    tick(w, frames);
+    const x = m.x;
+    w.x = 400;
+    tick(w, 2);
+    assert.ok(m.x > x && m.facing === 1, "heading " + kind);
+  }
+});

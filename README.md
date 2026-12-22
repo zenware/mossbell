@@ -1,4 +1,4 @@
-# Mossbell 0.12
+# Mossbell 0.13
 
 [Play The Bellkeeper’s Trail](https://zenware.github.io/mossbell/)
 
@@ -112,7 +112,7 @@ Run `npm run pace` for four seeded level 1–20 playthroughs or `node pace.mjs 1
 - src/scenery.ts paints the area palettes and layered landmarks from the concept sheets at runtime. No image files are required.
 - src/brush.ts provides shared drawing primitives. src/costume.ts draws characters and equipment for both gameplay and menus. src/landscape.ts paints platforms, buildings, carts, gates and climbs.
 - src/art.ts draws the scene on Canvas 2D at up to 3× logical resolution, capped at 2.3 million pixels.
-- src/creatures.ts constructs all 14 enemies from curves, gradients and joint transforms. It draws only the poses needed on screen and caches up to 16 per species until the area changes. No sprite sheets ship to the browser.
+- src/creatures.ts constructs all 14 enemies from curves, gradients and joint transforms. It draws only the poses needed on screen and caches up to 16 per species until the area changes. Left and right poses share each cached frame. Facing follows the target, with movement taking priority during patrols, burrowing and charges. No sprite sheets ship to the browser.
 - src/wardrobe.ts contains stable design IDs, dyes, class restrictions and stat choices.
 - src/sound.ts generates 36 eight-bar scores across 14 themes with Web Audio. Willowbell uses Ionian folk melodies, Briarholt a Dorian jig, Ironward a Mixolydian march, Tideglass a Lydian boat song and Saffron Reach a Phrygian vamp with 3+3+2 accents. Mines use Aeolian drones. Each map seeds its own phrases, ornaments and tempo. Sound variation is independent of simulation randomness.
 - src/game.ts handles controls, menus, persistence, timing and effects.

@@ -195,10 +195,14 @@ export function illustrate(
         );
         oval(36, 61 + d * wave * 4, 4, 2, white, 0, 0.5);
       });
+      c.save();
+      c.translate(-11, 0);
+      c.scale(0.89, 1);
       eyes(15, 50, false, "#94c22e");
       smile(56);
       leaves(0, 76, 0.48);
       bell(0, 82, 0.84);
+      c.restore();
       break;
     }
     case 1:
@@ -208,8 +212,12 @@ export function illustrate(
         leaves(0, 13, 0.83);
         shape("M-22 67Q-26 44 0 44T22 67L26 82Q0 97 -26 82Z", cream);
         pair((d) => oval(23, 75 - d * wave * 5, 6, 8, cream, 2, 0.6));
+        c.save();
+        c.translate(-5, 0);
+        c.scale(0.89, 1);
         eyes(10, 59, true, "#d87028", 0.76);
         oval(0, 66, 3, 4, "#b54146", 1.6);
+        c.restore();
         leaves(0, 77, 0.8);
         bell(0, 79, 0.75);
       });
@@ -254,9 +262,13 @@ export function illustrate(
       pair(() => oval(8, 72, 6, 8, "#ffb6d5"));
       oval(0, 50, 28, 23, plum, 3);
       shape("M-9 31L-3 24L1 28L10 23L8 32", "#c381be", 0);
+      c.save();
+      c.translate(-7, 0);
+      c.scale(0.89, 1);
       eyes(12, 47);
       smile(53);
       pair(() => shape("M2 54L6 52 4 58Z", white, 1));
+      c.restore();
       bell(0, 74, 0.8);
       break;
     case 4:
@@ -305,6 +317,9 @@ export function illustrate(
       });
       oval(0, 46, 31, 29, shade("#85658d", "#343057"), 3);
       shape("M4 23A8 8 0 1 0 10 33Q-3 34 4 23", gold, 0);
+      c.save();
+      c.translate(-6, 0);
+      c.scale(0.84, 1);
       eyes(10, 48, false, mint, 1.05);
       pair(() => {
         oval(24, 48, 4, 5, ink);
@@ -312,6 +327,7 @@ export function illustrate(
         oval(23, 46, 1.5, 1.5, white);
       });
       smile(55);
+      c.restore();
       bell(0, 73, 0.78);
       break;
     case 6:
@@ -348,9 +364,13 @@ export function illustrate(
           shape("M25 59Q46 38 46 45Q47 63 25 68", mint, 2, "#146080");
           oval(38, 29 + wave * 5, 3, 5, mint, 1);
         });
+        c.save();
+        c.translate(-8, 0);
+        c.scale(0.89, 1);
         eyes(12, 50);
         smile(54);
         shape("M0 79C-23 66 -5 61 0 68C5 61 23 66 0 79", white, 0);
+        c.restore();
         oval(-17, 35, 8, 3, white, 0, -0.65);
       });
       break;
@@ -362,10 +382,14 @@ export function illustrate(
       for (const d of sides) box(28 * d - 4, 62, 9, 32, 2, gold, 2);
       for (const d of [-28, -20, 19, 29])
         at(d, 63, 0, 1, () => shape("M-4 1L0 -9L4 1Z", ivory, 1.7));
+      c.save();
+      c.translate(-9, 0);
+      c.scale(0.89, 1);
       pair(() => {
         oval(15, 48, 7, 7, "#d8ff44");
-        oval(13, 47, 3, 4, ink);
+        oval(15, 47, 3, 4, ink);
       });
+      c.restore();
       at(0, -3 + wave * 4, 0.04 * lift, 1, () => {
         shape("M-40 41Q-40 11 -25 11H25Q40 11 40 41Z", fur);
         for (const d of sides) {
@@ -376,7 +400,7 @@ export function illustrate(
         box(-8, 30, 16, 17, 3, gold);
         oval(0, 37, 3, 4, ink);
       });
-      at(-7, 58, 0.13 * wave, 1, () => {
+      at(-14, 58, 0.13 * wave, 1, () => {
         shape("M12 4Q-1 -10 -15 11T-8 32Q5 30 4 17Q5 7 12 4", ruby);
         line("M-3 8L-9 17", blush, 2.3);
       });
@@ -397,8 +421,12 @@ export function illustrate(
         shape("M12 83Q11 91 23 96Q16 90 19 80", cream, 1.8);
       });
       bell(3, 42, 0.71);
+      c.save();
+      c.translate(-6, 0);
+      c.scale(0.89, 1);
       eyes(12, 66, true, "#ae4726", 0.82);
       line("M-4 75Q0 70 4 75", ink, 2.3);
+      c.restore();
       oval(-18, 52, 6, 2, white, 0, -0.55);
       break;
     case 10: {
@@ -416,8 +444,12 @@ export function illustrate(
         box(-29, 10, 58, 21, 6, stone);
         line("M5 12L10 17L5 22L7 30M14 49L21 57L27 55", "#925645", 1.8);
         shape("M-31 48L26 46Q38 73 14 80L-18 77Q-30 74 -31 48Z", stone);
+        c.save();
+        c.translate(-7, 0);
+        c.scale(0.89, 1);
         pair(() => oval(12, 39, 4, 7, mint));
         gem(0, 62, 1.17, mint);
+        c.restore();
         for (let i = 0; i < 4; i++)
           oval(-25 + i * 8, 14 - (i % 2) * 4, 9, 7, leaf);
         for (let i = 0; i < 5; i++)
@@ -439,12 +471,16 @@ export function illustrate(
           plum,
         );
         shape("M-35 49Q-14 -2 8 10Q32 21 35 50Q0 79 -35 49", plum);
+        c.save();
+        c.translate(-7, 0);
+        c.scale(0.89, 1);
         shape("M0 64C-17 50 -29 53 -22 34L0 19L22 34Q28 47 0 64Z", cream, 2.6);
         pair(() => {
           shape("M5 50Q4 37 18 35Q18 47 5 50", ink, 0);
           oval(11, 42, 2.5, 3, mint);
         });
         gem(0, 31, 0.73, gold);
+        c.restore();
         bell(0, 66, 0.87);
         shape("M-19 22Q-43 15 -44 2Q-25 -2 -19 22Z", aqua, 2);
         line("M-22 18Q-31 15 -38 6", mint, 2);
@@ -472,6 +508,9 @@ export function illustrate(
         });
         at(0, 6, 0, 0.87, cap);
         oval(0, 53, 26, 17, cream, 2.3);
+        c.save();
+        c.translate(-6, 0);
+        c.scale(0.89, 1);
         eyes(10, 50, true, "#e37536", 0.83);
         smile(57);
         pair(() => {
@@ -483,6 +522,7 @@ export function illustrate(
           line("M5 46L18 40", ivory, 3.4);
           oval(34, 66, 7, 8, cream, 2);
         });
+        c.restore();
         shape(
           "M-21 21L-25 5L-10 12L0 0L10 12L25 5L21 21Q0 15 -21 21",
           brass,
@@ -528,6 +568,9 @@ export function illustrate(
       for (let i = -2; i <= 2; i++)
         gem(i * 7, 74 - Math.abs(i) * 3, 0.69, i % 2 ? navy : mint);
       oval(0, 45, 27, 23, cream, 2);
+      c.save();
+      c.translate(-6, 0);
+      c.scale(0.84, 1);
       pair(() => {
         shape("M1 40Q17 33 30 20Q30 40 15 42Z", white, 1.8);
         oval(11, 46, 6, 7, blue, 1.7);
@@ -537,6 +580,7 @@ export function illustrate(
       });
       gem(0, 53, 0.62, gold);
       gem(0, 33, 1.14, gold);
+      c.restore();
       bell(0, 64, 0.83);
       at(0, 11 + lift * 2, 0, 1, () => {
         oval(0, 0, 24, 6, "transparent", 5);
@@ -560,7 +604,6 @@ export function clearPoses() {
 export function creature(
   c: CanvasRenderingContext2D,
   m: World["mobs"][number],
-  playerX: number,
 ) {
   const k = m.kind;
   const rate = k === 3 || k === 6 || (k === 5 && m.phase > 0) ? 0.43 : 0.24;
@@ -579,7 +622,7 @@ export function creature(
     cache.set(key, tile);
   }
   const stride = k === 4 && m.t % 120 >= 70 && m.t % 120 < 99;
-  const dir = stride ? m.dx : Math.sign(playerX - m.x) || 1;
+
   const size = k === 13 ? 0.6 : m.boss ? 0.66 : k === 5 ? 0.4 : 0.38;
   // Anticipation and recovery follow the same clock as contact damage.
   const windup = (k === 4 || k === 10) && m.t % 120 > 45 && m.t % 120 < 70;
@@ -593,7 +636,9 @@ export function creature(
         : stride
           ? -0.09
           : 0;
-  const turn = [2, 4, 6].includes(k) ? -dir : 1;
+  // Every authored pose looks left. Mirror the entire pose at draw time
+  // so both directions reuse the same cached frames.
+  const turn = -m.facing;
   c.save();
   c.scale(turn * size * (1 - squash), size * (1 + squash));
   if (m.flash) c.globalAlpha = 0.55;

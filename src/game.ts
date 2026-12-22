@@ -346,7 +346,7 @@ function home() {
       ? "Storage unavailable or unreadable. Export before closing."
       : book.slots.every((s) => s !== null)
         ? "All slots full · manage in Menu"
-        : "Saved on this device · v0.12") +
+        : "Saved on this device · v0.13") +
     '</small><small id="offline">' +
     offlineStatus +
     "</small>"

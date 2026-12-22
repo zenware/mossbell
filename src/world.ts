@@ -199,7 +199,7 @@ export function create(p = profile()) {
       phase: 0,
       origin: x,
       target: x,
-      dx: 1,
+      facing: -1,
       push: 0,
       hp: life,
       life,
@@ -823,6 +823,7 @@ function enemy(w: World, m: Mob, fx: FX) {
     if (!--m.respawn)
       Object.assign(m, {
         x: m.home,
+        facing: -1,
         hp: m.life,
         y: m.kind === 5 ? 100 : m.floor,
         vy: 0,
@@ -848,7 +849,7 @@ function enemy(w: World, m: Mob, fx: FX) {
   }
   const d = w.x - m.x,
     k = m.kind,
-    dir = Math.sign(d) || 1,
+    dir = Math.sign(d) || m.facing,
     t = ++m.t,
     cycle = t % 120;
   const dmg = 5 + Math.round(w.level * 1.7) + (m.boss ? 8 : 0);
@@ -865,6 +866,12 @@ function enemy(w: World, m: Mob, fx: FX) {
       ttl: 105,
       hit: [],
     });
+  // Keep a committed attack facing its target. A small dead zone prevents
+  // oscillation when a pursuing creature overlaps the player.
+  const charging = k === 4 && cycle >= 70 && cycle < 99;
+  if (!charging && (Math.abs(d) > 2 || (k === 4 && cycle === 69)))
+    m.facing = dir;
+  const before = m.x;
   let dangerous = true;
   if (k === 5 || k === 9) dangerous = ambush(m, w);
   else if (Math.abs(d) < 220) {
@@ -889,8 +896,7 @@ function enemy(w: World, m: Mob, fx: FX) {
         m.x += dir * 1.25;
         break;
       case 4:
-        if (cycle === 69) m.dx = dir;
-        if (cycle >= 70 && cycle < 99) m.x += m.dx * 4;
+        if (charging) m.x += m.facing * 4;
         break;
       case 6:
         m.x += (m.home + Math.sin(t * 0.04) * 82 - m.x) * 0.12;
@@ -939,6 +945,10 @@ function enemy(w: World, m: Mob, fx: FX) {
     edges.has(w.stage) ? end - 123 : end - 10,
     Math.max(edges.has(w.stage) ? 165 : 150, m.x),
   );
+  // Patrols and tunnelling can take a creature away from the player.
+  // Measure after clamping and exclude external knockback.
+  if ((k === 6 || k === 9) && Math.abs(m.x - before) > 0.01)
+    m.facing = Math.sign(m.x - before);
   if (
     dangerous &&
     m.y >= 0 &&

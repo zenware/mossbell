@@ -140,7 +140,15 @@ function hat(b: Brush, key: Design, color: string) {
     }
   } else if (key === "helm") {
     path("M-30 11Q-36 -22 0 -21Q36 -20 30 11L23 8L0 -1L-23 8Z", cloth);
-    path("M-3 -21Q-4 -32 -22 -25Q-6 -36 4 -22Z", "#cc394b");
+    path(
+      "M-3 -19Q-8 -27 -26 -21Q-19 -30 -8 -29L-12 -32Q4 -32 5 -19Z",
+      shade(-32, 14, "#ff9a68", "#bf2356"),
+      1.9,
+    );
+    path("M-5 -20Q-3 -23 5 -20L7 1H-8Z", shade(-22, 25, white, "#5973ae"), 1.7);
+    line("M-25 -4Q-24 -12 -12 -16", white, 2.6);
+    path("M-7 -7L0 -14L7 -7L0 1Z", gold, 1.6);
+    dot(0, -7, 2.6, 3.2, mint, 1);
   } else if (key === "hood") {
     path(
       "M-29 18Q-41 5 -24 -23L-10 -15Q0 -20 11 -15L26 -23Q38 8 29 18L21 7Q0 -7 -21 7Z",
@@ -148,7 +156,9 @@ function hat(b: Brush, key: Design, color: string) {
       3,
     );
     line("M-23 7Q0 -8 23 7", gold, 2);
-    star(0, -5, 5, gold);
+    path("M-32 3L-25 -17L-15 -11Q-25 -9 -32 3", "#ffffff52", 0);
+    path("M-6 -6L0 -14L6 -6L0 2Z", gold, 1.7);
+    dot(0, -6, 2.5, 3, "#f44c81", 1);
     return;
   } else {
     if (key === "bunny")
@@ -163,7 +173,10 @@ function hat(b: Brush, key: Design, color: string) {
       dot(0, -22, 4, 4, "#ff5152", 1);
     }
     if (key === "feather") {
-      path("M-16 1Q-40 -5 -33 -24Q-14 -18 -16 1", cream);
+      path(
+        "M-16 1Q-28 -2 -32 -9L-28 -9Q-36 -14 -34 -25Q-20 -21 -19 -14L-23 -14Q-14 -9 -16 1",
+        cream,
+      );
       line("M-16 1L-29 -17", leather);
     }
     if (key === "band") dot(-4, -16, 4, 3, color, 2);
@@ -178,6 +191,11 @@ function hat(b: Brush, key: Design, color: string) {
     key === "santa" ? white : color,
     2.5,
   );
+  if (key !== "santa") line(wide ? "M-34 2H29" : "M-24 2H21", "#ffffff6e", 1.4);
+  if (key === "point") {
+    line("M-21 -4Q0 0 20 -3", gold, 2);
+    star(-15, -7, 2.5, white);
+  }
   if (key === "helm" || key === "point" || key === "feather") bell(-17, 3, 0.6);
   if (key === "birthday") line("M-11 -7H11", mint, 4);
 }
@@ -210,11 +228,17 @@ function coat(b: Brush, job: number, color: string) {
   }
 }
 
-function head(b: Brush, p: Profile, role: number) {
+function head(b: Brush, p: Profile, role: number, m: Motion) {
   const { path, shade, line, pair, dot, at, bell } = b;
   const k = p.kind,
     fur = colors[p.fur],
-    coat = shade(-31, 58, white, fur, fur);
+    coat = shade(
+      -29,
+      56,
+      white,
+      ["#f1b076", "#ce5845", "#835099", "#5699ae", "#85424b", "#685681"][p.fur],
+      fur,
+    );
   const hood = p.bag[p.gear[5]];
   const worn =
     hood?.design ?? (["helm", "feather", "point", "hood"] as Design[])[p.job];
@@ -222,71 +246,165 @@ function head(b: Brush, p: Profile, role: number) {
     hood,
     ["#899ec9", "#417d46", "#773db5", "#593469"][p.job],
   );
-  pair(() => {
-    if (k === 1) {
-      dot(16, -23, 8, 21, coat, 2.5, 0.28);
-      dot(16, -23, 4, 16, "#ffb3af", 0, 0.28);
-    } else if (k === 3 || k === 4 || k === 5) {
-      const r = k === 4 ? 14 : 10;
-      dot(22, -15, r, r, fur, 2.5);
-      dot(22, -15, r * 0.61, r * 0.61, k === 5 ? "#5a3d58" : "#ec9589");
-    } else {
-      path("M8 -12Q14 -25 27 -31Q33 -16 28 1Z", coat, 2.7);
-      path("M14 -15L25 -25L25 -6Z", "#ff9d95", 0);
-      if (k === 2) path("M19 -24L27 -31L29 -18Z", ink, 0);
-    }
+  const turn = m.profile ? 1 : 0;
+  pair((d) => {
+    const near = d < 0;
+    const angle = (near ? 0.08 : -0.09) * turn + m.wind * 0.05 * d;
+    at(21, -14, near ? 1 : 1 - turn * 0.13, angle, () => {
+      if (k === 1) {
+        path("M-9 4C-13 -8 -8 -36 3 -31C15 -26 7 -8 4 4", coat, 2.6);
+        dot(0, -13, 4.8, 13, shade(-26, 23, "#e66170", "#ffd6ac"), 0, 0.13);
+        line("M-5 -21Q-3 -28 1 -28", white, 2);
+      } else if (k >= 3) {
+        const r = k === 4 ? 15 : 11;
+        dot(2, -2, r, r, coat, 2.6);
+        dot(
+          2,
+          -2,
+          r * 0.68,
+          r * 0.68,
+          shade(
+            -12,
+            17,
+            k === 5 ? "#42203c" : "#c4576b",
+            k === 5 ? "#936581" : "#ffb797",
+          ),
+        );
+        line("M-3 -9Q0 -13 6 -11", "#ffffff96", 2);
+      } else {
+        path("M-14 2Q-7 -15 8 -20Q15 -6 9 14Z", coat, 2.7);
+        path(
+          "M-8 1Q-4 -7 6 -14L7 10Z",
+          shade(-14, 21, "#dc5b6c", "#ffcfaf"),
+          0,
+        );
+        if (k === 2) path("M-2 -15L8 -20L11 -6Z", ink, 0);
+        path("M-7 4L-6 -4L-2 -1L1 -5L5 7", cream, 0);
+      }
+    });
   });
   path(
-    "M-30 3C-31 -29 28 -32 30 2L34 9L30 10L32 14C17 29 -18 29 -33 14L-29 10L-34 9Z",
+    "M-31 2C-30 -29 27 -33 31 1L35 8L31 9L34 13Q25 26 1 25Q-24 26 -35 13L-30 10L-36 8Z",
     coat,
     2.8,
   );
   pair(() => {
-    if (k === 2) path("M0 15Q13 15 28 5L30 12Q23 22 0 23", cream, 0);
-    if (k === 5) path("M2 5Q16 -10 29 0Q24 17 8 14Z", "#574054", 0);
-    dot(13, 5, 5.2, 7.5, ink, 0.8);
-    dot(13, 8.6, 3.7, 2.8, "#ab5738");
-    dot(11.7, 1.6, 2.35, 2.35, white);
-    dot(15, 6, 1, 1, cream);
-    dot(21, 12, 5, 2.5, "#ff887fac");
+    line("M15 21Q24 19 28 15", "#fff2bf96", 2);
+    if (k === 0 || k === 2)
+      path("M21 -6L30 -4L23 -2L30 0L20 2", "#632a452e", 0);
     if (p.gear[8] >= 0) {
-      dot(28, 16, 3.6, 4.6, gold, 1.2);
-      dot(28, 16, 2.3, 3.2, dye(p.bag[p.gear[8]], mint));
+      dot(29, 15, 3.7, 5, gold, 1.4);
+      dot(29, 16, 2.4, 3.3, dye(p.bag[p.gear[8]], mint));
+      dot(28, 14, 1, 1, white);
     }
   });
-  if (k === 3) dot(0, 12, 10, 8, cream);
-  dot(0, 9, 2.7, 1.9, k === 4 ? "#eb806c" : ink);
-  line("M-5 13Q-3 16 0 12Q3 16 5 13", ink, 1.6);
-  if (k === 0) pair(() => line("M23 8L35 6M24 12L34 14", "#874f50", 1.4));
+  // Shift the muzzle and compress the far cheek in three-quarter view.
+  at(6 * turn, 0, 1, 0, () => {
+    pair((d) => {
+      const far = d === 1 && turn;
+      if (k === 2)
+        path(
+          far
+            ? "M0 14Q10 16 23 5L23 12Q18 20 0 23"
+            : "M0 14Q13 17 30 4L29 13Q20 22 0 23",
+          cream,
+          0,
+        );
+      if (k === 5)
+        path(
+          far
+            ? "M1 4Q14 -10 23 0Q21 17 7 14Z"
+            : "M2 4Q16 -11 29 -1Q25 18 7 14Z",
+          "#503651",
+          0,
+        );
+      at(far ? 11 : 13, 5, far ? 0.86 : 1, 0, () => {
+        dot(7, 7, 5, 2.9, "#ff7569a8");
+        line("M6 6L5 8M9 6L8 8", "#ffe0cd", 0.85);
+        if (m.blink) line("M-5 1Q0 5 5 0", ink, 2.8);
+        else {
+          dot(0, 0, 5.8, 8, ink, 1);
+          dot(
+            0.7 * d,
+            2,
+            4.6,
+            5.5,
+            shade(
+              -1,
+              8,
+              "#612842",
+              ["#ffb545", "#5df8b4", "#b19cff", "#72cdff", "#ffaa46"][p.job],
+            ),
+          );
+          dot(d, 0, 3.6, 5, ink);
+          dot(-1.7 * d, -3.3, 2.5, 2.5, white);
+          dot(2 * d, 3, 1.2, 1.2, cream);
+          line("M-4 -5Q0 -10 7 -6", ink, 1.8);
+        }
+        if (role === 2) {
+          dot(0, 1, 9, 9, "#86e6ff32", 2);
+          line("M-5 -3L-2 -6", white, 1.4);
+        }
+      });
+    });
+    if (role === 2) line("M-4 6Q0 4 4 6", ink, 1.8);
+    at(turn * 1.6, 0, 1, 0, () => {
+      if (k !== 2) dot(0, 13, k === 3 ? 11 : 8, k === 3 ? 8 : 6, "#fff5deda");
+      path("M-3 9Q0 7 3 9Q0 14 -3 9", k === 4 ? "#fc7e7e" : ink, 1.3);
+      if (role === 1 || m.slash) {
+        path("M-4 13Q0 14 4 13Q0 23 -4 13", "#aa3853", 1.4);
+        dot(0, 16, 1.6, 1, "#ff9186");
+      } else line("M-5 13Q-3 16 0 12Q3 16 5 13", ink, 1.7);
+    });
+  });
+  if (k === 0 || k === 4)
+    pair(() => line("M23 9L36 6M24 12L35 15", "#74354b", 1.4));
+  if (!worn && role !== 0 && role !== 1) {
+    path("M-17 -15Q-11 -24 -2 -21L-6 -26Q6 -26 13 -17L18 -13", coat, 2);
+    line("M-12 -17L-5 -20", white, 2);
+  }
+  path(
+    "M-16 -13Q-11 -6 -14 -3Q-5 -3 -2 -10Q2 -5 9 -6L6 -14",
+    fur,
+    1.5,
+    "#73324385",
+  );
   if (worn) at(0, -16, 0.94, -0.05, () => hat(b, worn, capColor));
   else if (role === 0) at(0, -15, 0.86, -0.14, () => hat(b, "band", "#df5352"));
   else if (role === 1) at(0, -16, 0.85, 0, () => hat(b, "straw", "#e3a848"));
-  else if (role === 2)
-    pair(() => {
-      dot(12, 6, 8.6, 8.2, "#ffc14922", 1.7);
-      line("M0 6H3", ink);
-    });
-  else path("M-10 -18L-5 -24L0 -20L7 -24L6 -17", fur, 1.7);
   if (role === 2) bell(-17, 22, 0.56);
 }
 
 type Motion = {
+  profile: boolean;
+  blink: boolean;
   walk: number;
   wind: number;
   climb: boolean;
   slash: number;
   combo: number;
 };
-const resting = { walk: 0, wind: 0, climb: false, slash: 0, combo: 0 };
+const resting = {
+  profile: false,
+  blink: false,
+  walk: 0,
+  wind: 0,
+  climb: false,
+  slash: 0,
+  combo: 0,
+};
 function doll(c: CanvasRenderingContext2D, p: Profile, m: Motion, role = -1) {
   const b = brush(c),
     { path, dot, line, pair, at, rect, shade, bell } = b;
   const gear = (n: number) => p.bag[p.gear[n]];
   const scarf = scarves[p.scarf];
-  const cloth = dye(
-    gear(1),
-    ["#de793c", "#569343", "#814ab5", "#623e7e", "#377dc0"][p.job],
-  );
+  const cloth =
+    role >= 0
+      ? ["#ae4059", "#347964", "#493273"][role]
+      : dye(
+          gear(1),
+          ["#de793c", "#569343", "#814ab5", "#623e7e", "#377dc0"][p.job],
+        );
   const npc = role >= 0;
   at(-13, 74, 0.9, 0.2 * m.wind, () => {
     if (p.kind === 2 || p.kind === 5) {
@@ -298,13 +416,29 @@ function doll(c: CanvasRenderingContext2D, p: Profile, m: Motion, role = -1) {
       line("M0 6Q-24 9 -23 -6Q-22 -17 -30 -11", colors[p.fur], 3);
     }
   });
+  if (p.job === 1)
+    at(-22, 64, 0.9, -0.47, () => {
+      for (const x of [-6, 1, 8]) {
+        line(`M${x} 0V-21`, ink, 3);
+        at(x, -22, 1, 0, () => path("M0 4L-3 0V-8L0 -5L3 -8V0Z", cream, 1.4));
+      }
+      rect(-11, -13, 22, 31, 5, leather, 2);
+      rect(-12, -12, 24, 5, 2, gold, 2);
+    });
   if (gear(10) || p.job === 0 || p.job === 3) {
     at(-8, 58, 1, m.wind * 0.14, () => {
       path(
-        "M1 0Q-19 3 -39 25Q-21 30 2 26Z",
-        dye(gear(10), p.job === 0 ? "#345aa7" : "#672c5d"),
+        "M1 0Q-16 4 -42 13L-34 15Q-38 23 -46 24Q-23 34 2 26Z",
+        shade(
+          1,
+          29,
+          "#acafff",
+          "#452141",
+          dye(gear(10), p.job === 0 ? "#345aa7" : "#893668"),
+        ),
       );
-      line("M-33 24L-13 24", gold);
+      line("M-36 24Q-22 28 -13 24", gold);
+      line("M-27 18L-8 8", "#ffffff52", 2);
     });
   } else if (p.job === 4 && !npc) {
     rect(-27, 50, 26, 29, 6, leather, 2.5);
@@ -315,7 +449,12 @@ function doll(c: CanvasRenderingContext2D, p: Profile, m: Motion, role = -1) {
     const y = 86 - Math.max(0, d * m.walk) * 6;
     at(10 + m.walk * 4, y, 0.94, d * m.walk * 0.33, () => {
       rect(-7, -9, 13, 14, 4, dye(gear(6), "#604260"));
-      rect(-8, 0, 18, 10, 4, dye(gear(2), leather), 2.6);
+      path(
+        "M-8 -2L5 -2Q14 1 11 8Q5 12 -8 9Z",
+        shade(-3, 13, "#ffd794", "#59283b", dye(gear(2), leather)),
+        2.5,
+      );
+      line("M-7 7Q1 9 10 6", ink, 1.8);
       line("M-5 2H3", gold, 1.7);
     });
   });
@@ -325,8 +464,15 @@ function doll(c: CanvasRenderingContext2D, p: Profile, m: Motion, role = -1) {
     path("M1 0Q-17 16 -36 3L-28 2L-34 -5Q-17 2 0 -5Z", scarf);
     line("M-27 -1Q-18 5 -9 1", "#fff5ca80");
   });
-  rect(-19, 50 - bob, 38, 12, 6, scarf, 2.5);
-  at(0, 31 - bob, 1, 0.025 * m.wind, () => head(b, p, role));
+  at(0, 56 - bob, 1, 0, () => {
+    path(
+      "M-21 -6Q0 2 19 -6Q25 4 15 7Q-1 12 -20 6Q-25 2 -21 -6",
+      shade(-6, 16, white, "#802449", scarf),
+      2.3,
+    );
+    line("M-17 2Q-9 5 -4 4", "#ffffff94", 1.7);
+  });
+  at(0, 31 - bob, 1, 0.025 * m.wind, () => head(b, p, role, m));
   bell(0, 61 - bob, 0.78);
   if (gear(3)) dot(1, 66 - bob, 4, 4, dye(gear(3), mint), 1.8);
   const key = heldArm(p),
@@ -352,24 +498,60 @@ function doll(c: CanvasRenderingContext2D, p: Profile, m: Motion, role = -1) {
                   ? -0.4 + f * 2.6
                   : 2.1 - f * 2.4
               : 0.54;
-          at(1, 0, 1, angle, () => weapon(b, key, gear(0)?.power ?? 1));
+          at(1, ranged ? -3 : 0, ranged ? 0.81 : 1, angle, () =>
+            weapon(b, key, gear(0)?.power ?? 1),
+          );
         } else if (gear(4))
           at(0, -2, 0.79, 0.16, () => weapon(b, form(gear(4)), gear(4).power));
       }
-      if (main || !gear(4) || m.climb || npc)
-        dot(0, 0, 6, 7, dye(gear(7), colors[p.fur]), 2.3);
+      if (main && npc) {
+        if (role === 0) {
+          line("M-5 1Q6 -24 15 0", ink, 3);
+          path("M-6 -4H17L14 9H-3Z", shade(-4, 12, "#ffd782", leather), 2);
+          line("M1 -2L2 6M8 -2L7 6", cream, 1.3);
+          dot(9, -7, 6, 6, "#ff6252", 1.6);
+          dot(12, -13, 5, 2, "#9bda48", 1, -0.5);
+        } else if (role === 1)
+          at(6, -3, 1, 0.24, () => {
+            rect(-7, -13, 14, 25, 3, cream, 2);
+            for (const y of [-13, 10]) rect(-10, y, 20, 5, 2, "#f3af54");
+            dot(1, 3, 4, 4, "#ea424a", 1.3);
+            line("M-4 -5H4M-4 -2H1", leather, 1.4);
+          });
+        else {
+          rect(-3, -14, 17, 24, 3, "#336190", 2);
+          rect(0, -12, 14, 3, 1, cream, 1);
+          bell(6, 0, 0.6);
+        }
+      }
+      if (main || !gear(4) || m.climb || npc) {
+        dot(
+          0,
+          0,
+          6.5,
+          7,
+          shade(-7, 15, white, "#984947", dye(gear(7), colors[p.fur])),
+          2.3,
+        );
+        dot(-2, -3, 2, 1.3, "#ffffffbf");
+      }
       if (main && gear(9)) dot(-5, 3, 3, 4, dye(gear(9), gold), 1.5);
     });
   });
 }
-export function portrait(p: Profile, role = -1) {
+export function portrait(
+  p: Profile,
+  role = -1,
+  blink = false,
+  profile = false,
+) {
   const canvas = document.createElement("canvas");
   canvas.width = 288;
   canvas.height = 288;
   const c = canvas.getContext("2d")!;
-  c.translate(139, 42);
-  c.scale(2.45, 2.45);
-  doll(c, p, resting, role);
+  c.translate(144, 44);
+  c.scale(2.37, 2.37);
+  doll(c, p, { ...resting, blink, profile }, role);
   return canvas;
 }
 
@@ -391,6 +573,8 @@ export function hero(c: CanvasRenderingContext2D, w: World, ground: number) {
   c.translate(0, -96);
   doll(c, w.p, {
     walk,
+    profile: !w.rope,
+    blink: !w.slash && w.t % 187 >= 180,
     wind: Math.sin(w.t * 0.1),
     climb: w.rope,
     slash: w.slash,
