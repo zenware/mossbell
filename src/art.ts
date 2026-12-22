@@ -196,6 +196,110 @@ export const particles: {
   n: number;
   color: string;
 }[] = [];
+export const presentation = {
+  reduced: matchMedia("(prefers-reduced-motion: reduce)").matches,
+};
+
+// A twelve-minute cycle follows active play across portals. Only the
+// landscape receives the tint so enemies and attack tells stay readable.
+function daylight(w: World, cam: number, dy: number) {
+  if (w.inside || [6, 13, 29, 34].includes(w.stage)) return;
+  const sun = Math.cos((w.day * Math.PI) / 21600);
+  const night = Math.max(0, -sun);
+  const dusk = Math.max(0, 1 - Math.abs(sun) * 2);
+  c.save();
+  c.globalAlpha = dusk * 0.21;
+  box(cam - 5, -dy - 5, W + 10, H + 10, "#ea6940");
+  c.globalAlpha = night * 0.59;
+  box(cam - 5, -dy - 5, W + 10, H + 10, "#232360");
+  if (night > 0) {
+    for (const n of residents(stage)) {
+      c.globalAlpha = night * 0.42;
+      const glow = c.createRadialGradient(n.x, G - 45, 4, n.x, G - 45, 62);
+      glow.addColorStop(0, "#ffda75");
+      glow.addColorStop(1, "#ffac4700");
+      c.fillStyle = glow;
+      c.fillRect(n.x - 62, G - 107, 124, 124);
+    }
+    for (let i = 0; i < 21; i++) {
+      const x = cam + ((i * 103 + w.t * 0.11) % W),
+        y = G - dy - 24 - ((i * 71) % G) + Math.sin(w.t * 0.04 + i) * 7;
+      c.globalAlpha = night * (0.61 + 0.35 * Math.sin(i + w.t * 0.05));
+      oval(x, y, 4, 4, "#fff69455");
+      oval(x, y, 1.4, 1.4, "#fff69a");
+    }
+  } else if (!presentation.reduced) {
+    c.globalAlpha = 0.55 * sun;
+    const x = cam - 55 + ((w.day * 0.4) % (W + 360));
+    for (let i = 0; i < 3; i++) {
+      const y = 32 - dy + Math.sin(w.t * 0.016 + i) * 9 + i * 6;
+      brush(c).at(x + i * 19, y, 0.72, 0, () =>
+        brush(c).line(
+          `M-8 ${-3 + Math.sin(w.t * 0.16 + i) * 4}Q-1 -2 0 2Q1 -2 8 ${-3 + Math.sin(w.t * 0.16 + i) * 4}`,
+          ink,
+          1.6,
+        ),
+      );
+    }
+  }
+  c.restore();
+}
+function trailProps(w: World) {
+  const box = w.cache,
+    a = w.shortcut,
+    job = w.p.job;
+  const b = brush(c);
+  if (box && !box.open)
+    b.at(box.x, G - box.y - 12, 1, 0, () => {
+      b.rect(-13, -12, 26, 24, 3, b.shade(-12, 24, "#eeaa5b", "#9f4930"), 2);
+      for (const x of [-8, 0, 8]) b.rect(x - 1, -10, 2, 20, 1, "#743835", 0);
+      b.line("M-10 -9L10 9M-10 9L10 -9", ink, 5);
+      b.line("M-10 -9L10 9M-10 9L10 -9", "#ffca6f", 2.8);
+      b.bell(0, 0, 0.7);
+      b.star(10, -14, 4 + 2 * Math.sin(w.t * 0.1));
+    });
+  if (!a || job === traveler) return;
+  const color = ["#ff9c49", "#a7fc5b", "#6be9ff", "#ff86d5"][job];
+  b.at(a.x, G, 1, 0, () => {
+    if (job === 1 && a.active) {
+      b.rect(-2, -a.y, 4, a.y, 2, "#ffc345");
+      for (let y = 10; y < a.y; y += 12) b.line(`M-2 ${-y}l4 3`, cream, 2);
+      return;
+    }
+    if (job === 3) {
+      for (let i = 0; i < 4; i++)
+        b.at(i % 2 ? 34 : -34, (-(i + 0.5) * a.y) / 4, 1, 0, () => {
+          b.rect(-4, -23, 8, 46, 4, "#63385e");
+          b.line("M-3 5L0 0L3 5M-3 12L0 7L3 12", color);
+        });
+    }
+    b.dot(0, -3, 22, 5, color, 1.7);
+    if (a.tick) {
+      if (job === 2) {
+        b.dot(0, -w.y, 22, 5, color, 2);
+        b.dot(0, -w.y - 3, 16, 3, cream);
+      }
+      if (job === 0)
+        for (let j = 0; j < 7; j++)
+          b.star(15 * Math.sin(j * 19), -w.y + j * 8, 5, color);
+      return;
+    }
+    b.at(0, -28 + Math.sin(w.t * 0.07) * 2, 1, 0, () => {
+      if (job === 0) {
+        b.path("M-16 19L-13 -9L-5 -16H10L17 17Z", "#847288");
+        b.line("M2 -15L-4 -5L4 0L-4 12", color, 3);
+      } else if (job === 1) {
+        b.dot(0, 0, 13, 13, cream, 2);
+        b.dot(0, 0, 9, 9, "#bf474d");
+        b.dot(0, 0, 5, 5, cream);
+        b.dot(0, 0, 3, 3, ink);
+      } else {
+        b.path("M0 -15L12 0L0 15L-12 0Z", ink, 2, color);
+        b.line("M-5 4L0 -4L5 4", color, 3);
+      }
+    });
+  });
+}
 export function draw(w: World) {
   if (stage !== w.stage) {
     clearPoses();
@@ -219,8 +323,12 @@ export function draw(w: World) {
   drawLayer(far, -Math.round(cam * 0.22), 0);
   drawLayer(near, -Math.round(cam * 0.56), Math.round(dy * 0.55) - elevation);
   c.save();
-  c.translate(-cam, dy);
+  const jolt = presentation.reduced
+    ? 0
+    : w.shake * 0.23 * Math.cos(w.shake * 1.4);
+  c.translate(-cam + jolt * w.kick, dy - Math.abs(jolt) * 0.6);
   drawLayer(ground, 0, -elevation);
+  daylight(w, cam, dy);
 
   if (!stage) {
     villagers(w);
@@ -284,6 +392,7 @@ export function draw(w: World) {
         [3, 9, 20, 21, 33].includes(stage) ? gold : cream,
       );
   }
+  trailProps(w);
   for (const b of w.bells)
     if (!b.taken) {
       const x = b.x,
@@ -294,6 +403,50 @@ export function draw(w: World) {
     }
   for (const m of w.mobs)
     if (m.hp > 0 && m.x > cam - 72 && m.x < cam + W + 72) {
+      if (m.storm && m.storm < 76) {
+        const b = brush(c),
+          king = m.kind === 12,
+          strike = m.storm >= 62;
+        for (const d of king ? [0] : [-78, 0, 78]) {
+          const width = king ? 88 : 24;
+          b.at(m.target + d, G, 1, 0, () => {
+            b.rect(
+              -width,
+              -6,
+              width * 2,
+              6,
+              3,
+              strike ? "#fff6ab" : "#ff443b",
+              1,
+            );
+            b.rect(
+              -width,
+              -(king ? 40 : 700),
+              width * 2,
+              king ? 40 : 700,
+              3,
+              strike ? "#fff4a899" : "#ff634532",
+              0,
+            );
+            if (!strike) {
+              b.line(`M${-width} -4h${(width * 2 * m.storm) / 62}`, cream, 3);
+              label(king ? "Jump!" : "!", 0, -18, gold);
+            } else if (king) {
+              for (let j = -72; j <= 72; j += 24)
+                b.dot(j, -18, 9, 17, "#ffae40", 1.6);
+            } else
+              for (let y = 0; y < 700; y += 60)
+                b.at(0, -y, 1, 0, () =>
+                  b.path(
+                    "M0 0L-13 -34L3 -30L0 -60L13 -22L-3 -25Z",
+                    cream,
+                    2,
+                    "#71bdff",
+                  ),
+                );
+          });
+        }
+      }
       if (m.kind === 5 || m.kind === 9) telegraph(m);
       if (G - m.y + dy < -40 || G - m.y + dy > H + 108) continue;
       c.save();
@@ -323,7 +476,22 @@ export function draw(w: World) {
         c.fillStyle = glow;
         c.fillRect(-48, -68, 96, 96);
       }
-      const height = creature(c, m, w.stage);
+      if (m.elite) {
+        c.scale(1.15, 1.15);
+        brush(c).dot(0, -2, 18, 4, "#ffb92766", 1, 0, gold);
+      }
+      if (m.flash && !presentation.reduced) {
+        const hit = m.flash / 6;
+        c.transform(
+          1 + 0.14 * hit,
+          0,
+          -Math.sign(m.push) * 0.14 * hit,
+          1 - 0.15 * hit,
+          0,
+          0,
+        );
+      }
+      const height = creature(c, m, w.stage) * (m.elite ? 1.15 : 1);
       c.restore();
       if (m.y < 0) {
         for (let j = -2; j <= 2; j++)
@@ -337,6 +505,23 @@ export function draw(w: World) {
         continue;
       }
       const top = G - m.y - height;
+      if (m.elite)
+        brush(c).at(m.x, top - 23 + Math.sin(w.t * 0.1) * 1.6, 0.76, 0, () => {
+          const b = brush(c);
+          b.path("M-12 -6L-5 -1L0 -10L6 -1L12 -6L9 5H-9Z", gold, 2);
+          b.dot(0, 0, 2, 2, "#e6335b");
+        });
+      if (
+        (m.kind === 7 || m.kind === 13 || m.kind === 1) &&
+        m.t % (m.kind === 7 ? 105 : m.kind === 13 ? 52 : 120) >=
+          (m.kind === 7 ? 105 : m.kind === 13 ? 52 : 120) - 15
+      )
+        star(
+          m.x + m.facing * 11,
+          top + 17,
+          5 + Math.sin(w.t * 0.6) * 2,
+          "#ff9341",
+        );
       if (m.stun) star(m.x, top - 4, 4, gold);
       if ((m.kind === 4 || m.kind === 10) && m.t % 120 > 45 && m.t % 120 < 80)
         label("!", m.x + 16, top + 4, gold);
@@ -351,18 +536,20 @@ export function draw(w: World) {
           "#ff685c",
         );
       }
-      if (m.boss || Math.abs(m.x - w.x) < 110)
+      if (m.elite || m.boss || Math.abs(m.x - w.x) < 110)
         label(
-          m.kind === 0
-            ? materials[harvest(0, w.stage)].replace(" Drop", "")
-            : beasts[m.kind],
+          (m.elite ? "Elite " : m.boss && m.hp <= m.life / 2 ? "II · " : "") +
+            (m.kind === 0
+              ? materials[harvest(0, w.stage)].replace(" Drop", "")
+              : beasts[m.kind]),
           m.x,
           top - 9,
         );
     }
   drops(w);
   effects(w);
-  if (w.immune % 6 < 4) hero(c, w, G);
+  if (presentation.reduced || w.shortcut?.tick || w.immune % 6 < 4)
+    hero(c, w, G);
   for (const p of particles) star(p.x, G - p.y, p.n > 10 ? 2 : 1, p.color);
   c.restore();
 }
@@ -371,6 +558,8 @@ export const floats: {
   x: number;
   y: number;
   text: string;
+  dir: number;
+  force: number;
   color: string;
   n: number;
 }[] = [];
@@ -408,7 +597,35 @@ function effects(w: World) {
       star(x, y, 3, cream);
     }
   }
-  for (const f of floats) label(f.text, f.x, G - f.y, f.color);
+  for (const f of floats) {
+    const age = 48 - f.n;
+    const b = brush(c);
+    if (!presentation.reduced && f.dir && age < 9)
+      b.at(f.x, G - f.y + age * 1.55, 1, 0, () => {
+        c.globalAlpha = 1 - age / 9;
+        c.scale(f.dir, 1);
+        for (let j = -2; j <= 2; j++)
+          b.at(0, 0, 1, j * 0.66, () => {
+            b.at(age * 2, 0, 0.54 + f.force * 0.25, 0, () =>
+              b.path("M0 0L7 -2L22 0L7 2Z", cream, 0.9, "#ff8b23"),
+            );
+          });
+        b.star(0, 0, 14, cream);
+      });
+    const bounce = presentation.reduced
+      ? 1
+      : 1 + Math.sin(Math.min(1, age / 13) * Math.PI) * 0.38;
+    b.at(
+      f.x,
+      G - f.y - (f.dir ? 12 : 0),
+      bounce * (f.force >= 3 ? 1.23 : 1),
+      0,
+      () => {
+        c.globalAlpha = Math.min(1, f.n / 10);
+        label(f.text, 0, 0, f.color);
+      },
+    );
+  }
   for (const { x, y, r, job } of rings) {
     const floor = G - y + 16,
       t = r / 138;
@@ -736,6 +953,7 @@ function drawTown(w: World) {
     drawLayer(near, 0, -elevation - Math.round(dy * 0.32));
   }
   drawLayer(ground, 0, -elevation);
+  daylight(w, cam, dy);
 
   if (interior) {
     const x = trainerX;

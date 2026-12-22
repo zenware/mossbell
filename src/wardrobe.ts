@@ -77,6 +77,7 @@ export const designs = {
   aurora: [10, "Aurora Veil", "#7588ed", 5, 2],
   cloak: [10, "Thief’s Cloak", "#583c73", 2, 3],
   // Quest and boss rewards are outside the normal roll pool.
+  moonthread: [1, "Moonthread Robe", "#3776bb", 5, 2, 3],
   cloud: [2, "Cloud Boots", "#c1eeff", 2],
   guard: [1, "Guard Mantle", "#e17650", 1],
   trail: [2, "Trail Boots", "#7bcc67", 4],
@@ -97,7 +98,7 @@ const pools = wearSlots.map((slot) =>
       pattern(k)[0] === slot &&
       pattern(k)[3] !== undefined &&
       !rewards.includes(k) &&
-      !["spore", "comet", "crown"].includes(k),
+      !["moonthread", "spore", "comet", "crown"].includes(k),
   ),
 );
 export function choose(slot: number, job: number | undefined, roll: number) {

@@ -41,6 +41,7 @@ import {
   xp,
   itemName,
   trainingLevel,
+  specialty,
   usable,
 } from "./profile.ts";
 // Stage numbers 0–8 and job numbers 0–3 are part of the existing save format.
@@ -187,7 +188,8 @@ export function create(p = profile()) {
     population.push({ kind, platform });
   const mobs = population.map(({ kind, platform }, i) => {
     const boss = kind >= 12,
-      life = (19 + level * 8) * (boss ? 9 : 1);
+      elite = !boss && level >= 4 && (stage * 5 + i * 7 + p.kills) % 13 === 2,
+      life = (19 + level * 8) * (boss ? 9 : elite ? 2 : 1);
     const perch = platform ? ledges[platform] : undefined;
     const x = perch
       ? (perch[0] + perch[1]) / 2
@@ -209,15 +211,46 @@ export function create(p = profile()) {
       hp: life,
       life,
       boss,
+      elite,
+      storm: 0,
       flash: 0,
       stun: 0,
       respawn: 0,
       t: 0,
     };
   });
+  // Place optional treasure on an existing high shelf. No main route
+  // requires a class, and the Belltower has its own reward system.
+  const shelf = ledges
+    .slice(1)
+    .filter(([l, r]) => l > 140 && r < end - 25)
+    .sort((a, b) => b[2] - a[2])[0];
+  const cache =
+    level > 0 && shelf
+      ? { x: shelf[0] + 24, y: shelf[2], open: marked(p.crates, stage) }
+      : null;
+  const shortcut =
+    cache && cache.y >= 190
+      ? {
+          x: Math.round((shelf[0] + shelf[1]) / 2),
+          y: cache.y,
+          tick: 0,
+          active: false,
+        }
+      : null;
   return {
     p,
     stage,
+    cache,
+    shortcut,
+    day: 0,
+    stride: 0,
+    landing: 0,
+    chain: 0,
+    chainTime: 0,
+    finisher: false,
+    shake: 0,
+    kick: 0,
     canopy,
     inside: false,
     level,
@@ -257,6 +290,8 @@ export function create(p = profile()) {
       hostile: boolean;
       style?: "arrow" | "bolt" | "kunai" | "fire" | "magic";
       force?: number;
+      finisher?: boolean;
+      mastery?: ReturnType<typeof heldArm>;
       pierce: boolean;
       ttl: number;
       hit: number[];
@@ -276,7 +311,14 @@ export type Input = {
   skill?: number;
   release?: boolean;
 };
-export type FX = (kind: string, x: number, y: number, text?: string) => void;
+export type FX = (
+  kind: string,
+  x: number,
+  y: number,
+  text?: string,
+  direction?: number,
+  force?: number,
+) => void;
 export function atGate(w: World) {
   if (w.inside) return;
   return openGates(w.stage, w.p.towerFrom).find(
@@ -289,10 +331,10 @@ export function atCart(w: World) {
   );
 }
 function arrive(w: World, n: number, x: number) {
-  const { p, hp, drops } = w;
+  const { p, hp, drops, day } = w;
   p.stage = n;
   p.visited = mark(p.visited, n);
-  Object.assign(w, create(p), { x, drops, immune: 90 });
+  Object.assign(w, create(p), { x, drops, day, immune: 90 });
   w.hp = hp || Math.ceil(maxHP(p) * 0.35);
   w.dir = x > 850 ? -1 : 1;
 }
@@ -401,6 +443,17 @@ export function door(w: World) {
   w.dir = 1;
   w.shots = [];
   w.rain = null;
+}
+export function specialize(w: World, choice: number) {
+  if (
+    w.p.level < 12 ||
+    w.p.job !== w.stage - schoolStart ||
+    interaction(w) !== "Train" ||
+    (choice !== 0 && choice !== 1)
+  )
+    return false;
+  w.p.masteries[w.p.job] = choice;
+  return true;
 }
 export function train(w: World) {
   if (
@@ -680,7 +733,16 @@ function hurt(w: World, dmg: number, x: number, fx: FX, force = 3) {
   w.rope = false;
   w.push = (Math.sign(w.x - x) || -w.dir) * force * (block ? 0.55 : 1);
   w.vy = 3;
-  fx("hurt", w.x, w.y + 36, "−" + dmg);
+  w.chain = w.chainTime = 0;
+  impactPause(w, Math.sign(w.x - x) || -w.dir, 3);
+  fx("hurt", w.x, w.y + 36, "−" + dmg, Math.sign(w.x - x) || -w.dir, 3);
+}
+function impactPause(w: World, dir: number, weight: number) {
+  w.freeze = Math.max(w.freeze, weight);
+  if (weight >= w.shake / 3) {
+    w.shake = weight * 3;
+    w.kick = dir;
+  }
 }
 function hit(
   w: World,
@@ -688,6 +750,9 @@ function hit(
   d: number,
   fx: FX,
   dir = Math.sign(m.x - w.x) || w.dir,
+  finisher = false,
+  projectile = false,
+  stagger = false,
 ) {
   if (!m.hp || !w.hp) return;
   const p = w.p,
@@ -698,6 +763,7 @@ function hit(
         (p.bag[p.gear[3]]?.design ? 0 : 0.01 * power(p, 3));
   const amount = Math.ceil(
     d *
+      (finisher ? 1.4 : 1) *
       (crit ? 1.65 + 0.015 * stat(p, 3) : 1) *
       (m.kind === 2 && w.x < m.x ? 0.55 : 1),
   );
@@ -708,10 +774,30 @@ function hit(
   m.push =
     dir *
     recoil[m.kind] *
+    (finisher ? 1.6 : 1) *
     (arm === "club" ? 4 : arm === "axe" || arm === "crossbow" ? 3 : 2);
 
   if (perk(p, 1)) w.hp = Math.min(maxHP(p), w.hp + Math.ceil(amount * 0.06));
-  fx("hit", m.x, m.y + 25, String(amount) + (crit ? "!" : ""));
+  const weight = finisher
+    ? 4
+    : crit
+      ? 3
+      : projectile
+        ? 1
+        : ["axe", "club", "spear"].includes(arm)
+          ? 3
+          : 2;
+  if ((finisher || stagger) && !m.boss && m.kind !== 5 && m.kind !== 9)
+    m.stun = Math.max(m.stun, finisher ? 18 : 12);
+  impactPause(w, dir, weight);
+  fx(
+    "hit",
+    m.x,
+    m.y + 25,
+    String(amount) + (crit ? "!" : "") + (finisher ? " ★" : ""),
+    dir,
+    weight,
+  );
   if (m.hp) return;
   m.respawn = m.boss ? 1800 : 540;
   p.kills++;
@@ -732,17 +818,18 @@ function hit(
     }
   });
   if (m.boss) p.bosses |= 1 << (m.kind - 12);
-  const coins = (w.level + 3) * (m.boss ? 10 : 1) * (perk(p, 3) ? 2 : 1);
+  const coins =
+    (w.level + 3) * (m.boss ? 10 : m.elite ? 3 : 1) * (perk(p, 3) ? 2 : 1);
   drop(w, m.x, m.y, { kind: "material", id: harvest(m.kind, w.stage) });
   drop(w, m.x - 23, m.y, { kind: "coins", amount: coins });
   const reward = Math.round(
-    (12 + w.level * 5) * (m.boss ? 6 : 1) * (p.rang ? 1.2 : 1),
+    (12 + w.level * 5) * (m.boss ? 6 : m.elite ? 2 : 1) * (p.rang ? 1.2 : 1),
   );
   fx("poof", m.x, m.y + 49, "+" + reward + " XP");
-  if (m.boss || random(p) < 0.43)
+  if (m.boss || m.elite || random(p) < 0.43)
     drop(w, m.x + 23, m.y, {
       kind: "gear",
-      item: loot(p, w.level, m.boss, m.kind, w.stage),
+      item: loot(p, w.level, m.boss || m.elite, m.kind, w.stage),
     });
   gain(w, reward, fx);
 }
@@ -767,6 +854,7 @@ function cast(w: World, s: number, fx: FX) {
     s === 2
       ? j === 1 || j === 2
       : s === 0 && ["bow", "crossbow", "staff", "wand", "kunai"].includes(key);
+  const mastery = specialty(p) === key ? key : undefined;
   const heavy =
     key === "crossbow" || key === "axe" || key === "staff" || key === "spear";
   const tempo = heavy
@@ -819,14 +907,27 @@ function cast(w: World, s: number, fx: FX) {
     Math.abs(w.x - foe.x) < (ranged ? 235 : key === "spear" ? 100 : 70)
   )
     w.dir = Math.sign(foe.x - w.x) || w.dir;
-  const d =
+  let d =
     attack(p) *
+    (mastery === "spear" && s === 0
+      ? 1.25
+      : mastery === "staff" && s === 2
+        ? 1.5
+        : 1) *
     (s === 0 && heavy ? 1.3 : 1) *
     [1.15, 0.95, 1.25, 0.78, 1][j] *
     [1, 1.6, 2.2, 3][s] *
     (1 + rank * 0.12);
   w.slash = 12;
-  w.combo = (w.combo + 1) % 3;
+  // A rhythm of three basic attacks, interrupted by damage or a long pause.
+  w.finisher = false;
+  if (s === 0) {
+    w.combo = w.chain;
+    w.chain = (w.chain + 1) % 3;
+    w.chainTime = 65;
+    w.finisher = w.combo === 2;
+  } else w.combo = 0;
+  if (w.finisher && mastery === "dagger") d *= 2 / 1.4;
   fx(s === 3 ? "nova" : "slash", w.x, w.y + 16);
   if (s === 3 && j === 1) {
     w.rain = { x: w.x, y: w.y, dmg: d, ticks: 17 };
@@ -860,8 +961,21 @@ function cast(w: World, s: number, fx: FX) {
         vy: aim + a,
         dmg: d * (j === 1 && s === 2 ? 0.6 : 1),
         hostile: false,
-        pierce: (j === 2 && s === 2) || key === "crossbow",
-        ttl: key === "kunai" ? 29 : key === "crossbow" ? 36 : 44,
+        finisher: w.finisher,
+        mastery: s === 0 ? mastery : undefined,
+        pierce:
+          (j === 2 && s === 2) ||
+          key === "crossbow" ||
+          mastery === "kunai" ||
+          (mastery === "bow" && w.finisher),
+        ttl:
+          key === "kunai"
+            ? mastery === "kunai"
+              ? 58
+              : 29
+            : key === "crossbow"
+              ? 36
+              : 44,
         hit: [],
       });
     return;
@@ -871,6 +985,17 @@ function cast(w: World, s: number, fx: FX) {
     w.dir = -1;
     w.immune = 20;
   }
+  let healed = false;
+  const box = w.cache;
+  if (
+    box &&
+    Math.abs(box.y - w.y) < (s === 3 ? 115 : 46) &&
+    (s === 3
+      ? Math.abs(box.x - w.x) < 137
+      : (box.x - w.x) * w.dir >= -16 &&
+        (box.x - w.x) * w.dir < (s ? 98 : key === "spear" ? 100 : 52))
+  )
+    smash(w, fx);
   for (const m of w.mobs) {
     const dx = (m.x - w.x) * w.dir;
     if (!m.hp || m.y < 0 || Math.abs(w.y - m.y) > (s === 3 ? 120 : 55))
@@ -878,12 +1003,25 @@ function cast(w: World, s: number, fx: FX) {
     if (
       s === 3
         ? Math.abs(dx) < (j === 1 ? 200 : 137)
-        : dx >= -15 && dx < (s ? 98 : key === "spear" ? 100 : j === 0 ? 62 : 48)
+        : dx >= -15 &&
+          dx <
+            (s
+              ? 98
+              : key === "spear"
+                ? mastery === "spear"
+                  ? 135
+                  : 100
+                : j === 0
+                  ? 62
+                  : 48)
     ) {
       if ((j === 0 && s === 2) || (j === 2 && s === 3))
         m.stun = m.boss ? 20 : 75;
-      hit(w, m, d, fx);
-      w.freeze = 2;
+      hit(w, m, d, fx, undefined, w.finisher);
+      if (!healed && w.finisher && mastery === "sword") {
+        w.hp = Math.min(maxHP(p), w.hp + Math.ceil(maxHP(p) * 0.06));
+        healed = true;
+      }
     }
   }
 }
@@ -925,6 +1063,7 @@ function enemy(w: World, m: Mob, fx: FX) {
         y: m.kind === 5 ? 100 : m.floor,
         vy: 0,
         phase: 0,
+        storm: 0,
         push: 0,
         t: 0,
         stun: 0,
@@ -949,7 +1088,7 @@ function enemy(w: World, m: Mob, fx: FX) {
     dir = Math.sign(d) || m.facing,
     t = ++m.t,
     cycle = t % 120;
-  const dmg = 5 + Math.round(w.level * 1.7) + (m.boss ? 8 : 0);
+  const dmg = 5 + Math.round(w.level * 1.7) + (m.boss ? 8 : m.elite ? 3 : 0);
   const fire = (v: number, vy: number) =>
     w.shots.push({
       x: m.x,
@@ -969,6 +1108,26 @@ function enemy(w: World, m: Mob, fx: FX) {
   if (!charging && (Math.abs(d) > 2 || (k === 4 && cycle === 69)))
     m.facing = dir;
   const before = m.x;
+  // Phase two selects a fixed lane. The warning remains visible through
+  // stun, and the attack has a single damage frame before recovery.
+  if (m.boss && m.hp <= m.life / 2) {
+    if (!m.storm && Math.abs(d) < 245) {
+      m.storm = 1;
+      m.target = w.x;
+    } else if (m.storm) {
+      m.storm++;
+      if (m.storm === 62) {
+        const dist = Math.abs(m.target - w.x);
+        if (
+          k === 12
+            ? dist < 88 && w.y < 40
+            : dist < 24 || Math.abs(dist - 78) < 24
+        )
+          hurt(w, dmg, m.target, fx, impact[k]);
+      }
+      if (m.storm >= 185) m.storm = 0;
+    }
+  }
   let dangerous = true;
   if (k === 5 || k === 9) dangerous = ambush(m, w);
   else if (Math.abs(d) < 220) {
@@ -1055,10 +1214,102 @@ function enemy(w: World, m: Mob, fx: FX) {
   )
     hurt(w, dmg, m.x, fx, impact[k]);
 }
+function smash(w: World, fx: FX) {
+  const box = w.cache;
+  if (!box || box.open) return;
+  box.open = true;
+  w.p.crates = mark(w.p.crates, w.stage);
+  drop(w, box.x, box.y, { kind: "coins", amount: 12 + w.level * 3 });
+  drop(w, box.x + 23, box.y, {
+    kind: "gear",
+    item: loot(w.p, w.level, true, -1, w.stage),
+  });
+  fx("poof", box.x, box.y + 14, "Cache!");
+}
+export const technique = [
+  "Break seal",
+  "Shoot latch",
+  "Rune lift",
+  "Wall kick",
+];
+export function atShortcut(w: World) {
+  const a = w.shortcut;
+  return (
+    !!a &&
+    !a.tick &&
+    !a.active &&
+    w.p.job !== traveler &&
+    w.ground &&
+    w.y === 0 &&
+    Math.abs(w.x - a.x) < 40
+  );
+}
+export function takeShortcut(w: World, fx: FX = () => {}) {
+  const a = w.shortcut;
+  if (!a || !atShortcut(w) || !w.hp) return false;
+  const job = w.p.job;
+  if (job === 1 && !w.p.arrows) {
+    fx("empty", w.x, w.y, "Need an arrow · Fletch in Bag");
+    return false;
+  }
+  if (job === 1) {
+    w.p.arrows--;
+    w.slash = 12;
+    w.finisher = false;
+  }
+  a.active = true;
+  w.push = w.vx = w.vy = w.dash = 0;
+  if (job !== 1) w.slash = 0;
+  w.rope = false;
+  fx(job === 0 ? "hit" : job === 1 ? "slash" : "portal", a.x, 25);
+  if (job === 1) {
+    w.climbs.push({ x: a.x, base: 0, top: a.y, rope: true });
+    w.x = a.x;
+    fx("empty", w.x, 40, "Rope lowered · Hold up to climb");
+  } else {
+    a.tick = 1;
+    w.immune = Math.max(w.immune, 60);
+    w.ground = false;
+  }
+  return true;
+}
+function rideShortcut(w: World, fx: FX) {
+  const a = w.shortcut!;
+  const u = a.tick / 45;
+  const job = w.p.job;
+  const t = job === 0 ? 1 - (1 - u) ** 2 : job === 2 ? u * u * (3 - 2 * u) : u;
+  w.x = a.x + (job === 3 ? Math.sin(u * 4 * Math.PI) * 28 : 0);
+  w.y =
+    a.y * t +
+    (job === 0
+      ? Math.sin(u * Math.PI) * 34
+      : job === 3
+        ? Math.abs(Math.sin(u * 4 * Math.PI)) * 10
+        : 0);
+  if (job === 3 && a.tick % 11 === 1) {
+    w.dir = Math.cos(u * 4 * Math.PI) > 0 ? 1 : -1;
+    fx("jump", w.x, w.y);
+  }
+  if (++a.tick > 45) {
+    w.y = a.y;
+    w.x = a.x;
+    w.landing = 9;
+    w.ground = true;
+    w.coyote = coyoteTicks;
+    w.jumps = perk(w.p, 0) ? 2 : 1;
+    a.tick = 0;
+    a.active = false;
+    fx("land", w.x, w.y + 2);
+  }
+}
 export function step(w: World, i: Input, fx: FX = () => {}) {
   if (!w.hp) return;
   const p = w.p;
   w.t++;
+  w.day++;
+  if (w.shake) w.shake--;
+  if (w.landing) w.landing--;
+  if (w.chainTime && !--w.chainTime) w.chain = 0;
   if (p.rest > 0) p.rest--;
   else if (w.t % 30 === 0 && w.hp < maxHP(p))
     w.hp = Math.min(maxHP(p), w.hp + Math.ceil(maxHP(p) * 0.025));
@@ -1085,81 +1336,93 @@ export function step(w: World, i: Input, fx: FX = () => {}) {
   w.cool.forEach((n, k) => {
     if (n) w.cool[k]--;
   });
-  // Only widen the grip where the player is standing on an endpoint.
-  let ladder: World["climbs"][number] | undefined;
-  if (w.rope || i.up || i.down) {
-    let distance = Infinity;
-    for (const a of w.climbs) {
-      if (
-        w.y < a.base ||
-        w.y > a.top ||
-        !(w.rope || (i.up && w.y < a.top) || (i.down && w.y > a.base))
-      )
-        continue;
-      const dx = Math.abs(w.x - a.x);
-      const end = w.ground && (w.y === a.top || w.y === a.base);
-      if (dx < distance && dx < (end ? 32 : 13)) {
-        distance = dx;
-        ladder = a;
+  const riding = !!w.shortcut?.tick;
+  if (riding) rideShortcut(w, fx);
+  if (!riding) {
+    // Only widen the grip where the player is standing on an endpoint.
+    let ladder: World["climbs"][number] | undefined;
+    if (w.rope || i.up || i.down) {
+      let distance = Infinity;
+      for (const a of w.climbs) {
+        if (
+          w.y < a.base ||
+          w.y > a.top ||
+          !(w.rope || (i.up && w.y < a.top) || (i.down && w.y > a.base))
+        )
+          continue;
+        const dx = Math.abs(w.x - a.x);
+        const end = w.ground && (w.y === a.top || w.y === a.base);
+        if (dx < distance && dx < (end ? 32 : 13)) {
+          distance = dx;
+          ladder = a;
+        }
       }
     }
-  }
-  if (ladder && (i.up || i.down)) w.rope = true;
-  if (!ladder || i.move || i.jump) w.rope = false;
-  if (i.move && !w.dash) w.dir = i.move;
-  if (i.jump && i.down && w.ground && w.y) {
-    w.drop = 10;
-    w.coyote = w.buffer = 0;
-  } else if (i.jump) w.buffer = 7;
-  if (w.buffer && (w.coyote || w.jumps)) {
-    if (!w.coyote) w.jumps--;
-    w.vy = 6.15;
-    w.buffer = w.coyote = 0;
-    fx("jump", w.x, w.y);
-  }
-  if (i.release && w.vy > 4.25) w.vy = 4.25;
-  if (w.buffer) w.buffer--;
-  if (w.coyote) w.coyote--;
-  const speed =
-    2.4 +
-    Math.min(1.3, stat(p, 2) * 0.025 + power(p, 2) * 0.04) +
-    (perk(p, 2) ? 0.4 : 0);
-  if (w.dash) w.dash--;
-  else w.vx += (i.move * speed - w.vx) * (w.ground ? 0.46 : 0.26);
-  w.x += w.vx + w.push;
-  w.push = Math.abs(w.push) > 0.05 ? w.push * 0.82 : 0;
-  w.ground = false;
-  if (w.rope && ladder) {
-    w.vx = w.vy = 0;
-    w.x = ladder.x;
-    w.y = Math.min(
-      ladder.top,
-      Math.max(ladder.base, w.y + (i.up ? 2 : i.down ? -2 : 0)),
-    );
-    if (w.y === ladder.base || w.y === ladder.top) w.rope = false;
-  }
-  if (!w.rope) {
-    w.vy = Math.max(-8, w.vy - 0.21);
-    for (const [l, r, y] of [...w.ledges, ...w.clouds]) {
-      if (
-        w.x >= l - 4 &&
-        w.x <= r + 4 &&
-        (!y || !w.drop) &&
-        w.vy <= 0 &&
-        w.y >= y &&
-        w.y + w.vy <= y
-      ) {
-        w.vy = 0;
-        w.y = y;
-        w.ground = true;
-        w.coyote = coyoteTicks;
-        w.jumps = perk(p, 0) ? 2 : 1;
-      }
+    if (ladder && (i.up || i.down)) w.rope = true;
+    if (!ladder || i.move || i.jump) w.rope = false;
+    if (i.move && !w.dash) w.dir = i.move;
+    if (i.jump && i.down && w.ground && w.y) {
+      w.drop = 10;
+      w.coyote = w.buffer = 0;
+    } else if (i.jump) w.buffer = 7;
+    if (w.buffer && (w.coyote || w.jumps)) {
+      if (!w.coyote) w.jumps--;
+      w.vy = 6.15;
+      w.buffer = w.coyote = 0;
+      fx("jump", w.x, w.y);
     }
-    w.y += w.vy;
+    if (i.release && w.vy > 4.25) w.vy = 4.25;
+    if (w.buffer) w.buffer--;
+    if (w.coyote) w.coyote--;
+    const speed =
+      2.4 +
+      Math.min(1.3, stat(p, 2) * 0.025 + power(p, 2) * 0.04) +
+      (perk(p, 2) ? 0.4 : 0);
+    if (w.dash) w.dash--;
+    else w.vx += (i.move * speed - w.vx) * (w.ground ? 0.46 : 0.26);
+    if (w.ground) w.stride += Math.abs(w.vx) * 0.14;
+    w.x += w.vx + w.push;
+    w.push = Math.abs(w.push) > 0.05 ? w.push * 0.82 : 0;
+    w.ground = false;
+    if (w.rope && ladder) {
+      w.vx = w.vy = 0;
+      w.x = ladder.x;
+      w.y = Math.min(
+        ladder.top,
+        Math.max(ladder.base, w.y + (i.up ? 2 : i.down ? -2 : 0)),
+      );
+      if (w.y === ladder.base || w.y === ladder.top) w.rope = false;
+    }
+    if (!w.rope) {
+      // Keep the original ascent and jump height. Ease into the descent.
+      const gravity =
+        w.vy <= 0 && w.vy > -0.82 ? 0.135 : w.vy < 0 ? 0.248 : 0.21;
+      w.vy = Math.max(-8.5, w.vy - gravity);
+      for (const [l, r, y] of [...w.ledges, ...w.clouds]) {
+        if (
+          w.x >= l - 4 &&
+          w.x <= r + 4 &&
+          (!y || !w.drop) &&
+          w.vy <= 0 &&
+          w.y >= y &&
+          w.y + w.vy <= y
+        ) {
+          if (w.vy < -3) {
+            w.landing = 9;
+            fx("land", w.x, y + 2, undefined, 0, Math.abs(w.vy));
+          }
+          w.vy = 0;
+          w.y = y;
+          w.ground = true;
+          w.coyote = coyoteTicks;
+          w.jumps = perk(p, 0) ? 2 : 1;
+        }
+      }
+      w.y += w.vy;
+    }
+    if (i.skill) cast(w, i.skill, fx);
+    else if (i.attack) cast(w, 0, fx);
   }
-  if (i.skill) cast(w, i.skill, fx);
-  else if (i.attack) cast(w, 0, fx);
   w.x = Math.max(
     20,
     Math.min(w.inside ? 340 : w.stage === tower ? 455 : end + 32, w.x),
@@ -1194,6 +1457,12 @@ export function step(w: World, i: Input, fx: FX = () => {}) {
         Math.abs(rain.y - m.y) < 120
       )
         hit(w, m, rain.dmg, fx, Math.sign(m.x - rain.x));
+    if (
+      w.cache &&
+      Math.abs(rain.x - w.cache.x) < 200 &&
+      Math.abs(rain.y - w.cache.y) < 120
+    )
+      smash(w, fx);
     w.rain = null;
   }
   for (const m of w.mobs) enemy(w, m, fx);
@@ -1205,7 +1474,16 @@ export function step(w: World, i: Input, fx: FX = () => {}) {
         hurt(w, b.dmg, w.x - Math.sign(b.v), fx, b.force);
         return false;
       }
-    } else
+    } else {
+      if (
+        w.cache &&
+        !w.cache.open &&
+        Math.abs(b.x - w.cache.x) < 16 &&
+        Math.abs(b.y - w.cache.y - 12) < 16
+      ) {
+        smash(w, fx);
+        if (!b.pierce) return false;
+      }
       for (const m of w.mobs) {
         if (
           m.hp &&
@@ -1214,11 +1492,24 @@ export function step(w: World, i: Input, fx: FX = () => {}) {
           Math.abs(m.x - b.x) < 18 &&
           Math.abs(m.y + 14 - b.y) < (m.boss ? 32 : 19)
         ) {
-          hit(w, m, b.dmg, fx, Math.sign(b.v));
+          hit(
+            w,
+            m,
+            b.dmg,
+            fx,
+            Math.sign(b.v),
+            b.finisher,
+            true,
+            b.mastery === "crossbow",
+          );
+          if (b.mastery === "wand") w.energy = Math.min(100, w.energy + 6);
+          if (!b.hit.length && b.mastery === "bow" && b.finisher)
+            w.p.arrows = Math.min(1e12, w.p.arrows + 1);
           b.hit.push(m.home);
           if (!b.pierce) return false;
         }
       }
+    }
     return --b.ttl > 0;
   });
 }

@@ -214,12 +214,37 @@ export function music(stage: number) {
     next += pulse;
   }
 }
-export function chime(name: string) {
+export function chime(name: string, arm = "", force = 1) {
   if (!ctx || ctx.state !== "running") return;
+  if (name === "land") {
+    tone(41, ctx.currentTime, 0.08, 0.044, "triangle");
+    return;
+  }
   if (name === "slash" || name === "hit") {
+    const at = ctx.currentTime;
+    const arrow = arm === "bow" || arm === "crossbow";
+    const magic = arm === "staff" || arm === "wand";
+    const blunt = arm === "club" || arm === "stick" || arm === "axe";
+    if (name === "hit") {
+      tone(
+        40 - force * 2,
+        at,
+        0.065 + force * 0.016,
+        0.04 + force * 0.01,
+        "sine",
+      );
+      if (force >= 3) tone(76, at + 0.022, 0.1, 0.03, "triangle");
+    } else if (arrow || magic) {
+      tone(arrow ? 78 : 83, at, 0.12, 0.04, "triangle");
+      tone(arrow ? 65 : 90, at + 0.03, 0.16, 0.025, "sine");
+    } else if (!blunt)
+      tone(83 + Math.random() * 5, at, 0.105, 0.026, "triangle");
     // Only the audio clock uses entropy. No draws from the simulation seed.
     const start = ctx.currentTime,
-      pitch = (name === "slash" ? 57 : 46) + Math.random() * 8;
+      pitch =
+        (name === "slash" ? 57 : 46) +
+        (blunt ? -7 : magic ? 10 : arrow ? 5 : 0) +
+        Math.random() * 8;
     const spacing = 0.008 + Math.random() * 0.014;
     for (let i = 0; i < 5; i++)
       tone(

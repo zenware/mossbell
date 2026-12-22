@@ -459,7 +459,7 @@ function doll(c: CanvasRenderingContext2D, p: Profile, m: Motion, role = -1) {
   }
   pair((d) => {
     const y = 86 - Math.max(0, d * m.walk) * 6;
-    at(10 + m.walk * 4, y, 0.94, d * m.walk * 0.33, () => {
+    at(10 + m.walk * 7, y, 0.94, d * m.walk * 0.45, () => {
       rect(-7, -9, 13, 14, 4, dye(gear(6), "#604260"));
       path(
         "M-8 -2L5 -2Q14 1 11 8Q5 12 -8 9Z",
@@ -470,7 +470,7 @@ function doll(c: CanvasRenderingContext2D, p: Profile, m: Motion, role = -1) {
       line("M-5 2H3", gold, 1.7);
     });
   });
-  const bob = Math.abs(m.walk) * 2 + 1.3 * m.wind;
+  const bob = Math.abs(m.walk) * 3.4 + 1.8 * m.wind;
   at(0, 73 - bob, 1, 0, () => coat(b, p.job, cloth));
   at(-10, 57 - bob, 1, 0.15 * m.wind, () => {
     path("M1 0Q-17 16 -36 3L-28 2L-34 -5Q-17 2 0 -5Z", scarf);
@@ -492,72 +492,81 @@ function doll(c: CanvasRenderingContext2D, p: Profile, m: Motion, role = -1) {
   pair((d) => {
     const main = d === 1;
     const x = main ? 23 : 19;
-    const f = m.slash ? 1 - m.slash / 12 : 0;
+    const progress = 1 - m.slash / 12;
+    const f = m.slash ? 1 - (1 - progress) ** 3 : 0;
     const lunge =
       main && m.slash && m.combo === 2 && !ranged
         ? 14 * Math.sin(f * Math.PI)
         : 0;
     const y = m.climb ? 55 - d * m.walk * 14 : 71 - bob + d * m.walk * 4;
-    at(x + lunge, y, 1, 0, () => {
-      if (!npc && !m.climb) {
-        if (main) {
-          const angle = ranged
-            ? 0
-            : m.slash
-              ? m.combo === 2
-                ? 1.48
-                : m.combo === 0
-                  ? -0.4 + f * 2.6
-                  : 2.1 - f * 2.4
-              : 0.54;
-          at(1, ranged ? -3 : 0, ranged ? 0.81 : 1, angle, () =>
-            weapon(b, key, gear(0)?.power ?? 1),
-          );
-        } else if (gear(4))
-          at(0, -2, 0.79, 0.16, () => weapon(b, form(gear(4)), gear(4).power));
-      }
-      if (main && npc) {
-        if (role === 5) {
-          line("M-5 1Q6 -24 15 0", ink, 3);
-          path("M-6 -4H17L14 9H-3Z", shade(-4, 12, "#ffd782", leather), 2);
-          line("M1 -2L2 6M8 -2L7 6", cream, 1.3);
-          dot(9, -7, 6, 6, "#ff6252", 1.6);
-          dot(12, -13, 5, 2, "#9bda48", 1, -0.5);
-        } else if (role === 1)
-          at(6, -3, 1, 0.24, () => {
-            rect(-7, -13, 14, 25, 3, cream, 2);
-            for (const y of [-13, 10]) rect(-10, y, 20, 5, 2, "#f3af54");
-            dot(1, 3, 4, 4, "#ea424a", 1.3);
-            line("M-4 -5H4M-4 -2H1", leather, 1.4);
-          });
-        else if (role === 0 || role === 6)
-          at(3, 0, 0.65, 0.33, () =>
-            weapon(b, role === 0 ? "sword" : "shield", 3),
-          );
-        else if (role === 3) bell(7, -3, 1.1);
-        else if (role === 4) {
-          rect(3, -15, 7, 12, 2, gold);
-          dot(6, -2, 9, 9, "#ea4073", 2);
-          dot(4, -5, 3, 3, white);
-        } else {
-          rect(-3, -14, 17, 24, 3, "#336190", 2);
-          rect(0, -12, 14, 3, 1, cream, 1);
-          bell(6, 0, 0.6);
+    at(
+      x + lunge - (main && ranged && m.slash ? 6 * (1 - f) : 0),
+      y,
+      1,
+      0,
+      () => {
+        if (!npc && !m.climb) {
+          if (main) {
+            const angle = ranged
+              ? 0
+              : m.slash
+                ? m.combo === 2
+                  ? 1.48
+                  : m.combo === 0
+                    ? -0.4 + f * 2.6
+                    : 2.1 - f * 2.4
+                : 0.54;
+            at(1, ranged ? -3 : 0, ranged ? 0.81 : 1, angle, () =>
+              weapon(b, key, gear(0)?.power ?? 1),
+            );
+          } else if (gear(4))
+            at(0, -2, 0.79, 0.16, () =>
+              weapon(b, form(gear(4)), gear(4).power),
+            );
         }
-      }
-      if (main || !gear(4) || m.climb || npc) {
-        dot(
-          0,
-          0,
-          6.5,
-          7,
-          shade(-7, 15, white, "#984947", dye(gear(7), colors[p.fur])),
-          2.3,
-        );
-        dot(-2, -3, 2, 1.3, "#ffffffbf");
-      }
-      if (main && gear(9)) dot(-5, 3, 3, 4, dye(gear(9), gold), 1.5);
-    });
+        if (main && npc) {
+          if (role === 5) {
+            line("M-5 1Q6 -24 15 0", ink, 3);
+            path("M-6 -4H17L14 9H-3Z", shade(-4, 12, "#ffd782", leather), 2);
+            line("M1 -2L2 6M8 -2L7 6", cream, 1.3);
+            dot(9, -7, 6, 6, "#ff6252", 1.6);
+            dot(12, -13, 5, 2, "#9bda48", 1, -0.5);
+          } else if (role === 1)
+            at(6, -3, 1, 0.24, () => {
+              rect(-7, -13, 14, 25, 3, cream, 2);
+              for (const y of [-13, 10]) rect(-10, y, 20, 5, 2, "#f3af54");
+              dot(1, 3, 4, 4, "#ea424a", 1.3);
+              line("M-4 -5H4M-4 -2H1", leather, 1.4);
+            });
+          else if (role === 0 || role === 6)
+            at(3, 0, 0.65, 0.33, () =>
+              weapon(b, role === 0 ? "sword" : "shield", 3),
+            );
+          else if (role === 3) bell(7, -3, 1.1);
+          else if (role === 4) {
+            rect(3, -15, 7, 12, 2, gold);
+            dot(6, -2, 9, 9, "#ea4073", 2);
+            dot(4, -5, 3, 3, white);
+          } else {
+            rect(-3, -14, 17, 24, 3, "#336190", 2);
+            rect(0, -12, 14, 3, 1, cream, 1);
+            bell(6, 0, 0.6);
+          }
+        }
+        if (main || !gear(4) || m.climb || npc) {
+          dot(
+            0,
+            0,
+            6.5,
+            7,
+            shade(-7, 15, white, "#984947", dye(gear(7), colors[p.fur])),
+            2.3,
+          );
+          dot(-2, -3, 2, 1.3, "#ffffffbf");
+        }
+        if (main && gear(9)) dot(-5, 3, 3, 4, dye(gear(9), gold), 1.5);
+      },
+    );
   });
 }
 export function portrait(
@@ -583,20 +592,31 @@ export function hero(c: CanvasRenderingContext2D, w: World, ground: number) {
   const walk = w.rope
     ? Math.sin(w.y * 0.15)
     : !w.ground
-      ? 0.94
+      ? Math.min(1, Math.max(-0.72, w.vy * 0.17 + 0.36))
       : Math.abs(w.vx) > 0.35
-        ? Math.sin(w.t * 0.34)
+        ? Math.sin(w.stride)
         : 0;
   c.save();
   c.translate(w.x, ground - w.y);
   if (w.ground) brush(c).dot(0, -1, 16, 3, "#35193644");
-  c.scale(w.dir * 0.52, 0.52);
+  const squash = w.ground
+    ? Math.sin((w.landing * Math.PI) / 11) * 0.14
+    : w.rope
+      ? 0
+      : -Math.min(0.08, Math.abs(w.vy) * 0.013);
+  const running = Math.min(1, Math.abs(w.vx) / 3);
+  c.scale(w.dir * 0.52 * (1 + squash * 0.72), 0.52 * (1 - squash));
+  c.rotate(
+    (w.rope ? 0 : running * 0.085) +
+      (w.slash ? Math.sin(w.slash * 0.27) * (w.finisher ? 0.16 : 0.074) : 0),
+  );
+
   c.translate(0, -96);
   doll(c, w.p, {
     walk,
     profile: !w.rope,
     blink: !w.slash && w.t % 187 >= 180,
-    wind: Math.sin(w.t * 0.1),
+    wind: Math.sin(w.t * 0.066) + running * 0.65 * Math.sin(w.stride - 0.5),
     climb: w.rope,
     slash: w.slash,
     combo: w.combo,
@@ -604,7 +624,16 @@ export function hero(c: CanvasRenderingContext2D, w: World, ground: number) {
   if (swing) {
     const { path, at } = brush(c);
     const t = 1 - w.slash / 12;
-    c.globalAlpha = Math.sin(Math.PI * t);
+    c.globalAlpha = Math.sin(Math.PI * (t * 0.85 + 0.15));
+    if (w.finisher)
+      at(12, 66, 1, t * 0.45, () => {
+        path(
+          "M0 -49Q109 -78 139 2Q96 -34 29 -15Q74 -39 0 -49",
+          "#ffbc3977",
+          2,
+          cream,
+        );
+      });
     if (w.combo === 2 || key === "spear")
       path(
         `M18 62L${key === "spear" ? 194 : 135} 66L18 70Q54 65 18 62`,

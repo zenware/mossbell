@@ -1,4 +1,4 @@
-# Mossbell 0.14
+# Mossbell 0.15
 
 [Play The Bellkeeper’s Trail](https://zenware.github.io/mossbell/)
 
@@ -10,6 +10,29 @@ A solo browser action RPG. Start as a Traveler in Willowbell. You can fight with
 2. In Safari on iPhone, choose **Share → Add to Home Screen**, enable **Open as Web App** and tap **Add**. In Chrome on Android use the browser's install option.
 3. Launch the icon online once. Wait for **Ready for offline play**. On the empty title screen choose **Import save** and select the backup. Full backups restore all three slots and the shared bank together and can only be imported into empty storage.
 4. Open the icon to play offline. Launch online for updates. Keep a backup in case site data gets cleared.
+
+## Combat and exploration
+
+Chain three basic attacks less than 65 simulation ticks apart. The attack button turns gold when the next basic is a finisher. Finishers deal 40% extra damage and stagger most ordinary enemies. Taking damage resets the chain. Use **Menu → Effects** to reduce shake, sparks and flashing. The default respects reduced-motion preferences.
+
+On level 4+ trails, look for a crowned elite. It has double health and drops at least tier 2 gear, triple gold and double experience. Both bosses gain new attacks at half health. Jump over the Cap King’s marked spore bed and step between the Sky Warden’s three lightning lanes.
+
+Each of the 30 hunting maps has a high crate with a one-time gear and gold reward per character. Break it with an attack and pick up the drops before reloading. On eleven tall trails, use the class marker at ground level for a shortcut. Knights break a seal to launch upward, Rangers spend one arrow to lower a climbable rope, Mages ride a rune and Rogues kick between walls. All original climbs remain open to Travelers.
+
+Outdoor light changes over twelve minutes of active play. The cycle continues across gates and restarts at midday when you load a character.
+
+## Workshops and specializations
+
+Open **Bag → Recipes** to check materials and known hunting grounds. Each town armorer crafts three local pieces. Two matching pieces give +2 to the regional attribute, three also give +3 Luck. Matching drops and purchased pieces count. Crafting consumes materials only when the piece fits in your bag.
+
+At level 12, return to your class trainer to learn either specialization. Change freely at that trainer. Your choice persists separately for each class. Check **Build** for the active weapon requirement.
+
+| Class | First path | Second path |
+|---|---|---|
+| Knight | Vanguard sword finishers heal 6% HP | Lancer spear basics reach farther and deal 25% more damage |
+| Ranger | Windshot bow finishers pierce and refund one arrow on hit | Siegebreaker crossbow basics briefly stun ordinary foes |
+| Mage | Sunweaver staff fireballs deal 50% more damage | Runesmith wand basics restore 6 energy on hit |
+| Rogue | Nightblade dagger finishers deal double base damage | Gale kunai pierce and travel twice as far |
 
 ## Field Guide
 
@@ -120,6 +143,7 @@ Run `npm run pace` for four seeded level 1–20 playthroughs or `node pace.mjs 1
 - src/brush.ts provides shared drawing primitives. src/costume.ts draws characters and equipment for both gameplay and menus. src/landscape.ts paints platforms, buildings, carts, gates and climbs.
 - src/art.ts draws the scene on Canvas 2D at up to 3× logical resolution, capped at 2.3 million pixels.
 - src/creatures.ts constructs all 14 enemies from curves, gradients and joint transforms. It draws only the poses needed on screen and caches up to 16 per species until the area changes. Left and right poses share each cached frame. Facing follows the target, with movement taking priority during patrols, burrowing and charges. No sprite sheets ship to the browser.
+- src/workshop.ts validates workshop location, recipe membership, materials and bag capacity before crafting.
 - src/wardrobe.ts contains stable design IDs, dyes, class restrictions and stat choices.
 - src/sound.ts generates 36 eight-bar scores across 14 themes with Web Audio. Willowbell uses Ionian folk melodies, Briarholt a Dorian jig, Ironward a Mixolydian march, Tideglass a Lydian boat song and Saffron Reach a Phrygian vamp with 3+3+2 accents. Mines use Aeolian drones. Each map seeds its own phrases, ornaments and tempo. Sound variation is independent of simulation randomness.
 - src/game.ts handles controls, menus, persistence, timing and effects.

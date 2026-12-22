@@ -101,6 +101,28 @@ export function heldArm(p: Profile): Arm {
   const it = p.bag[p.gear[0]];
   return it ? form(it) : defaults[p.job];
 }
+export const specializations = [
+  [
+    ["Vanguard", "Sword finishers restore 6% HP."],
+    ["Lancer", "Spear basics reach 135 and deal 25% more damage."],
+  ],
+  [
+    ["Windshot", "Bow finishers pierce and refund an arrow on the first hit."],
+    ["Siegebreaker", "Crossbow bolts stun ordinary foes for 12 ticks."],
+  ],
+  [
+    ["Sunweaver", "Staff fireballs deal 50% more damage."],
+    ["Runesmith", "Wand basics restore 6 energy on hit."],
+  ],
+  [
+    ["Nightblade", "Dagger finishers deal double damage."],
+    ["Gale", "Kunai pierce and fly twice as far."],
+  ],
+] as const;
+export function specialty(p: Profile) {
+  const choice = p.masteries[p.job];
+  return p.level >= 12 && choice >= 0 ? paths[p.job][choice] : undefined;
+}
 export function twoHands(it: Item) {
   return it.slot === 0 && arms[form(it)][2] === 2;
 }
@@ -139,8 +161,83 @@ export function armor(p: Profile) {
   }
   return total;
 }
+export type Recipe = readonly [
+  design: Design,
+  first: number,
+  count: number,
+  second: number,
+  quantity: number,
+];
+export type Collection = {
+  name: string;
+  stage: number;
+  stat: number;
+  pieces: readonly Recipe[];
+};
+export const collections: Collection[] = [
+  {
+    name: "Orchard Keeper",
+    stage: 0,
+    stat: 1,
+    pieces: [
+      ["straw", 0, 2, 1, 2],
+      ["clogs", 9, 2, 2, 2],
+      ["shawl", 1, 3, 9, 3],
+    ],
+  },
+  {
+    name: "Lionguard",
+    stage: 9,
+    stat: 0,
+    pieces: [
+      ["helm", 4, 3, 6, 2],
+      ["brigandine", 10, 4, 4, 3],
+      ["fists", 6, 3, 10, 2],
+    ],
+  },
+  {
+    name: "Windrunner",
+    stage: 10,
+    stat: 4,
+    pieces: [
+      ["feather", 1, 3, 5, 2],
+      ["greencoat", 14, 4, 5, 3],
+      ["fingers", 9, 3, 14, 2],
+    ],
+  },
+  {
+    name: "Moonthread",
+    stage: 11,
+    stat: 5,
+    pieces: [
+      ["point", 11, 2, 7, 3],
+      ["moonthread", 5, 6, 7, 4],
+      ["cuffs", 11, 3, 5, 2],
+    ],
+  },
+  {
+    name: "Veiled Lantern",
+    stage: 12,
+    stat: 2,
+    pieces: [
+      ["hood", 6, 4, 7, 2],
+      ["twilight", 8, 3, 6, 5],
+      ["wraps", 8, 2, 4, 3],
+    ],
+  },
+];
+export function equippedPieces(p: Profile, set: Collection) {
+  let count = 0;
+  for (const [design] of set.pieces)
+    if (p.bag[p.gear[pattern(design)[0]]]?.design === design) count++;
+  return count;
+}
 export function stat(p: Profile, i: number) {
   let n = p.stats[i];
+  for (const set of collections) {
+    if (i === set.stat && equippedPieces(p, set) >= 2) n += 2;
+    if (i === 3 && equippedPieces(p, set) === 3) n += 3;
+  }
   for (const index of p.gear) {
     if (index < 0) continue;
     const it = p.bag[index];
@@ -337,6 +434,7 @@ export function profile(name = "Pip", job = traveler) {
     coins: 15,
     potions: 3,
     arrows: 120,
+    masteries: [-1, -1, -1, -1],
     materials: materials.map(() => 0),
     meals: customs.map(() => 0),
     relay: 0,
@@ -351,6 +449,7 @@ export function profile(name = "Pip", job = traveler) {
     bosses: 0,
     quests: 0,
     secrets: 0,
+    crates: 0,
     chimes: 0,
     rang: false,
     contracts: [-1, -1, -1, -1, -1],
@@ -650,6 +749,18 @@ export function parse(raw: string): Profile {
     if (a[key] === undefined) continue;
     int(a[key], max, key === "referral" ? -1 : 0);
     p[key] = a[key];
+  }
+  if (a.masteries !== undefined) {
+    check(Array.isArray(a.masteries) && a.masteries.length === 4);
+    p.masteries = a.masteries.map((n: number) => {
+      int(n, 1, -1);
+      check(n === -1 || p.level >= 12);
+      return n;
+    });
+  }
+  if (a.crates !== undefined) {
+    int(a.crates, 2 ** areas.length - 1);
+    p.crates = a.crates;
   }
   if (a.stats?.length === 4) {
     int(a.stats[0], 57);

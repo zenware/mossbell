@@ -1224,3 +1224,215 @@ test("old saves get supplies, empty quivers stay empty and meals heal only when 
   w.p.materials[1] = -1;
   assert.throws(() => parse(JSON.stringify(w.p)));
 });
+
+import {
+  collections,
+  equippedPieces,
+  specialty,
+  validateItem,
+} from "./src/profile.ts";
+import { craft, result } from "./src/workshop.ts";
+import { takeShortcut, atShortcut, specialize } from "./src/world.ts";
+
+test("all workshop recipes debit once, respect town, bag and inventory, and survive reload", () => {
+  for (const set of collections) {
+    const w = create(profile("Pip", set.stage ? set.stage - 9 : 4)),
+      p = w.p;
+    setup(w, set.stage);
+    p.level = 12;
+    for (const r of set.pieces) {
+      const [, a, n, b, q] = r;
+      p.materials[a] = n;
+      p.materials[b] = q;
+      w.x = 100;
+      assert.ok(!craft(w, set, r));
+      w.x = residents(set.stage).find((v) => v.role === "Armor").x;
+      const length = p.bag.length;
+      while (p.bag.length < 40) p.bag.push(p.bag[0]);
+      assert.ok(!craft(w, set, r));
+      p.bag.length = length;
+      assert.ok(craft(w, set, r));
+      assert.ok(!craft(w, set, r));
+      assert.equal(p.materials[a] + p.materials[b], 0);
+      assert.deepEqual(validateItem(result(r)), p.bag.at(-1));
+      assert.ok(equip(p, length));
+    }
+    assert.equal(equippedPieces(p, set), 3);
+    const luck = stat(p, 3);
+    p.gear[set.pieces[2][0] === "shawl" ? 10 : 7] = -1;
+    assert.equal(equippedPieces(p, set), 2);
+    assert.ok(luck >= stat(p, 3) + 3);
+    assert.deepEqual(parse(JSON.stringify(p)), p);
+  }
+});
+test("every class shortcut reaches its shelf and Rangers spend one arrow", () => {
+  let count = 0;
+  for (let stage = 0; stage < areas.length; stage++)
+    for (let job = 0; job <= 4; job++) {
+      const w = create(profile("Pip", job));
+      setup(w, stage);
+      const a = w.shortcut;
+      if (!a) continue;
+      w.x = a.x;
+      w.mobs = [];
+      if (job === 4) {
+        assert.ok(!atShortcut(w));
+        count++;
+        continue;
+      }
+      if (job === 1) {
+        w.p.arrows = 0;
+        assert.ok(!takeShortcut(w));
+        w.p.arrows = 1;
+      }
+      assert.ok(takeShortcut(w));
+      assert.ok(!takeShortcut(w));
+      if (job === 1) {
+        assert.equal(w.p.arrows, 0);
+        tick(w, Math.ceil(a.y / 2), { up: true });
+      } else tick(w, 45);
+      assert.equal(w.y, a.y, areas[stage]);
+      assert.ok(
+        w.ledges.some(([l, r, h]) => w.x >= l && w.x <= r && w.y === h),
+      );
+    }
+  assert.equal(count, 11);
+});
+test("highest ledge crates can be broken in melee and at range just once per character", () => {
+  for (const job of [0, 1]) {
+    const w = create(profile("Pip", job));
+    setup(w, 35);
+    w.mobs = [];
+    const a = w.cache;
+    w.x = a.x + 23;
+    w.y = a.y;
+    w.dir = -1;
+    tick(w, 32, { attack: true });
+    assert.ok(a.open);
+    assert.equal(w.drops.length, 2);
+    assert.ok(w.drops.find((d) => d.kind === "gear").item.tier >= 2);
+    assert.ok(create(parse(JSON.stringify(w.p))).cache.open);
+  }
+});
+test("elite enemies yield a guaranteed rare item, extra coins and twice the XP", () => {
+  const w = create();
+  setup(w, 16);
+  w.p.kills = 0;
+  const m = w.mobs.find((v) => v.elite);
+  assert.ok(m);
+  w.mobs = [m];
+  m.hp = 1;
+  m.x = 250;
+  m.y = 0;
+  w.x = 224;
+  w.dir = 1;
+  tick(w, 1, { attack: true });
+  assert.equal(w.p.xp, (12 + w.level * 5) * 2);
+  assert.equal(
+    w.drops.find((d) => d.kind === "coins").amount,
+    3 * (w.level + 3),
+  );
+  assert.ok(w.drops.find((d) => d.kind === "gear").item.tier >= 2);
+});
+test("basic combo ends with a stagger and stronger hit pause, then expires", () => {
+  const w = create();
+  setup(w, 1);
+  const m = w.mobs[0];
+  m.hp = m.life = 500;
+  w.mobs = [m];
+  w.x = m.x - 25;
+  for (let i = 0; i < 3; i++) {
+    w.cool[0] = 0;
+    w.freeze = 0;
+    w.immune = 90;
+    m.x = w.x + 25;
+    m.push = 0;
+    tick(w, 1, { attack: true });
+    assert.equal(w.finisher, i === 2);
+  }
+  assert.ok(m.stun > 0);
+  assert.equal(w.freeze, 4);
+  assert.equal(w.shake, 12);
+  w.mobs = [];
+  tick(w, 28);
+  tick(w, 1, { attack: true });
+  assert.equal(w.chain, 1);
+  tick(w, 66);
+  assert.equal(w.chain, 0);
+  assert.equal(w.shake, 0);
+});
+test("boss special attacks lock a target, warn, hit once, and can be dodged", () => {
+  for (const stage of [7, 8])
+    for (const dodge of [true, false]) {
+      const w = create();
+      setup(w, stage);
+      const m = w.mobs.find((v) => v.boss);
+      w.mobs = [m];
+      w.x = m.x - 150;
+      m.hp = Math.floor(m.life / 2);
+      w.immune = 0;
+      const hp = w.hp;
+      tick(w, 60);
+      assert.equal(m.storm, 60);
+      assert.equal(w.hp, hp);
+      if (dodge) {
+        if (stage === 7) {
+          w.y = 62;
+          w.ground = false;
+        } else w.x += 39;
+      }
+      tick(w, 2);
+      assert.equal(w.hp === hp, dodge);
+    }
+});
+test("all eight specializations require level 12 and the right trainer, persist and swap", () => {
+  for (let j = 0; j < 4; j++) {
+    const w = create(profile("Pip", j));
+    setup(w, j + 9);
+    w.x = schools[j].door;
+    door(w);
+    w.x = trainerX;
+    assert.ok(!specialize(w, 0));
+    w.p.level = 12;
+    for (const k of [0, 1]) {
+      assert.ok(specialize(w, k));
+      assert.equal(
+        specialty(parse(JSON.stringify(w.p))),
+        stock(w.p, j)[k].form,
+      );
+    }
+    assert.ok(!specialize(w, 2));
+    w.x = 50;
+    assert.ok(!specialize(w, 0));
+  }
+});
+test("specialized weapons alter actual hits, not just labels", () => {
+  for (const j of [0, 1, 2, 3])
+    for (const k of [0, 1]) {
+      const w = create(profile("Pip", j));
+      setup(w, 1);
+      const p = w.p;
+      p.level = 12;
+      p.masteries[j] = k;
+      p.bag = stock(p, j);
+      p.gear[0] = k;
+      const m = w.mobs[0];
+      w.mobs = [m];
+      m.hp = m.life = 1000;
+      w.hp = 30;
+      w.energy = 50;
+      w.x = m.x - (j === 0 && k === 1 ? 119 : 30);
+      w.chain = j === 1 && k === 1 ? 0 : 2;
+      tick(w, 1, j === 2 && k === 0 ? { skill: 2 } : { attack: true });
+      if (j === 3 && k === 1) {
+        assert.ok(w.shots[0].pierce);
+        assert.equal(w.shots[0].ttl, 57);
+      }
+      tick(w, 4);
+      assert.ok(m.hp < 1000);
+      if (j === 0 && !k) assert.ok(w.hp > 30);
+      if (j === 1) assert.ok(k ? m.stun > 0 : p.arrows === 120);
+      if (j === 2) assert.ok(k ? w.energy > 56 : 1000 - m.hp > attack(p) * 3);
+      if (j === 3 && !k) assert.ok(1000 - m.hp >= attack(p) * 1.55);
+    }
+});

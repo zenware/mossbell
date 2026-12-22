@@ -1,13 +1,5 @@
-import { customs, origin, materials, relay } from "./lore.ts";
-import {
-  arrowCost,
-  advanceRelay,
-  refer,
-  deliver,
-  eat,
-  fletch,
-  schools,
-} from "./world.ts";
+import { craft, craftBlock, result, setText } from "./workshop.ts";
+import { customs, origin, materials, relay, harvest } from "./lore.ts";
 import { brush } from "./brush.ts";
 import { emblem } from "./costume.ts";
 import { illustrate } from "./creatures.ts";
@@ -15,6 +7,17 @@ import { layout } from "./layout.ts";
 import { pattern, rewards } from "./wardrobe.ts";
 import { marked, circuit, branches, edges } from "./regions.ts";
 import {
+  specialize,
+  atShortcut,
+  takeShortcut,
+  technique,
+  arrowCost,
+  advanceRelay,
+  refer,
+  deliver,
+  eat,
+  fletch,
+  schools,
   areas,
   gates,
   atGate,
@@ -47,6 +50,10 @@ import {
 } from "./world.ts";
 import {
   profile,
+  specializations,
+  specialty,
+  collections,
+  equippedPieces,
   traveler,
   parse,
   type Profile,
@@ -82,6 +89,7 @@ import {
   validateItem,
 } from "./profile.ts";
 import {
+  presentation,
   materialIcon,
   draw,
   resize,
@@ -117,6 +125,10 @@ let jump = false,
   storageOK = true;
 // A bank transfer and its character update commit in one localStorage write.
 // Keep old slots untouched for migration. Reject stale writers from other tabs.
+try {
+  const setting = localStorage.getItem("mossbell.reduced");
+  if (setting !== null) presentation.reduced = setting === "true";
+} catch {}
 const bookKey = "mossbell.book.1";
 let snapshot: string | null = null;
 let book: { slots: (string | null)[]; bank: Item[] } = {
@@ -179,12 +191,27 @@ function toast(s: string) {
   el("toast").textContent = s;
   delay = 170;
 }
-const fx: FX = (k, x, y, text) => {
+const fx: FX = (k, x, y, text, dir = 0, force = 1) => {
+  if (k === "land") {
+    if (sound && force >= 6) chime("land");
+    if (!presentation.reduced)
+      for (const side of [-1, 1])
+        for (let j = 0; j < 5; j++)
+          particles.push({
+            x: x + side * 7,
+            y,
+            vx: side * (0.5 + j * 0.46),
+            vy: Math.random() * 1.25,
+            n: 10 + j,
+            color: "#ffe8be",
+          });
+    return;
+  }
   if (k === "empty" && text) {
     toast(text);
     return;
   }
-  if (sound) chime(k === "nova" ? "slash" : k);
+  if (sound) chime(k === "nova" ? "slash" : k, heldArm(p), force);
   if (text) {
     if (text.length > 12) toast(text);
     else
@@ -193,16 +220,29 @@ const fx: FX = (k, x, y, text) => {
         x,
         y,
         n: 48,
-        color: k === "hurt" ? "#ff9d85" : k === "hit" ? "#fff6d0" : "#ffda67",
+        dir,
+        force,
+        color:
+          k === "hurt"
+            ? "#ff9d85"
+            : k === "hit"
+              ? text.includes("!") || force === 4
+                ? "#ffdb43"
+                : "#fff6d0"
+              : "#ffda67",
       });
   }
   if (k === "nova")
     rings.push({ x, y, r: 0, job: w.stage === tower ? 4 : p.job });
-  for (let i = 0; i < (k === "slash" ? 2 : k === "jump" ? 5 : 13); i++)
+  for (
+    let i = 0;
+    i < (presentation.reduced ? 2 : k === "slash" ? 2 : k === "jump" ? 5 : 13);
+    i++
+  )
     particles.push({
       x,
       y,
-      vx: Math.random() * 4 - 2,
+      vx: dir * force * 0.52 + Math.random() * 4 - 2,
       vy: Math.random() * 3,
       n: 24,
       color: k === "hurt" ? "#ff5555" : k === "bell" ? "#ffdb39" : "#fff9cc",
@@ -369,7 +409,7 @@ function home() {
       ? "Storage unavailable or unreadable. Export before closing."
       : book.slots.every((s) => s !== null)
         ? "All slots full · manage in Menu"
-        : "Saved on this device · v0.14") +
+        : "Saved on this device · v0.15") +
     '</small><small id="offline">' +
     offlineStatus +
     "</small>"
@@ -643,6 +683,59 @@ function cartPage() {
     (choices ? grid(choices) : "<p>No other towns discovered yet.</p>")
   );
 }
+function masteryPanel(trainer = false) {
+  if (p.job === traveler) return "";
+  const choice = p.masteries[p.job];
+  const hint =
+    "<p>Return to " +
+    schools[p.job].teacher +
+    " at level 12 to specialize.</p>";
+  if (p.level < 12) return hint;
+  if (!trainer) {
+    if (choice < 0)
+      return (
+        "<p>Specialization available at " +
+        schools[p.job].hall +
+        " in " +
+        schools[p.job].town +
+        ".</p>"
+      );
+    const [name, description] = specializations[p.job][choice];
+    return (
+      "<h3>" +
+      name +
+      "</h3><p>" +
+      description +
+      (specialty(p) !== heldArm(p)
+        ? " Equip a " + specialty(p) + " to activate."
+        : " Active.") +
+      "</p>"
+    );
+  }
+  return (
+    "<h3>Specialization</h3><p>Choose a weapon path. You can change it here for free.</p>" +
+    specializations[p.job]
+      .map(([name, description], i) =>
+        tile(
+          "<span>" +
+            name +
+            "<small>" +
+            description +
+            "</small></span>" +
+            button(
+              choice === i ? "Learned" : "Learn",
+              () => {
+                specialize(w, i);
+                show("Train");
+              },
+              choice === i ? "on" : "green",
+              choice === i,
+            ),
+        ),
+      )
+      .join("")
+  );
+}
 function trainer() {
   const s = school(w),
     j = w.stage - schoolStart;
@@ -666,7 +759,7 @@ function trainer() {
     (p.level < trainingLevel
       ? "<p>Come back at level " + trainingLevel + " to train.</p>"
       : same
-        ? "<p>You already train here.</p>"
+        ? masteryPanel(true)
         : p.job === traveler
           ? ""
           : "<p>Changing class refunds your skill points. Incompatible items return to your bag.</p>") +
@@ -710,7 +803,11 @@ function leaveHall() {
 }
 function interact() {
   const action = context();
-  if (action === "Ring") {
+  if (action === "Shortcut") {
+    takeShortcut(w, fx);
+    hud();
+    save();
+  } else if (action === "Ring") {
     if (!ring(w, fx)) toast("Gather six chimes to ring the summit bell");
     else {
       if (sound) chime("portal");
@@ -797,11 +894,99 @@ function build() {
           show("Build");
         }),
     ) +
+    masteryPanel() +
     list(false) +
     (p.job === traveler
       ? "<p>Skill points are saved until you train.</p>"
       : list(true))
   );
+}
+let made = "";
+function openWorkshop() {
+  made = "";
+  show("Workshop");
+}
+function workshop() {
+  const local = contact(w)?.role === "Armor";
+  const sets = collections
+    .slice()
+    .sort((a, b) => Number(b.stage === w.stage) - Number(a.stage === w.stage));
+  return (
+    "<h2>Armorer’s workshop</h2><p>" +
+    (made ||
+      "Bring the listed materials to the armorer in each town. Matching drops and shop pieces also count.") +
+    "</p>" +
+    sets
+      .map((set) => {
+        const town = towns.find((t) => t.stage === set.stage)!;
+        return (
+          "<h3>" +
+          areas[set.stage] +
+          " · " +
+          townsArmorer(set.stage) +
+          "</h3><p>" +
+          setText(p, set) +
+          "</p>" +
+          set.pieces
+            .map((recipe) => {
+              const it = result(recipe),
+                [, a, n, b, q] = recipe;
+              const blocked = craftBlock(w, set, recipe);
+              function ingredients(id: number, count: number) {
+                const source = packs.findIndex(
+                  (pack, index) =>
+                    known(index) && pack.some((k) => harvest(k, index) === id),
+                );
+                const hint =
+                  source < 0 ? beasts[id >= 14 ? 0 : id] : areas[source];
+                return (
+                  materials[id] +
+                  " " +
+                  p.materials[id] +
+                  "/" +
+                  count +
+                  (p.materials[id] < count ? " · " + hint : " ✓")
+                );
+              }
+              return tile(
+                gearIcon(it) +
+                  "<span>" +
+                  itemName(it) +
+                  (p.bag[p.gear[it.slot]]?.design === it.design ? " ✓" : "") +
+                  "<small>" +
+                  effect(it) +
+                  " · " +
+                  requirement(it) +
+                  "<br>" +
+                  ingredients(a, n) +
+                  "<br>" +
+                  ingredients(b, q) +
+                  "</small></span>" +
+                  (local && w.stage === town.stage
+                    ? button(
+                        blocked || "Craft",
+                        () => {
+                          if (craft(w, set, recipe)) {
+                            made = itemName(it) + " added to Bag";
+                            if (sound) chime("bell");
+                            show("Workshop");
+                            main.scrollTop = 0;
+                          }
+                        },
+                        "green",
+                        !!blocked,
+                      )
+                    : ""),
+              );
+            })
+            .join("")
+        );
+      })
+      .join("")
+  );
+}
+function townsArmorer(stage: number) {
+  return customs[towns.findIndex((t) => t.stage === stage)].armor;
 }
 function supplies() {
   const stacks = p.materials
@@ -913,7 +1098,12 @@ function bag() {
       },
       "green",
     ) +
+    button("Recipes", openWorkshop) +
     "</div></div>" +
+    collections
+      .filter((set) => equippedPieces(p, set) > 0)
+      .map((set) => "<small>" + setText(p, set) + "</small>")
+      .join("") +
     (bagFilter === -2
       ? supplies()
       : '<div class="outfit">' +
@@ -1081,6 +1271,7 @@ function shop() {
   );
   return (
     title +
+    (weapons ? "" : grid(button("Craft equipment", openWorkshop, "green"))) +
     "<p>Equip purchases in Bag. Monsters carry rarer pieces.</p>" +
     (weapons
       ? grid(
@@ -1345,8 +1536,8 @@ function fieldGuide() {
     "Tunnels to the marked spot before bursting out.",
     "Sends stone shots in both directions.",
     "Restores nearby monsters’ health.",
-    "Jumps high and fires to both sides.",
-    "Fires volleys above and below a direct shot.",
+    "Jumps and fires sideways. Below half HP, jump over the marked spore bed.",
+    "Fires a fan. Below half HP, move between the three lightning lanes.",
   ];
   return (
     '<h2>Field Guide</h2><div class="field-guide">' +
@@ -1392,6 +1583,19 @@ function menu() {
           el("hud").classList.toggle("mirror", mirror);
           show("Menu");
         }) +
+        button(
+          presentation.reduced ? "Effects · Reduced" : "Effects · Full",
+          () => {
+            presentation.reduced = !presentation.reduced;
+            try {
+              localStorage.setItem(
+                "mossbell.reduced",
+                String(presentation.reduced),
+              );
+            } catch {}
+            show("Menu");
+          },
+        ) +
         button("Chronicles", () => show("Lore")) +
         button("Field Guide", () => show("Guide"), "green") +
         button("Export save", () => download(p, p.name)) +
@@ -1411,6 +1615,7 @@ function menu() {
     navigator.maxTouchPoints > 0
       ? "<p>On iPhone, back up first. In Safari choose Share → Add to Home Screen → Open as Web App. Launch online and use Import save on the empty title screen. The app and browser save separately.</p>"
       : "") +
+    "<p>Chain three basic attacks within a second of each other for a stronger finisher. A gold attack button means the finisher is ready. Taking damage interrupts the chain. Look for crowned elites, smash crates on high ledges and visit armorers to craft sets. On tall trails, approach a class marker on the ground and interact for a shortcut.</p>" +
     "<p>Tap ✚ or press H to drink a potion. Healing starts five seconds after the last hit. Hold attack to swing or shoot. Hold jump for height, tap again in the air. Hold ↑ or ↓ on ropes and ladders. Press ↓ and jump to drop through a platform.</p><small>A/D move · W/S climb · Space jump · X attack · Shift evade · Q/E skills · Enter interact · Z pick up · M map · B bag · P pause</small>" +
     grid(
       button("Delete character", () => show("Delete")) +
@@ -1448,6 +1653,7 @@ function show(page: string) {
     Quests: journal,
     Weapons: shop,
     Armor: shop,
+    Workshop: workshop,
     Food: shop,
     Potions: shop,
     Mayor: mayor,
@@ -1581,12 +1787,15 @@ function context() {
   const loot = nearby(w);
   if (
     loot.length &&
-    (!atGate(w) || p.bag.length < 40 || loot.some((d) => d.kind !== "gear"))
+    ((!atGate(w) && !atShortcut(w)) ||
+      p.bag.length < 40 ||
+      loot.some((d) => d.kind !== "gear"))
   )
     return "Pickup";
   if (summit(w)) return "Ring";
   if (atGate(w)) return "Portal";
   if (atCart(w)) return "Cart";
+  if (atShortcut(w)) return "Shortcut";
   return contact(w)?.role ?? interaction(w);
 }
 el("context").onclick = () => {
@@ -1727,6 +1936,7 @@ let prev = "";
 function hud() {
   const key = [
     w.inside,
+    w.chain,
     p.potions,
     p.arrows,
     Math.ceil(p.rest / 60),
@@ -1748,6 +1958,11 @@ function hud() {
   ].join();
   if (key !== prev) {
     prev = key;
+    el("attack").classList.toggle("ready", w.chain === 2);
+    el("attack").setAttribute(
+      "aria-label",
+      w.chain === 2 ? "Finisher ready" : "Attack",
+    );
     const flask = el("potion") as HTMLButtonElement;
     flask.textContent = "✚ " + p.potions;
     flask.disabled = !p.potions || w.hp >= maxHP(p);
@@ -1785,23 +2000,25 @@ function hud() {
     el("context").hidden = !context();
     const g = atGate(w);
     el("context").textContent =
-      context() === "Pickup"
-        ? "Pick up ×" + nearby(w).length
-        : g
-          ? known(g.to)
-            ? "To " + areas[g.to]
-            : "Enter portal"
-          : context() === "Cart"
-            ? "Road cart"
-            : context() === "Enter"
-              ? "Enter"
-              : context() === "Exit"
-                ? "Leave hall"
-                : context() === "Train"
-                  ? "Talk · " + school(w).teacher
-                  : context() === "Ring"
-                    ? "Ring bell"
-                    : "Talk · " + (contact(w)?.name ?? context());
+      context() === "Shortcut"
+        ? technique[p.job]
+        : context() === "Pickup"
+          ? "Pick up ×" + nearby(w).length
+          : g
+            ? known(g.to)
+              ? "To " + areas[g.to]
+              : "Enter portal"
+            : context() === "Cart"
+              ? "Road cart"
+              : context() === "Enter"
+                ? "Enter"
+                : context() === "Exit"
+                  ? "Leave hall"
+                  : context() === "Train"
+                    ? "Talk · " + school(w).teacher
+                    : context() === "Ring"
+                      ? "Ring bell"
+                      : "Talk · " + (contact(w)?.name ?? context());
     el("perf").hidden = !perf;
     el("pause").textContent =
       (p.job !== traveler && points(p, true)) || points(p, false)
@@ -1831,7 +2048,9 @@ function tick() {
   const key = heldArm(p);
   const reach =
     key === "spear"
-      ? 100
+      ? specialty(p) === "spear"
+        ? 135
+        : 100
       : key === "kunai"
         ? 166
         : ["bow", "crossbow", "staff", "wand"].includes(key)
@@ -1884,7 +2103,8 @@ function tick() {
   }
   for (let j = floats.length - 1; j >= 0; j--) {
     const a = floats[j];
-    a.y += 0.6;
+    a.y += a.n > 38 ? 1.55 : 0.48;
+    a.x += a.dir * 0.33 * (a.n / 48);
     if (!--a.n) floats.splice(j, 1);
   }
   for (let j = rings.length - 1; j >= 0; j--)
