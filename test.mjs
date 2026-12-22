@@ -291,7 +291,9 @@ test("every class requires visiting its hall and approaching its trainer", () =>
     assert.equal(interaction(w), "Train");
     if (!j) {
       assert.equal(train(w), false);
-      w.p.level = 3;
+      w.p.level = 4;
+      assert.equal(train(w), false);
+      w.p.level = 5;
     }
     assert.equal(train(w), true);
     assert.equal(w.p.job, j);
@@ -1144,14 +1146,16 @@ test("ferry circuit takes local materials once and persists across reloads", () 
     assert.equal(p.relay, j + 1);
   }
 });
-test("any mayor refers a level three character to each trainer, once per letter", () => {
+test("any mayor refers a level five character to each trainer, once per letter", () => {
   for (const t of towns)
     for (let j = 0; j < 4; j++) {
       const w = create();
       setup(w, t.stage);
       w.x = residents(t.stage).find((n) => n.role === "Mayor").x;
       assert.equal(refer(w, j), false);
-      w.p.level = 3;
+      w.p.level = 4;
+      assert.ok(!refer(w, j));
+      w.p.level = 5;
       assert.ok(refer(w, j));
       assert.equal(deliver(w), false);
       setup(w, j + schoolStart);
@@ -1250,7 +1254,13 @@ import {
   specialty,
   validateItem,
 } from "./src/profile.ts";
-import { craft, result } from "./src/workshop.ts";
+import {
+  craft,
+  result,
+  kitVisit,
+  artisan,
+  localRecipes,
+} from "./src/workshop.ts";
 import { takeShortcut, atShortcut, specialize } from "./src/world.ts";
 
 test("all workshop recipes debit once, respect town, bag and inventory, and survive reload", () => {
@@ -1258,14 +1268,24 @@ test("all workshop recipes debit once, respect town, bag and inventory, and surv
     const w = create(profile("Pip", set.stage ? set.stage - 9 : 4)),
       p = w.p;
     setup(w, set.stage);
-    p.level = 12;
+    p.level = 5;
+    if (set.stage) {
+      w.x = artisan(set, set.pieces[0]).x;
+      assert.deepEqual(localRecipes(w), []);
+      assert.ok(!kitVisit(w));
+      enterTrainer(w, p.job);
+      assert.ok(kitVisit(w));
+      assert.ok(!kitVisit(w));
+      setup(w, set.stage);
+    }
     for (const r of set.pieces) {
       const [, a, n, b, q] = r;
       p.materials[a] = n;
       p.materials[b] = q;
       w.x = 100;
       assert.ok(!craft(w, set, r));
-      w.x = residents(set.stage).find((v) => v.role === "Armor").x;
+      w.x = artisan(set, r).x;
+      if (set.stage) assert.deepEqual(localRecipes(w), [r]);
       const length = p.bag.length;
       while (p.bag.length < 40) p.bag.push(p.bag[0]);
       assert.ok(!craft(w, set, r));
@@ -1276,11 +1296,11 @@ test("all workshop recipes debit once, respect town, bag and inventory, and surv
       assert.deepEqual(validateItem(result(r)), p.bag.at(-1));
       assert.ok(equip(p, length));
     }
-    assert.equal(equippedPieces(p, set), 3);
-    const luck = stat(p, 3);
-    p.gear[set.pieces[2][0] === "shawl" ? 10 : 7] = -1;
-    assert.equal(equippedPieces(p, set), 2);
-    assert.ok(luck >= stat(p, 3) + 3);
+    assert.equal(equippedPieces(p, set), set.pieces.length);
+    const score = stat(p, set.stage ? set.stat : 3);
+    p.gear[set.stage ? 7 : 10] = -1;
+    assert.equal(equippedPieces(p, set), set.pieces.length - 1);
+    assert.ok(score >= stat(p, set.stage ? set.stat : 3) + (set.stage ? 4 : 3));
     assert.deepEqual(parse(JSON.stringify(p)), p);
   }
 });
@@ -1663,16 +1683,18 @@ test("Thorn and Keel require silk, an actual craft and a return trip", () => {
   const cuffs = set.pieces.find((r) => r[0] === "cuffs");
   assert.ok(!craft(w, set, cuffs));
   w.p.materials.fill(10);
-  assert.ok(craft(w, set, set.pieces[0]));
+  assert.ok(!craft(w, set, cuffs));
   assert.equal(w.p.weaving, 3);
-  assert.ok(craft(w, set, cuffs));
+  assert.ok(advanceWeaving(w));
+  assert.equal(w.p.materials[5], 9);
+  assert.equal(w.p.materials[11], 9);
   assert.equal(w.p.weaving, 4);
   w = create(parse(JSON.stringify(w.p)));
   visitResident(w, "Thorn");
   const gold = w.p.coins;
   assert.ok(advanceWeaving(w));
   assert.equal(w.p.coins, gold + 90);
-  assert.equal(w.p.bag.at(-1).design, "cuffs");
+  assert.equal(w.p.bag.length, 1);
   assert.ok(!advanceWeaving(w));
 });
 
@@ -1973,4 +1995,183 @@ test("mana and potion settings migrate, round-trip and reject invalid saves", ()
     { autoMana: -1 },
   ])
     assert.throws(() => parse(JSON.stringify({ ...next, ...invalid })));
+});
+
+import {
+  wearer,
+  classSet,
+  fullKit,
+  veteran,
+  trialGoal,
+  bonus,
+  wearableBonus,
+} from "./src/profile.ts";
+import { eatSpecial } from "./src/world.ts";
+import { customs } from "./src/lore.ts";
+
+function enterTrainer(w, j) {
+  setup(w, schoolStart + j);
+  w.x = schools[j].door;
+  door(w);
+  w.x = trainerX;
+}
+test("every class assembles its own set, then earns a veteran bonus on hard trails", () => {
+  for (let j = 0; j < 4; j++) {
+    const w = create(),
+      p = w.p,
+      set = classSet(j);
+    p.level = 5;
+    p.materials.fill(100);
+    enterTrainer(w, j);
+    assert.ok(!kitVisit(w));
+    assert.ok(train(w));
+    assert.ok(kitVisit(w));
+    setup(w, set.stage);
+    for (const r of set.pieces) {
+      w.x = artisan(set, r).x;
+      assert.ok(!fullKit(p));
+      assert.ok(craft(w, set, r));
+      const piece = p.bag.at(-1);
+      assert.ok((piece.design ? wearableBonus(piece) : bonus(piece)) >= 1);
+      assert.equal(wearer(piece), j);
+      assert.ok(!craft(w, set, r));
+      assert.ok(equip(p, p.bag.length - 1));
+      assert.deepEqual(parse(JSON.stringify(p)), p);
+    }
+    assert.ok(fullKit(p));
+    const score = stat(p, set.stat);
+    p.level = 10;
+    const weapon = p.bag[p.gear[0]];
+    for (let level = 1; level <= 7; level++) {
+      for (let i = 0; i < 100; i++) {
+        const it = loot(p, level, true);
+        assert.ok(it.power <= weapon.power);
+        assert.equal(it.issue, undefined);
+      }
+    }
+    assert.ok(attack(p) > attack({ ...p, gear: p.gear.map(() => -1) }) + 20);
+    assert.ok(fullKit(p));
+    const kill = (stage) => {
+      setup(w, stage);
+      const m = w.mobs[0];
+      w.mobs = [m];
+      m.hp = 1;
+      m.x = w.x + 20;
+      m.y = 0;
+      tick(w, 1, { attack: true });
+      tick(w, 8);
+      assert.equal(m.hp, 0);
+    };
+    kill(25);
+    assert.equal(p.kits[j], 5);
+    p.level = 11;
+    kill(24);
+    assert.equal(p.kits[j], 5);
+    const index = p.gear[7];
+    p.gear[7] = -1;
+    kill(25);
+    assert.equal(p.kits[j], 5);
+    p.gear[7] = index;
+    for (let i = 0; i < 20; i++) kill(25);
+    assert.equal(p.kits[j], trialGoal);
+    assert.ok(!kitVisit(w));
+    enterTrainer(w, j);
+    assert.ok(kitVisit(w));
+    assert.ok(!kitVisit(w));
+    assert.equal(p.kits[j], veteran);
+    assert.equal(stat(p, set.stat), score + 5);
+    assert.deepEqual(parse(JSON.stringify(p)), p);
+    enterTrainer(w, (j + 1) % 4);
+    assert.ok(train(w));
+    assert.ok(!fullKit(p));
+    assert.equal(p.kits[j], veteran);
+    assert.ok(!usable(p, weapon));
+    setup(w, set.stage);
+    w.x = artisan(set, set.pieces[0]).x;
+    assert.deepEqual(localRecipes(w), []);
+  }
+});
+
+test("regional meals heal and each specialty lasts five active minutes without stacking", () => {
+  const w = create(),
+    p = w.p;
+  for (const [i, dish] of customs.entries()) {
+    p.meals[i] = 1;
+    w.hp = 1;
+    assert.ok(eat(w, i));
+    assert.equal(w.hp, 1 + Math.ceil(maxHP(p) / 4));
+    const value = () =>
+      dish.foodStat < 0 ? manaPerSecond(p) : stat(p, dish.foodStat);
+    const base = value();
+    p.specials[i] = 1;
+    assert.ok(eatSpecial(w, i));
+    assert.ok(!eatSpecial(w, i));
+    assert.equal(value(), base + dish.boost);
+    assert.deepEqual(parse(JSON.stringify(p)), p);
+    tick(w, 17999);
+    assert.equal(value(), base + dish.boost);
+    tick(w, 1);
+    assert.equal(value(), base);
+    assert.equal(p.dish, -1);
+  }
+  p.specials.fill(1);
+  assert.ok(eatSpecial(w, 0));
+  cross(w, 1);
+  assert.equal(stat(p, 3), 2);
+  assert.ok(eatSpecial(w, 1));
+  assert.equal(stat(p, 3), 0);
+  assert.equal(stat(p, 0), 4);
+});
+
+test("earlier saves retain their class and new fields validate", () => {
+  const old = profile("Ivy", 2);
+  old.level = 3;
+  for (const k of ["kits", "dish", "dishTicks", "specials"]) delete old[k];
+  const p = parse(JSON.stringify(old));
+  assert.equal(p.job, 2);
+  assert.equal(p.kits[2], -1);
+  assert.equal(p.dish, -1);
+  for (const invalid of [
+    { dish: 0 },
+    { dishTicks: 18001 },
+    { kits: [-1, 0, -1, -1] },
+    { specials: [-1] },
+  ]) {
+    assert.throws(() => parse(JSON.stringify({ ...p, ...invalid })));
+  }
+});
+
+test("banked, replacement and ordinary pieces cannot skip class commissions", () => {
+  const w = create(profile("Ivy", 2)),
+    p = w.p,
+    set = classSet(2);
+  p.level = 5;
+  p.materials.fill(20);
+  const first = set.pieces[0];
+  setup(w, set.stage);
+  w.x = artisan(set, first).x;
+  assert.ok(!craft(w, set, first));
+  enterTrainer(w, 2);
+  assert.ok(kitVisit(w));
+  setup(w, set.stage);
+  w.x = artisan(set, first).x;
+  assert.ok(craft(w, set, first));
+  const vault = [];
+  assert.ok(transfer(p, vault, 1, true));
+  const old = validateItem(vault[0]);
+  assert.ok(craft(w, set, first));
+  assert.equal(p.kits[2], 1);
+  assert.deepEqual(p.bag.at(-1), old);
+  assert.ok(!craft(w, set, first));
+  for (const recipe of set.pieces.slice(1)) {
+    w.x = artisan(set, recipe).x;
+    assert.ok(craft(w, set, recipe));
+  }
+  for (let i = 1; i < p.bag.length; i++) assert.ok(equip(p, i));
+  assert.ok(fullKit(p));
+  const item = p.bag[p.gear[5]];
+  delete item.issue;
+  assert.ok(!fullKit(p));
+  assert.equal(equippedPieces(p, set), 4);
+  assert.throws(() => validateItem({ ...old, issue: 1 }));
 });

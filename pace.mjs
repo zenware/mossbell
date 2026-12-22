@@ -47,7 +47,7 @@ function play(job, mode = "equipped", seed = 51) {
     i === 1
       ? 3
       : i === 2
-        ? 4
+        ? 5
         : i === itinerary.length - 4
           ? 7
           : i === itinerary.length - 3

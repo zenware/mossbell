@@ -23,7 +23,20 @@ Outdoor light changes over twelve minutes of active play. The cycle continues ac
 
 ## Workshops and specializations
 
-Speak to an armorer and choose **Craft equipment** to see that town’s three recipes and gathering hints. Thorn in Briarholt has a pattern to share. Two matching pieces give +2 to the regional attribute, three also give +3 Luck. Matching drops and purchased pieces count. Crafting consumes materials only when the piece fits in your bag.
+At **level 5**, choose a class in its training hall and accept the trainer’s equipment quest. Follow **Quests** to the local weaponsmith for a weapon, the armorer for headgear, chest armor and gloves, then the banker for jewelry. Choose **Craft equipment** at each stop. Each artisan gives gathering hints. Make room in your bag before crafting.
+
+| Class | Set | Town | Weapon | Jewelry | Main bonus |
+| --- | --- | --- | --- | --- | --- |
+| Knight | Lionguard | Ironward | Sword | Garnet Bracelet | Strength |
+| Ranger | Windrunner | Briarholt | Bow | Silver Chain Bracelet | Dexterity |
+| Mage | Moonthread | Tideglass | Staff | Amethyst Earrings | Intelligence |
+| Rogue | Veiled Lantern | Saffron Reach | Dagger | Sea Glass Drops | Dexterity |
+
+Finish all five commissions and wear the issued pieces together for **+4 to the main stat and +2 Vitality**. Similar shop items and drops do not count. The artisans can remake missing pieces for the original materials. Each class keeps its own progress when you retrain.
+
+From level 11, defeat 20 monsters on level 11 or higher trails while wearing the complete outfit. Return to your trainer in the outfit to upgrade the full-set bonus to **+9 to the main stat and +5 Vitality**. Removing any piece suspends the bonus.
+
+Willowbell’s Orchard Keeper recipes remain open to everyone. Two matching pieces give +2 Vitality and three also give +3 Luck. For Thorn’s separate weaving errand, any class can weave a sample at Keel’s bench.
 
 At level 12, return to your class trainer to learn either specialization. Change freely at that trainer. Your choice persists separately for each class. Check **Build** for the active weapon requirement.
 
@@ -42,7 +55,7 @@ Open **Menu → Field Guide** for all 12 creatures and three bosses, plus notes 
 
 ## The old shore
 
-Inspect the crossed-oar posts along the trails. Look in **Bag** and **Supplies** for details on gear and creature materials. Talk to Mayor Alder in Willowbell about the ferry bell, then follow the leads to craftspeople along the shore. The journal records the next town, ingredient and hunting ground. The story is separate from local hunts. At level 3 any mayor can write a letter to a trainer. A letter gives you a clue and a one-time delivery reward. It is optional for training.
+Inspect the crossed-oar posts along the trails. Look in **Bag** and **Supplies** for details on gear and creature materials. Talk to Mayor Alder in Willowbell about the ferry bell, then follow the leads to craftspeople along the shore. The journal records the next town, ingredient and hunting ground. The story is separate from local hunts. At level 5 any mayor can write a letter to a trainer. A letter gives you a clue and a one-time delivery reward. It is optional for training.
 
 **Bag** shows your current outfit. **Bag → Supplies** holds meals, potions, arrows and creature materials outside the 40 gear slots. Slime drops match the local lime, azure or rose varieties. A Ranger starts with 120 arrows. Bow and crossbow attacks cost one, Volley costs three and Arrow Rain costs five. Fletch 30 arrows from one material, buy 60 for 5 GP at any weapon shop, or ask for 10 free arrows when empty. The field guide lists all creature drops.
 
@@ -60,9 +73,19 @@ The Belltower stays off the atlas. Its west gate returns to your original summit
 
 The Drowned Ferryman guards the basement. Jump the rising water and move clear of the marked lanes. At half health he marks three lanes and strikes sooner. Meals and potions share a five-second cooldown here. His Obol and gold drop on the floor. Leave and return for a rematch. This fight is separate from Two Crowns.
 
-Training opens at level 3. Four towns along the roads have trainers. Explore buildings and talk to the people inside. You can decline training or switch classes for free later. Switching refunds skill ranks and removes incompatible weapons from active use. You keep the items.
+Training opens at level 5. Existing characters below level 5 keep their class. Four towns along the roads have trainers. Explore buildings and talk to the people inside. You can decline training or switch classes for free later. Switching refunds skill ranks and removes incompatible weapons from active use. You keep the items.
 
 Travel preserves your health. Five seconds after dealing or taking damage, you start recovering 2.5% of maximum health every half second, rounded up. Health potions restore 40% immediately and grant +30% monster XP for the next 50 kills. Drinking again refreshes the count. XP+ shows the kills remaining. New characters start with three, and potion sellers stock more for 8 GP. Regional food stalls sell meals for 4 GP that restore 25% HP. A road cart charges 500 GP per trip between towns you’ve already visited. Walking is free.
+
+Each cook also sells a 12 GP specialty. Eat it from **Bag → Supplies** for five minutes of active play. You can eat at full health. A new specialty replaces the previous effect. Standard meals leave it active. The remaining time carries across maps and saves.
+
+| Town | Standard meal | Specialty | Effect |
+| --- | --- | --- | --- |
+| Willowbell | Honey bun | Five-leaf tart | +2 Luck |
+| Ironward | Forge pie | Bellows stew | +4 Strength |
+| Briarholt | Acorn cake | Canopy skewers | +4 Dexterity |
+| Tideglass | Reed dumpling | Lantern broth | +2 mana per second |
+| Saffron Reach | Date flatbread | Saltwind dates | +4 Agility |
 
 All five potion shops sell mana potions for 6 GP. Each restores up to 50 of your 100 mana. Traveling preserves mana, and saves retain whole mana points. Check **Build** for your regeneration rate.
 

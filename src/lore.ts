@@ -26,6 +26,10 @@ export function harvest(kind: number, stage: number) {
 export const customs = [
   {
     meal: "Honey bun",
+    special: "Five-leaf tart",
+    foodStat: 3,
+    boost: 2,
+    effect: "+2 Luck",
     mayor: "Alder",
     food: "Crumb",
     armor: "Flax",
@@ -36,6 +40,10 @@ export const customs = [
   },
   {
     meal: "Forge pie",
+    special: "Bellows stew",
+    foodStat: 0,
+    boost: 4,
+    effect: "+4 Strength",
     mayor: "Hilda",
     food: "Rye",
     armor: "Rivet",
@@ -46,6 +54,10 @@ export const customs = [
   },
   {
     meal: "Acorn cake",
+    special: "Canopy skewers",
+    foodStat: 4,
+    boost: 4,
+    effect: "+4 Dexterity",
     mayor: "Hazel",
     food: "Nutmeg",
     armor: "Thorn",
@@ -56,6 +68,10 @@ export const customs = [
   },
   {
     meal: "Reed dumpling",
+    special: "Lantern broth",
+    foodStat: -1,
+    boost: 2,
+    effect: "+2 mana/s",
     mayor: "Delta",
     food: "Nori",
     armor: "Keel",
@@ -66,6 +82,10 @@ export const customs = [
   },
   {
     meal: "Date flatbread",
+    special: "Saltwind dates",
+    foodStat: 2,
+    boost: 4,
+    effect: "+4 Agility",
     mayor: "Zahra",
     food: "Fig",
     armor: "Ochre",

@@ -52,6 +52,9 @@ import {
   xp,
   itemName,
   trainingLevel,
+  fullKit,
+  kitSize,
+  trialGoal,
   specialty,
   usable,
 } from "./profile.ts";
@@ -683,6 +686,16 @@ export function deliver(w: World) {
   if (j === 1) p.arrows += 60;
   return true;
 }
+export function eatSpecial(w: World, i: number) {
+  const p = w.p;
+  if (!w.hp || !p.specials[i] || w.healingDelay) return false;
+  p.specials[i]--;
+  p.dish = i;
+  p.dishTicks = 5 * 60 * 60;
+  w.hp = Math.min(w.hp, maxHP(p));
+  if (w.stage === basement) w.healingDelay = 300;
+  return true;
+}
 export function eat(w: World, i: number) {
   if (w.healingDelay || !w.p.meals[i] || !w.hp || w.hp >= maxHP(w.p))
     return false;
@@ -852,6 +865,16 @@ function hit(
   if (m.hp) return;
   m.respawn = m.boss ? 1800 : 390;
   p.kills++;
+  if (
+    w.level >= 11 &&
+    p.level >= 11 &&
+    p.kits[p.job] >= kitSize &&
+    p.kits[p.job] < trialGoal &&
+    fullKit(p)
+  ) {
+    if (++p.kits[p.job] === trialGoal)
+      fx("bell", w.x, w.y + 35, "Return to " + schools[p.job].teacher);
+  }
   towns.forEach((t, i) => {
     if (
       t.trail === w.stage &&
@@ -1470,6 +1493,10 @@ export function step(w: World, i: Input, fx: FX = () => {}) {
   w.day++;
   if (w.shake) w.shake--;
   if (w.healingDelay) w.healingDelay--;
+  if (p.dishTicks && !--p.dishTicks) {
+    p.dish = -1;
+    w.hp = Math.min(w.hp, maxHP(p));
+  }
   if (w.landing) w.landing--;
   if (w.chainTime && !--w.chainTime) w.chain = 0;
   if (p.rest > 0) p.rest--;

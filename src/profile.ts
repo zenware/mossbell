@@ -17,6 +17,7 @@ import {
   marked,
   summits,
   basement,
+  schoolStart,
 } from "./regions.ts";
 export const jobs = ["Knight", "Ranger", "Mage", "Rogue", "Traveler"];
 export const traveler = 4;
@@ -142,7 +143,7 @@ export function bonus(it: Item) {
   return 1 + it.tier + Math.floor(it.power / 4);
 }
 export function wearer(it: Item) {
-  return it.design ? pattern(it.design)[4] : it.weapon;
+  return it.issue ?? (it.design ? pattern(it.design)[4] : it.weapon);
 }
 export function wearableBonus(it: Item) {
   if (!it.design) return 0;
@@ -174,7 +175,7 @@ export function armor(p: Profile) {
   return total;
 }
 export type Recipe = readonly [
-  design: Design,
+  design: Design | Arm,
   first: number,
   count: number,
   second: number,
@@ -202,9 +203,11 @@ export const collections: Collection[] = [
     stage: 9,
     stat: 0,
     pieces: [
-      ["helm", 4, 3, 6, 2],
-      ["brigandine", 10, 4, 4, 3],
-      ["fists", 6, 3, 10, 2],
+      ["sword", 4, 2, 6, 1],
+      ["helm", 4, 1, 8, 1],
+      ["brigandine", 6, 2, 4, 1],
+      ["fists", 6, 1, 4, 1],
+      ["garnet", 8, 1, 6, 1],
     ],
   },
   {
@@ -212,9 +215,11 @@ export const collections: Collection[] = [
     stage: 10,
     stat: 4,
     pieces: [
-      ["feather", 1, 3, 5, 2],
-      ["greencoat", 14, 4, 5, 3],
-      ["fingers", 9, 3, 14, 2],
+      ["bow", 1, 2, 5, 1],
+      ["feather", 1, 1, 0, 1],
+      ["greencoat", 14, 2, 5, 1],
+      ["fingers", 5, 1, 1, 1],
+      ["chain", 14, 1, 1, 1],
     ],
   },
   {
@@ -222,33 +227,64 @@ export const collections: Collection[] = [
     stage: 11,
     stat: 5,
     pieces: [
-      ["point", 11, 2, 7, 3],
-      ["moonthread", 5, 6, 7, 4],
-      ["cuffs", 11, 3, 5, 2],
+      ["staff", 7, 2, 11, 1],
+      ["point", 11, 1, 7, 1],
+      ["moonthread", 5, 2, 7, 1],
+      ["cuffs", 11, 1, 5, 1],
+      ["amethyst", 7, 1, 5, 1],
     ],
   },
   {
     name: "Veiled Lantern",
     stage: 12,
-    stat: 2,
+    stat: 4,
     pieces: [
-      ["hood", 6, 4, 7, 2],
-      ["twilight", 8, 3, 6, 5],
-      ["wraps", 8, 2, 4, 3],
+      ["dagger", 6, 2, 8, 1],
+      ["hood", 6, 1, 7, 1],
+      ["twilight", 8, 2, 6, 1],
+      ["wraps", 8, 1, 7, 1],
+      ["drops", 7, 1, 6, 1],
     ],
   },
 ];
+// Each class advances independently. After five crafts, earn twenty
+// victories in the complete outfit and return to the trainer for its upgrade.
+export const kitSize = 5,
+  trialGoal = kitSize + 20,
+  veteran = trialGoal + 1;
+export function classSet(job: number) {
+  return collections.find((set) => set.stage === schoolStart + job);
+}
 export function equippedPieces(p: Profile, set: Collection) {
   let count = 0;
-  for (const [design] of set.pieces)
-    if (p.bag[p.gear[pattern(design)[0]]]?.design === design) count++;
+  for (const [key] of set.pieces) {
+    const it = p.bag[p.gear[key in arms ? 0 : pattern(key as Design)[0]]];
+    if (
+      it &&
+      (it.form === key || it.design === key) &&
+      (!set.stage || it.issue === set.stage - schoolStart)
+    )
+      count++;
+  }
   return count;
+}
+export function fullKit(p: Profile) {
+  const set = classSet(p.job);
+  return (
+    !!set && p.kits[p.job] >= kitSize && equippedPieces(p, set) === kitSize
+  );
 }
 export function stat(p: Profile, i: number) {
   let n = p.stats[i];
-  for (const set of collections) {
-    if (i === set.stat && equippedPieces(p, set) >= 2) n += 2;
-    if (i === 3 && equippedPieces(p, set) === 3) n += 3;
+  const dish = customs[p.dish];
+  if (dish?.foodStat === i) n += dish.boost;
+  const orchard = collections[0];
+  if (i === orchard.stat && equippedPieces(p, orchard) >= 2) n += 2;
+  if (i === 3 && equippedPieces(p, orchard) === 3) n += 3;
+  const set = classSet(p.job);
+  if (set && (i === set.stat || i === 1) && fullKit(p)) {
+    const advanced = p.kits[p.job] === veteran;
+    n += i === 1 ? (advanced ? 5 : 2) : advanced ? 9 : 4;
   }
   for (const index of p.gear) {
     if (index < 0) continue;
@@ -280,8 +316,9 @@ export type Item = {
   form?: Arm;
   design?: Design;
   minLevel?: number;
+  issue?: number;
 };
-export const trainingLevel = 3;
+export const trainingLevel = 5;
 export function requirement(it: Item) {
   return (
     (wearer(it) === undefined ? "All classes" : jobs[wearer(it)!]) +
@@ -336,7 +373,7 @@ export function stock(p: Profile, specialty?: number): Item[] {
         ...plain,
         slot,
         design,
-        minLevel: restricted ? Math.max(3, level) : plain.minLevel,
+        minLevel: restricted ? Math.max(trainingLevel, level) : plain.minLevel,
       };
     }),
     ...(specialty === undefined
@@ -393,6 +430,15 @@ export function itemName(it: Item) {
             (it.weapon === undefined && !type)
           ? wood
           : metals[type];
+  if (it.issue !== undefined) {
+    const school = classSet(it.issue)!.name;
+    const piece = it.design
+      ? pattern(it.design)[1]
+      : key[0].toUpperCase() + key.slice(1);
+    return piece.startsWith(school)
+      ? piece + " · Issued"
+      : school + " · " + piece;
+  }
   if (it.design) return pattern(it.design)[1];
   if (it.slot === 0 && it.power === 18 && key === "shortsword")
     return "Sword of Two Crowns";
@@ -454,6 +500,10 @@ export function profile(name = "Pip", job = traveler) {
     masteries: [-1, -1, -1, -1],
     materials: materials.map(() => 0),
     meals: customs.map(() => 0),
+    specials: customs.map(() => 0),
+    dish: -1,
+    dishTicks: 0,
+    kits: [-1, -1, -1, -1],
     relay: 0,
     weaving: 0,
     parcels: errands.map(() => 0),
@@ -604,7 +654,11 @@ export function manaPerSecond(p: Profile) {
     p.job === 2
       ? Math.min(8, 4 + 0.1 * intelligence)
       : 19.2 + 0.48 * intelligence;
-  return rate + (p.bag[p.gear[4]]?.form === "tome" ? 3 : 0);
+  return (
+    rate +
+    (customs[p.dish]?.foodStat === -1 ? customs[p.dish].boost : 0) +
+    (p.bag[p.gear[4]]?.form === "tome" ? 3 : 0)
+  );
 }
 export function statHints(p: Profile) {
   const [str, dex, int] = weights[p.job];
@@ -687,11 +741,23 @@ export function validateItem(it: Item): Item {
     range(weapon, 0, 3);
   }
   if (minLevel !== undefined) range(minLevel, 1, 20);
+  if (it.issue !== undefined) {
+    range(it.issue, 0, 3);
+    if (
+      !classSet(it.issue)!.pieces.some(([k]) => k === (it.design ?? it.form)) ||
+      minLevel !== trainingLevel ||
+      tier !== 2 ||
+      power !== 9 ||
+      perk !== -1
+    )
+      throw Error("Invalid class equipment");
+  }
   return {
     slot,
     tier,
     power,
     perk,
+    ...(it.issue === undefined ? {} : { issue: it.issue }),
     ...(weapon !== undefined ? { weapon } : {}),
     ...(it.form ? { form: it.form } : {}),
     ...(it.design ? { design: it.design } : {}),
@@ -761,7 +827,7 @@ export function parse(raw: string): Profile {
       p[key] = a[key];
     }
 
-  for (const key of ["materials", "meals"] as const) {
+  for (const key of ["materials", "meals", "specials"] as const) {
     if (a[key] === undefined) continue;
     check(Array.isArray(a[key]) && a[key].length <= p[key].length);
     a[key].forEach((v: number, i: number) => {
@@ -784,6 +850,21 @@ export function parse(raw: string): Profile {
     if (a[key] === undefined) continue;
     int(a[key], max, key === "referral" ? -1 : 0);
     p[key] = a[key];
+  }
+  if (a.dish !== undefined || a.dishTicks !== undefined) {
+    int(a.dish, customs.length - 1, -1);
+    int(a.dishTicks, 18000);
+    check((a.dish === -1) === (a.dishTicks === 0));
+    p.dish = a.dish;
+    p.dishTicks = a.dishTicks;
+  }
+  if (a.kits !== undefined) {
+    check(Array.isArray(a.kits) && a.kits.length === 4);
+    p.kits = a.kits.map((n: number) => {
+      int(n, veteran, -1);
+      check(n < 0 || p.level >= (n > kitSize ? 11 : trainingLevel));
+      return n;
+    });
   }
   if (a.parcels !== undefined) {
     check(Array.isArray(a.parcels) && a.parcels.length <= errands.length);

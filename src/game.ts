@@ -1,5 +1,8 @@
 import {
   weaving,
+  artisan,
+  kitVisit,
+  localRecipes,
   advanceWeaving,
   craft,
   craftBlock,
@@ -38,6 +41,7 @@ import {
   refer,
   deliver,
   eat,
+  eatSpecial,
   fletch,
   schools,
   areas,
@@ -113,6 +117,11 @@ import {
   requirement,
   statHints,
   trainingLevel,
+  classSet,
+  fullKit,
+  trialGoal,
+  kitSize,
+  veteran,
   stock,
   validateItem,
 } from "./profile.ts";
@@ -498,7 +507,7 @@ function creation() {
     swatches(colors, "fur") +
     "<small>Scarf</small>" +
     swatches(scarves, "scarf") +
-    "<p>Start as a Traveler. Reach level 3 and explore the roads to learn a class.</p>" +
+    "<p>Start as a Traveler. Reach level 5 and explore the roads to learn a class.</p>" +
     row(
       button(
         "Begin adventure",
@@ -795,7 +804,7 @@ function trainer() {
     (p.level < trainingLevel
       ? "<p>Come back at level " + trainingLevel + " to train.</p>"
       : same
-        ? masteryPanel(true)
+        ? commission(true) + masteryPanel(true)
         : p.job === traveler
           ? ""
           : "<p>Changing class refunds your skill points. Incompatible items return to your bag.</p>") +
@@ -818,10 +827,7 @@ function trainer() {
               () => {
                 if (train(w)) {
                   resetFX();
-                  close();
-                  draw(w);
-                  fx("portal", w.x, w.y + 35);
-                  toast("Training complete · " + jobs[j]);
+                  show("Train");
                 }
               },
               "primary",
@@ -941,92 +947,176 @@ function build() {
       : list(true))
   );
 }
+function commission(atTrainer = false) {
+  const j = p.job,
+    set = classSet(j);
+  if (!set || p.level < trainingLevel) return "";
+  const school = schools[j],
+    progress = p.kits[j],
+    teacher = school.teacher + " · " + school.hall + " in " + school.town;
+  const title = "<h3>" + set.name + " · " + jobs[j] + "</h3>";
+  const visit = (text: string) =>
+    button(
+      text,
+      () => {
+        kitVisit(w);
+        show("Train");
+      },
+      "green",
+    );
+  if (progress < 0)
+    return (
+      title +
+      (atTrainer
+        ? "<p>“" +
+          [
+            "Every guard carries a piece of the gate. Ask Anvil to forge your sword from the hinge pins.",
+            "Ash cuts a bow to the reach of your arm. Bring a strand of silk to measure it.",
+            "The marsh shines through the grain of Mist’s staves. Pick one that lights up when you touch it.",
+            "Gilt can fit a dagger to the fold of your sleeve. He’ll need a mold that holds its shape.",
+          ][j] +
+          "”</p><p>Make five pieces with the local weaponsmith, armorer and banker. Wear all five to earn the set bonus.</p>" +
+          visit("Accept equipment quest")
+        : "<p>Ask " + teacher + " about your class equipment.</p>")
+    );
+  const summary = "<small>" + setText(p, set) + "</small>";
+  if (progress < kitSize) {
+    const recipe = set.pieces[progress],
+      npc = artisan(set, recipe);
+    return (
+      title +
+      summary +
+      "<p>" +
+      progress +
+      "/5 made · Next, visit " +
+      npc.name +
+      " (" +
+      npc.role +
+      ") in " +
+      school.town +
+      " for " +
+      itemName(result(recipe)) +
+      ".</p>"
+    );
+  }
+  if (progress === veteran)
+    return (
+      title +
+      summary +
+      "<p>Veteran training complete. Wear all five pieces to keep the bonus.</p>"
+    );
+  const ready = progress === trialGoal;
+  return (
+    title +
+    summary +
+    "<p>Equipment complete. Equip all five pieces in Bag. Starting at Lv 11, defeat 20 monsters on Lv 11+ trails in this outfit. Return to " +
+    teacher +
+    " wearing the set for +9 " +
+    stats[set.stat] +
+    " and +5 Vitality in place of the starter bonus.</p><strong>" +
+    (progress - kitSize) +
+    "/20</strong>" +
+    (ready && atTrainer && fullKit(p) ? visit("Claim veteran bonus") : "")
+  );
+}
 let made = "";
 function openWorkshop() {
   made = "";
   show("Workshop");
 }
 function workshop() {
-  if (contact(w)?.role !== "Armor") return "";
-  const sets = collections.filter((set) => set.stage === w.stage);
+  const recipes = localRecipes(w);
+  const set = collections.find((s) => s.stage === w.stage),
+    npc = contact(w);
+  if (!set || !npc) return "";
+  const line =
+    npc.role === "Bank"
+      ? "“We used to press these marks into ferry coins. Hold still while I fit yours.”"
+      : npc.role === "Weapons"
+        ? "“I’ll mark the grip. Show it to the armorer so the gloves fit.”"
+        : "“Bring the materials here and I’ll cut the pieces to fit you.”";
   return (
-    "<h2>Armorer’s workshop</h2><p>" +
-    (made ||
-      "Bring me the materials below. Matching drops and shop pieces also count.") +
+    "<h2>" +
+    npc.name +
+    " · Workshop</h2><p>" +
+    (made || line) +
     "</p>" +
-    sets
-      .map((set) => {
-        return (
-          "<h3>" +
-          areas[set.stage] +
-          " · " +
-          townsArmorer(set.stage) +
-          "</h3><p>" +
-          setText(p, set) +
-          "</p>" +
-          set.pieces
-            .map((recipe) => {
-              const it = result(recipe),
-                [, a, n, b, q] = recipe;
-              const blocked = craftBlock(w, set, recipe);
-              function ingredients(id: number, count: number) {
-                const source = packs.findIndex(
-                  (pack, index) =>
-                    known(index) && pack.some((k) => harvest(k, index) === id),
-                );
-                const hint =
-                  source < 0 ? beasts[id >= 14 ? 0 : id] : areas[source];
-                return (
-                  materials[id] +
-                  " " +
-                  p.materials[id] +
-                  "/" +
-                  count +
-                  (p.materials[id] < count ? " · " + hint : " ✓")
-                );
-              }
-              return tile(
-                gearIcon(it) +
-                  "<span>" +
-                  itemName(it) +
-                  (p.bag[p.gear[it.slot]]?.design === it.design ? " ✓" : "") +
-                  "<small>" +
-                  effect(it) +
-                  " · " +
-                  requirement(it) +
-                  "<br>" +
-                  ingredients(a, n) +
-                  "<br>" +
-                  ingredients(b, q) +
-                  "</small></span>" +
-                  button(
-                    blocked || "Craft",
-                    () => {
-                      if (craft(w, set, recipe)) {
-                        made =
-                          itemName(it) +
-                          " added to Bag" +
-                          (it.design === "cuffs" && p.weaving === 4
-                            ? ". Take the impression to Thorn in Briarholt."
-                            : "");
-                        if (sound) chime("bell");
-                        show("Workshop");
-                        main.scrollTop = 0;
-                      }
-                    },
-                    "green",
-                    !!blocked,
-                  ),
-              );
-            })
-            .join("")
+    (set.stage
+      ? commission()
+      : "<h3>" + set.name + "</h3><p>" + setText(p, set) + "</p>") +
+    recipes
+      .map((recipe) => {
+        const it = result(recipe),
+          [, a, n, b, q] = recipe;
+        const blocked = craftBlock(w, set, recipe);
+        function ingredients(id: number, count: number) {
+          const carries = (stage: number) =>
+            packs[stage].some((k) => harvest(k, stage) === id);
+          const nearby = gates[w.stage].find((g) => carries(g.to));
+          const source =
+            nearby?.to ??
+            packs.findIndex((_, index) => known(index) && carries(index));
+          const hint =
+            beasts[id >= 14 ? 0 : id] +
+            (source < 0 ? "" : " · " + areas[source]);
+          return (
+            materials[id] +
+            " " +
+            p.materials[id] +
+            "/" +
+            count +
+            (p.materials[id] < count ? " · " + hint : " ✓")
+          );
+        }
+        return tile(
+          gearIcon(it) +
+            "<span>" +
+            itemName(it) +
+            (set.stage && set.pieces.indexOf(recipe) < p.kits[p.job]
+              ? " · Replacement"
+              : "") +
+            "<small>" +
+            effect(it) +
+            " · " +
+            requirement(it) +
+            "<br>" +
+            ingredients(a, n) +
+            "<br>" +
+            ingredients(b, q) +
+            "</small></span>" +
+            button(
+              blocked || "Craft",
+              () => {
+                if (craft(w, set, recipe)) {
+                  made =
+                    itemName(it) +
+                    " added to Bag" +
+                    (it.design === "cuffs" && p.weaving === 4
+                      ? ". Take the impression to Thorn in Briarholt."
+                      : "");
+                  if (sound) chime("bell");
+                  show("Workshop");
+                  main.scrollTop = 0;
+                }
+              },
+              "green",
+              !!blocked,
+            ),
         );
       })
       .join("")
   );
 }
-function townsArmorer(stage: number) {
-  return customs[towns.findIndex((t) => t.stage === stage)].armor;
+function dishStatus() {
+  if (!p.dishTicks) return "";
+  const left = Math.ceil(p.dishTicks / 60);
+  return (
+    customs[p.dish].effect +
+    " · " +
+    Math.floor(left / 60) +
+    ":" +
+    String(left % 60).padStart(2, "0")
+  );
 }
 function supplies() {
   const stacks = p.materials
@@ -1092,6 +1182,32 @@ function supplies() {
               : "",
           )
           .join(""),
+    ) +
+    (p.dishTicks
+      ? "<p>Active · " + customs[p.dish].special + " · " + dishStatus() + "</p>"
+      : "") +
+    grid(
+      p.specials
+        .map((n, i) =>
+          n
+            ? button(
+                customs[i].special +
+                  " ×" +
+                  n +
+                  " · " +
+                  customs[i].effect +
+                  " · 5 min" +
+                  (p.dishTicks ? " · Replaces current meal effect" : ""),
+                () => {
+                  eatSpecial(w, i);
+                  show("Bag");
+                },
+                "green",
+                !!w.healingDelay,
+              )
+            : "",
+        )
+        .join(""),
     ) +
     "<p>Fletching uses one material per bundle. Keep some for town requests. Weapon shops also sell arrows.</p>" +
     stacks
@@ -1325,7 +1441,13 @@ function shop() {
       "</p><p>Eat from Bag → Supplies for 25% HP · Carrying " +
       p.meals[i] +
       "</p>" +
-      buy(customs[i].meal, 4, () => p.meals[i]++, p.meals[i] >= 1e12)
+      buy(customs[i].meal, 4, () => p.meals[i]++, p.meals[i] >= 1e12) +
+      "<p>House specialty · " +
+      customs[i].effect +
+      " for 5 minutes · Carrying " +
+      p.specials[i] +
+      ". Only one specialty can be active.</p>" +
+      buy(customs[i].special, 12, () => p.specials[i]++, p.specials[i] >= 1e12)
     );
   const weapons = npc.role === "Weapons";
   const goods = stock(p, school(w) ? w.stage - schoolStart : undefined).filter(
@@ -1333,7 +1455,15 @@ function shop() {
   );
   return (
     title +
-    (weapons ? "" : grid(button("Craft equipment", openWorkshop, "green"))) +
+    (!weapons && i > 0 && (p.job !== i - 1 || p.kits[i - 1] < 0)
+      ? "<p>For " +
+        jobs[i - 1] +
+        " equipment, speak to " +
+        schools[i - 1].teacher +
+        " at " +
+        schools[i - 1].hall +
+        " from Lv 5.</p>"
+      : "") +
     "<p>Equip purchases in Bag. Monsters carry rarer pieces.</p>" +
     (weapons
       ? grid(
@@ -1418,7 +1548,7 @@ function seam(speaker?: string) {
     "",
     "Bring 2 Spider Silk from Whisper Woods · " + p.materials[5] + "/2",
     "Take the edging to Keel",
-    "Craft Spellbinder Cuffs at Keel’s bench",
+    "Weave a sample with Keel · 1 Shaman Leaf and 1 Spider Silk",
     "Return the impression for 90 GP and 3 Spider Silk",
   ][p.weaving];
   return (
@@ -1433,12 +1563,12 @@ function seam(speaker?: string) {
       ? button(
           step.action,
           () => {
-            if (p.weaving === 3) return openWorkshop();
             advanceWeaving(w);
             show(p.weaving === 1 || p.weaving === 3 ? "Armor" : "Quests");
           },
           "green",
-          p.weaving === 1 && p.materials[5] < 2,
+          (p.weaving === 1 && p.materials[5] < 2) ||
+            (p.weaving === 3 && (!p.materials[5] || !p.materials[11])),
         )
       : "")
   );
@@ -1450,7 +1580,12 @@ function requests() {
   const ferry =
     stop && towns[stop.town].stage === w.stage && stop.role === npc.role;
   const tasks =
-    deliveries(npc.name) + seam(npc.name) + (ferry ? story(true) : "");
+    (localRecipes(w).length
+      ? button("Craft equipment", openWorkshop, "green")
+      : "") +
+    deliveries(npc.name) +
+    seam(npc.name) +
+    (ferry ? story(true) : "");
   return tasks ? "<h2>" + npc.name + " · Requests</h2>" + tasks : "";
 }
 function story(atCounter = false) {
@@ -1571,6 +1706,7 @@ function journal() {
     (local
       ? "<h2>" + contact(w)?.name + " · " + contact(w)?.title + "</h2>"
       : "<h2>Requests</h2>" +
+        commission() +
         deliveries() +
         seam() +
         story() +
@@ -1787,7 +1923,7 @@ function menu() {
       ? "<p>On iPhone, back up first. In Safari choose Share → Add to Home Screen → Open as Web App. Launch online and use Import save on the empty title screen. The app and browser save separately.</p>"
       : "") +
     "<p>Look for ! above townspeople. Inspect crossed oars on the roads and read the notes on items in your Bag.</p>" +
-    "<p>Chain three basic attacks within a second of each other for a stronger finisher. A gold attack button means the finisher is ready. Taking damage interrupts the chain. Look for crowned elites, smash crates on high ledges and visit armorers to craft sets. On tall trails, approach a class marker on the ground and interact for a shortcut.</p>" +
+    "<p>Chain three basic attacks within a second of each other for a stronger finisher. A gold attack button means the finisher is ready. Taking damage interrupts the chain. Look for crowned elites, smash crates on high ledges and ask your trainer about class gear at Lv 5. On tall trails, approach a class marker on the ground and interact for a shortcut.</p>" +
     "<p>Defeat another monster within 5 seconds at 75% HP or higher for ★ up to +25% XP based on attack from stats and gear. Tap ✚ or press H for health, ◆ or F for mana. Set thresholds in Menu → Auto potions. Healing starts five seconds after the last hit. Hold attack to swing or shoot. Hold jump for height. Double jump at Lv 5 (Lv 3 with Cloud boots), triple jump at Lv 20. Hold ↑ or ↓ on ropes and ladders. Press ↓ and jump to drop through a platform.</p><small>A/D move · W/S climb · Space jump · X attack · Shift evade · Q/E skills · Enter interact · Z pick up · M map · B bag · P pause</small>" +
     grid(
       button("Delete character", () => show("Delete")) +
@@ -2185,6 +2321,8 @@ function hud() {
     w.chain,
     p.potions,
     p.manaPotions,
+    p.dish,
+    Math.ceil(p.dishTicks / 60),
     Math.ceil(w.healingDelay / 60),
     p.boostedKills,
     p.arrows,
@@ -2256,6 +2394,8 @@ function hud() {
           : "");
     if (p.boostedKills && p.level < 20)
       el("location").textContent += " · XP+ " + p.boostedKills;
+    el("meal").textContent = dishStatus();
+    el("meal").hidden = !p.dishTicks;
     el("context").hidden = !context();
     const g = atGate(w);
     el("context").textContent =

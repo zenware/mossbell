@@ -194,6 +194,20 @@
       top: max(13px, env(safe-area-inset-top));
       font-size: 13px;
     }
+    #meal {
+      position: absolute;
+      left: max(10px, env(safe-area-inset-left));
+      top: calc(80px + env(safe-area-inset-top));
+      background: #211d39ef;
+      color: #abf9c4;
+      border-radius: 10px;
+      padding: 3px 7px;
+      font-size: 11px;
+      pointer-events: none;
+    }
+    @media (max-width: 700px) and (min-height: 471px) {
+      #meal { top: calc(115px + env(safe-area-inset-top)); }
+    }
     #toast {
       top: 28%;
       color: var(--gold);
@@ -765,6 +779,7 @@
       </section>
     </header>
     <div id="location"></div>
+    <div id="meal" hidden></div>
     <div id="toast"></div>
     <div id="perf" hidden></div>
     <button id="context" hidden></button>
