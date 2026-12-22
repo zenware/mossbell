@@ -1,3 +1,4 @@
+import { creature, clearPoses } from "./creatures.ts";
 import { vista } from "./scenery.ts";
 import { pattern } from "./wardrobe.ts";
 import { openGates, edges, marked, themes } from "./regions.ts";
@@ -293,8 +294,18 @@ function scenery(w: World) {
 }
 export function resize() {
   const scale = Math.max(1, Math.min(innerWidth / 238, innerHeight / 278));
-  W = canvas.width = Math.round(innerWidth / scale);
-  H = canvas.height = Math.round(innerHeight / scale);
+  // Retain logical physics units. Bound fill cost on high-DPI displays.
+  W = Math.round(innerWidth / scale);
+  H = Math.round(innerHeight / scale);
+  const density = Math.min(
+    3,
+    scale * (window.devicePixelRatio || 1),
+    Math.sqrt(2300000 / (W * H)),
+  );
+  canvas.width = Math.round(W * density);
+  canvas.height = Math.round(H * density);
+  c.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0);
+  c.imageSmoothingEnabled = true;
   G = Math.floor(H * 0.68);
   stage = -1;
 }
@@ -663,6 +674,7 @@ function drawClimbs(w: World) {
   }
 }
 export function draw(w: World) {
+  if (stage !== w.stage) clearPoses();
   if (school(w)) {
     drawTown(w);
     return;
@@ -803,97 +815,66 @@ export function draw(w: World) {
       star(x + 9, y - 8, 2);
     }
   for (const m of w.mobs)
-    if (m.hp > 0) {
+    if (m.hp > 0 && m.x > cam - 72 && m.x < cam + W + 72) {
       if (m.kind === 5 || m.kind === 9) telegraph(m);
+      if (G - m.y + dy < -40 || G - m.y + dy > H + 108) continue;
       c.save();
-      c.translate(Math.round(m.x), G - Math.round(m.y));
+      c.translate(m.x, G - m.y);
       if (m.y < 0) {
-        c.translate(0, m.y);
-        const shake = Math.sin(m.t * 0.5) * 2;
-        oval(0, -3, 10, 4, "#804235");
-        oval(shake, -6, 6, 3, "#79bf40");
-        if (m.phase < 20 || m.phase > 60) {
+        // Clip the radish as it burrows, leaving leaves and moving soil visible.
+        c.beginPath();
+        c.rect(-32, -60, 64, 60 + m.y);
+        c.clip();
+      } else if (m.y === m.floor) {
+        c.fillStyle = "#2d152b55";
+        c.beginPath();
+        c.ellipse(0, -1, m.boss ? 26 : 13, 3, 0, 0, Math.PI * 2);
+        c.fill();
+      }
+      if (m.kind === 7 || m.kind === 13) {
+        const glow = c.createRadialGradient(
+          0,
+          -18,
+          1,
+          0,
+          -18,
+          m.boss ? 47 : 25,
+        );
+        glow.addColorStop(0, "#b7ffffcc");
+        glow.addColorStop(1, "#76eaff00");
+        c.fillStyle = glow;
+        c.fillRect(-48, -68, 96, 96);
+      }
+      const height = creature(c, m, w.x);
+      c.restore();
+      if (m.y < 0) {
+        for (let j = -2; j <= 2; j++)
           oval(
-            0,
-            -2 - Math.max(0, 17 + m.y) / 2,
-            11,
-            Math.max(1, Math.round((20 + m.y) / 2)),
-            "#4b9a48",
+            m.x + j * 5,
+            G - 2 - Math.abs(Math.sin(m.t * 0.25 + j)) * 3,
+            4,
+            3,
+            "#905438",
           );
-        }
-        c.restore();
         continue;
       }
-      if (m.boss) c.scale(2, 2);
-      const tint = [
-        "#278bce",
-        "#ed4c38",
-        "#af8546",
-        "#895cc8",
-        "#a35a51",
-        "#38334c",
-        "#388f6d",
-        "#ab75ce",
-        "#c2772b",
-        "#4baf61",
-        "#778099",
-        "#c43d84",
-        "#cf4f89",
-        "#8259d4",
-      ][m.kind];
-      if ([3, 7, 13].includes(m.kind))
-        for (const a of [-1, 1])
-          oval(a * 15, -13 + Math.round(5 * Math.sin(w.t * 0.2)), 8, 4, tint);
-
-      const h = 10 + Math.round(Math.sin(w.t / 10 + m.home));
-      oval(0, -h, 14, h, ink);
-      oval(0, -h, 12, h - 1, m.flash ? "white" : tint);
-      oval(0, -h - 3, 11, h - 5, "#ffffff42");
-      box(-9, -h - 5, 4, 2, cream);
-      for (const j of [-6, 4]) box(j, -h, 2, 5, ink);
-      box(-2, -h + 4, 3, 1, ink);
-      if (m.kind === 1) {
-        oval(0, -19, 16, 6, tint);
-        box(2, -24, 4, 4, cream);
-      }
-      if (m.kind === 2) oval(8, -11, 9, 9, "#864657");
-      if (m.kind === 4 || m.kind === 6)
-        for (const a of [-11, 8]) box(a, -22, 4, 10, cream);
-      if (m.kind === 5)
-        for (const d of [-1, 1])
-          for (let i = 0; i < 4; i++) {
-            const bend = Math.sin(m.t * 0.21 + i * 1.8) * (m.phase > 0 ? 5 : 2);
-            for (let n = 0; n < 10; n++) {
-              box(d * (10 + n), -10 + ((bend - 8 + i * 3) * n) / 10, 2, 2, ink);
-              box(d * (20 + n * 0.35), bend - 18 + i * 3 + n, 2, 2, ink);
-            }
-          }
-      if (m.kind === 8) {
-        box(-13, -18, 27, 6, gold);
-        box(-2, -15, 5, 6, cream);
-      }
-      if (m.kind === 9)
-        for (const d of [-1, 1])
-          oval(d * 6, -23 + Math.sin(m.t * 0.15 + d) * 2, 7, 3, "#87cf39");
-      if (m.kind === 10) box(-15, -22, 30, 10, "#5f566b");
-      if (m.kind === 11) {
-        box(13, -28, 3, 28, gold);
-        star(14, -28, 4);
-      }
-      if (m.stun) star(0, -28, 4, gold);
+      const top = G - m.y - height;
+      if (m.stun) star(m.x, top - 4, 4, gold);
       if ((m.kind === 4 || m.kind === 10) && m.t % 120 > 45 && m.t % 120 < 80)
-        label("!", 0, -29, "#ffbc52");
-      if (m.boss) {
-        box(-7, -h * 2 - 5, 14, 6, gold);
-        for (const j of [-7, -1, 5]) box(j, -h * 2 - 8, 3, 5, gold);
-      }
+        label("!", m.x + 16, top + 4, gold);
       if (m.hp < m.life || m.boss) {
-        box(-12, -2 * h - 13, 24, 3, ink);
-        box(-11, -2 * h - 12, (22 * m.hp) / m.life, 1, "#ff685c");
+        const width = m.boss ? 50 : 26;
+        box(m.x - width / 2, top - 6, width, 4, ink);
+        box(
+          m.x - width / 2 + 1,
+          top - 5,
+          ((width - 2) * m.hp) / m.life,
+          2,
+          "#ff685c",
+        );
       }
-      c.restore();
       if (m.boss || Math.abs(m.x - w.x) < 110)
-        label(beasts[m.kind], m.x, G - m.y - (m.boss ? 80 : 40));
+        label(beasts[m.kind], m.x, top - 9);
     }
   drops(w);
   effects(w);

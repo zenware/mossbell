@@ -1,3 +1,4 @@
+import { illustrate } from "./creatures.ts";
 import { layout } from "./layout.ts";
 import { pattern, rewards } from "./wardrobe.ts";
 import { marked, circuit, branches, edges } from "./regions.ts";
@@ -339,7 +340,7 @@ function home() {
       ? "Storage unavailable or unreadable. Export before closing."
       : book.slots.every((s) => s !== null)
         ? "All slots full · manage in Menu"
-        : "Saved on this device · v0.10") +
+        : "Saved on this device · v0.11") +
     '</small><small id="offline">' +
     offlineStatus +
     "</small>"
@@ -1050,6 +1051,38 @@ function journal() {
     (p.rang ? "<p>Dawn chorus · +20% monster XP</p>" : "")
   );
 }
+function fieldGuide() {
+  const tells = [
+    "Hops toward you. Step back as it lands.",
+    "Fires a fan of three spores.",
+    "Creeps closer on the ground.",
+    "Swoops up and down as it follows you.",
+    "Locks its direction just before charging.",
+    "Drops on the marked spot. Move clear of the silk.",
+    "Patrols a short stretch of its platform.",
+    "Aims at your current height. Change levels.",
+    "Leaps when you approach the chest.",
+    "Tunnels to the marked spot before bursting out.",
+    "Sends stone shots in both directions.",
+    "Restores nearby monsters’ health.",
+    "Jumps high and fires to both sides.",
+    "Fires volleys above and below a direct shot.",
+  ];
+  return (
+    '<h2>Field Guide</h2><div class="field-guide">' +
+    beasts
+      .map(
+        (name, i) =>
+          '<article><canvas aria-hidden="true" width="360" height="300"></canvas><strong>' +
+          name +
+          "</strong><small>" +
+          tells[i] +
+          "</small></article>",
+      )
+      .join("") +
+    "</div>"
+  );
+}
 function menu() {
   return (
     "<h2>" +
@@ -1077,6 +1110,7 @@ function menu() {
           el("hud").classList.toggle("mirror", mirror);
           show("Menu");
         }) +
+        button("Field Guide", () => show("Guide"), "green") +
         button("Export save", () => download(p, p.name)) +
         button(
           "Back up all + bank",
@@ -1121,6 +1155,7 @@ function show(page: string) {
       .join("") +
     "</nav>";
   const pages: Record<string, () => string> = {
+    Guide: fieldGuide,
     Map: mapPage,
     Cart: cartPage,
     Train: trainer,
@@ -1171,6 +1206,15 @@ function show(page: string) {
           }),
       );
   else main.innerHTML = nav + pages[page]();
+  if (page === "Guide")
+    main
+      .querySelectorAll<HTMLCanvasElement>(".field-guide canvas")
+      .forEach((node, k) => {
+        const g = node.getContext("2d")!;
+        g.translate(180, 32);
+        g.scale(2.5, 2.5);
+        illustrate(g, k, k === 13 ? 3.8 : 0.8);
+      });
   if (page !== "Home") portraits([page === "Create" ? draft : p]);
   else portraits(saves.map((_, i) => read(i)));
   main.scrollTop = scroll;

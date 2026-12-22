@@ -33,8 +33,31 @@
         600 14px/1.4 system-ui,
         sans-serif;
     }
-    canvas {
-      image-rendering: pixelated;
+    .field-guide {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(154px, 100%), 1fr));
+      gap: 10px;
+    }
+    .field-guide article {
+      border-radius: 15px;
+      background: linear-gradient(#fff9e6, #f7deb6);
+      padding: 8px 10px 14px;
+      text-align: center;
+      color: #492640;
+      font-size: 15px;
+    }
+    .field-guide canvas {
+      width: 100%;
+      display: block;
+    }
+    .field-guide strong {
+      color: #57203c;
+    }
+    .field-guide article small {
+      color: #674057;
+      display: block;
+      line-height: 1.35;
+      margin-top: 5px;
     }
     #scene {
       position: fixed;
