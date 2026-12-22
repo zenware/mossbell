@@ -7,7 +7,14 @@ export { portrait } from "./costume.ts";
 import { creature, clearPoses } from "./creatures.ts";
 import { vista } from "./scenery.ts";
 
-import { openGates, edges, marked, themes } from "./regions.ts";
+import {
+  basement,
+  summitDeck,
+  openGates,
+  edges,
+  marked,
+  themes,
+} from "./regions.ts";
 import {
   type World,
   school,
@@ -24,6 +31,7 @@ import {
   towns,
   residents,
   postX,
+  undertow,
   tower,
 } from "./world.ts";
 import { profile, jobs, traveler, colors, scarves } from "./profile.ts";
@@ -207,7 +215,7 @@ export const presentation = {
 // A twelve-minute cycle follows active play across portals. Only the
 // landscape receives the tint so enemies and attack tells stay readable.
 function daylight(w: World, cam: number, dy: number) {
-  if (w.inside || [6, 13, 29, 34].includes(w.stage)) return;
+  if (w.inside || [6, 13, 29, 34, basement].includes(w.stage)) return;
   const sun = Math.cos((w.day * Math.PI) / 21600);
   const night = Math.max(0, -sun);
   const dusk = Math.max(0, 1 - Math.abs(sun) * 2);
@@ -304,6 +312,40 @@ function trailProps(w: World) {
     });
   });
 }
+// Keep attacks legible even when the Ferryman is outside the camera.
+function floodWarning(w: World, cam: number, dy: number) {
+  const m = w.mobs[0],
+    center = cam + W / 2;
+  const { wave, windup, lanes, radius } = undertow(m);
+  const t = m.storm / windup;
+  if (m.storm) {
+    const glow = t >= 1 ? "#afffffc9" : "#ff515146";
+    if (wave) {
+      box(cam - 5, G - 55, W + 10, 55, glow);
+      for (let x = cam - 10; x < cam + W + 12; x += 12)
+        oval(x, G - 55 * Math.min(1, t), 7, 3, "#7efff3");
+    } else
+      for (const offset of lanes) {
+        const x = m.target + offset;
+        box(x - radius, G - 500, 2 * radius, 500, glow);
+        for (const d of [-1, 1])
+          box(x + d * radius - 1, G - 500, 2, 500, "#ffab68");
+        box(x - radius, G - 5, 2 * radius * Math.min(1, t), 5, cream);
+      }
+  }
+  const top = G - dy - 138;
+  label(
+    beasts[m.kind] + (m.hp <= m.life / 2 ? " · II" : ""),
+    center,
+    top,
+    gold,
+  );
+  box(center - 81, top + 5, 162, 7, ink);
+  box(center - 80, top + 6, (160 * m.hp) / m.life, 5, "#ea536b");
+  if (t > 0 && t < 1)
+    label(wave ? "Jump!" : "Move clear!", center, top + 25, cream);
+}
+
 export function draw(w: World) {
   if (stage !== w.stage) {
     clearPoses();
@@ -415,6 +457,7 @@ export function draw(w: World) {
       );
   }
   trailProps(w);
+  if (stage === basement && w.mobs[0]?.hp) floodWarning(w, cam, dy);
   for (const b of w.bells)
     if (!b.taken) {
       const x = b.x,
@@ -425,7 +468,7 @@ export function draw(w: World) {
     }
   for (const m of w.mobs)
     if (m.hp > 0 && m.x > cam - 72 && m.x < cam + W + 72) {
-      if (m.storm && m.storm < 76) {
+      if (m.kind !== 14 && m.storm && m.storm < 76) {
         const b = brush(c),
           king = m.kind === 12,
           strike = m.storm >= 62;
@@ -559,6 +602,7 @@ export function draw(w: World) {
       if (m.stun) star(m.x, top - 4, 4, gold);
       if ((m.kind === 4 || m.kind === 10) && m.t % 120 > 45 && m.t % 120 < 80)
         label("!", m.x + 16, top + 4, gold);
+      if (m.kind === 14) continue;
       if (m.hp < m.life || m.boss) {
         const width = m.boss ? 50 : 26;
         box(m.x - width / 2, top - 6, width, 4, ink);
@@ -1026,7 +1070,17 @@ function roads(w: World) {
     const seen = marked(w.p.visited, to);
     const color = seen ? "#7fffe9" : "#ffcd77";
     gate(c, x, G, color, w.t);
-    label(seen ? areas[to] : "?", x, G - 71, color);
+    label(
+      to === basement
+        ? "↓ Lv 20 · 20 armor"
+        : seen || y === summitDeck
+          ? areas[to]
+          : "?",
+      x,
+      G - 71,
+      color,
+    );
+    if (to === tower && y === 460) label("↑ Summit gates", x, G - 88, gold);
     c.restore();
   }
   if (edges.has(w.stage)) {

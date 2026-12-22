@@ -10,7 +10,14 @@ import {
   type Design,
 } from "./wardrobe.ts";
 export { slots } from "./wardrobe.ts";
-import { areas, neighbors, edges, marked, summits } from "./regions.ts";
+import {
+  areas,
+  neighbors,
+  edges,
+  marked,
+  summits,
+  basement,
+} from "./regions.ts";
 export const jobs = ["Knight", "Ranger", "Mage", "Rogue", "Traveler"];
 export const traveler = 4;
 export const species = ["Cat", "Rabbit", "Fox", "Bear", "Mouse", "Raccoon"];
@@ -720,7 +727,8 @@ export function parse(raw: string): Profile {
       p.level &&
       p.xp < need(p) &&
       p.visited & 1 &&
-      marked(p.visited, p.stage),
+      marked(p.visited, p.stage) &&
+      (p.stage !== basement || p.level === 20),
   );
   check(Array.isArray(a.bag) && a.bag.length <= 40);
   if (a.towerFrom !== undefined) {
@@ -816,6 +824,7 @@ export function parse(raw: string): Profile {
 }
 
 const inscriptions: Partial<Record<Design, string>> = {
+  toll: "Five little dents scar the coin. On its edge, in a child’s hand, someone has scratched ‘Paid in full’.",
   straw:
     "A woven brim lined with puffcap gills. Pickers can see their hands beneath the leaves long after sunset.",
   clogs:

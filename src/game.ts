@@ -19,8 +19,16 @@ import { emblem } from "./costume.ts";
 import { illustrate } from "./creatures.ts";
 import { layout } from "./layout.ts";
 import { pattern, rewards } from "./wardrobe.ts";
-import { marked, circuit, branches, edges } from "./regions.ts";
 import {
+  basement,
+  summitDeck,
+  marked,
+  circuit,
+  branches,
+  edges,
+} from "./regions.ts";
+import {
+  basementLock,
   specialize,
   atShortcut,
   takeShortcut,
@@ -295,9 +303,11 @@ function arrive() {
   draw(w);
   close();
   toast(
-    w.stage === tower
-      ? "Climb the tower · gather six chimes"
-      : areas[w.stage] + (w.level ? " · Lv " + w.level : ""),
+    w.stage === basement
+      ? "Meals and potions share a 5s cooldown"
+      : w.stage === tower
+        ? "Climb the tower · gather six chimes"
+        : areas[w.stage] + (w.level ? " · Lv " + w.level : ""),
   );
 }
 function close() {
@@ -621,46 +631,50 @@ function mapPage() {
     .sort((a, b) => a.x - b.x);
   const found = known(id);
   const info =
-    id === tower
-      ? "<h3>Off the chart</h3><p>Return through the portal at the foot of the climb.</p>"
-      : !found
-        ? "<h3>Unexplored road</h3><p>Walk through a portal to discover this area.</p>"
-        : "<small>" +
-          (id === p.stage ? "YOU ARE HERE" : "EXPLORED") +
-          "</small><h3>" +
-          areas[id] +
-          "</h3><p>" +
-          (levels[id]
-            ? "Level " +
-              levels[id] +
-              (edges.has(id) ? " · Rest at either gate" : "")
-            : "Town · Mayor, bank and four shops") +
-          "</p>" +
-          (levels[id]
-            ? "<small>" +
-              [...new Set(packs[id])].map((k) => beasts[k]).join(" · ") +
-              "</small>"
-            : "") +
-          elevationMap(id) +
-          exits
-            .map(
-              ({ x, to }, k) =>
-                '<div class="road"><strong>' +
-                (p.stage === id &&
-                !w.inside &&
-                w.y <= 38 &&
-                Math.abs(w.x - x) < 46
-                  ? "Here"
-                  : exits.length === 3 && k === 1
-                    ? "Fork"
-                    : x < 100
-                      ? "←"
-                      : "→") +
-                "</strong> " +
-                (known(to) ? areas[to] : "Unexplored") +
-                "</div>",
-            )
-            .join("");
+    id === basement
+      ? "<h3>Belltower Basement</h3><p>Return to the tower through the west gate. Meals and potions share a five-second cooldown here.</p>"
+      : id === tower
+        ? "<h3>Off the chart</h3><p>The west gate returns to your summit. The east gate requires level 20 and 20 armor.</p>"
+        : !found
+          ? "<h3>Unexplored road</h3><p>Walk through a portal to discover this area.</p>"
+          : "<small>" +
+            (id === p.stage ? "YOU ARE HERE" : "EXPLORED") +
+            "</small><h3>" +
+            areas[id] +
+            "</h3><p>" +
+            (levels[id]
+              ? "Level " +
+                levels[id] +
+                (edges.has(id) ? " · Rest at either gate" : "")
+              : "Town · Mayor, bank and four shops") +
+            "</p>" +
+            (levels[id]
+              ? "<small>" +
+                [...new Set(packs[id])].map((k) => beasts[k]).join(" · ") +
+                "</small>"
+              : "") +
+            elevationMap(id) +
+            exits
+              .map(
+                ({ x, to, y = 0 }, k) =>
+                  '<div class="road"><strong>' +
+                  (p.stage === id &&
+                  !w.inside &&
+                  Math.abs(w.y - y) <= 38 &&
+                  Math.abs(w.x - x) < 46
+                    ? "Here"
+                    : y === summitDeck
+                      ? "↑"
+                      : exits.length === 3 && k === 1
+                        ? "Fork"
+                        : x < 100
+                          ? "←"
+                          : "→") +
+                  "</strong> " +
+                  (known(to) || y === summitDeck ? areas[to] : "Unexplored") +
+                  "</div>",
+              )
+              .join("");
   return (
     '<div class="chart"><div id="atlas"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="36" fill="none" stroke="#101a2a" stroke-width="3"/>' +
     roads +
@@ -844,7 +858,9 @@ function interact() {
     hud();
   } else if (action === "Portal") {
     const g = atGate(w);
-    if (g && travel(w, g.to)) arrive();
+    const lock = g?.to === basement && basementLock(p);
+    if (lock) toast(lock);
+    else if (g && travel(w, g.to)) arrive();
   } else if (action) show(action);
 }
 function build() {
@@ -1045,7 +1061,7 @@ function supplies() {
           show("Bag");
         },
         "green",
-        !p.potions || w.hp >= maxHP(p),
+        !!w.healingDelay || !p.potions || w.hp >= maxHP(p),
       ) +
         p.meals
           .map((n, i) =>
@@ -1057,13 +1073,13 @@ function supplies() {
                     show("Bag");
                   },
                   "green",
-                  w.hp >= maxHP(p),
+                  !!w.healingDelay || w.hp >= maxHP(p),
                 )
               : "",
           )
           .join(""),
     ) +
-    "<p>Fletching uses one material per bundle. Keep some for the mayors. Weapon shops also sell arrows.</p>" +
+    "<p>Fletching uses one material per bundle. Keep some for town requests. Weapon shops also sell arrows.</p>" +
     stacks
   );
 }
@@ -1636,6 +1652,7 @@ function fieldGuide() {
     "Restores nearby monsters’ health.",
     "Jumps and fires sideways. Below half HP, jump over the marked spore bed.",
     "Fires a fan. Below half HP, move between the three lightning lanes.",
+    "Jump over the flood. Step out of the marked lanes. Below half HP, three lanes strike and the warnings shorten. Meals and potions share a five-second cooldown.",
   ];
   return (
     '<h2>Field Guide</h2><div class="field-guide">' +
@@ -1647,7 +1664,11 @@ function fieldGuide() {
           "</strong><small>" +
           tells[i] +
           "<br>Drops " +
-          (i ? materials[i] : "lime, azure or rose slime drops by habitat") +
+          (i === 14
+            ? "Ferryman’s Obol"
+            : i
+              ? materials[i]
+              : "lime, azure or rose slime drops by habitat") +
           "</small></article>",
       )
       .join("") +
@@ -2107,6 +2128,7 @@ function hud() {
     w.inside,
     w.chain,
     p.potions,
+    Math.ceil(w.healingDelay / 60),
     p.boostedKills,
     p.arrows,
     Math.ceil(p.rest / 60),
@@ -2134,8 +2156,10 @@ function hud() {
       w.chain === 2 ? "Finisher ready" : "Attack",
     );
     const flask = el("potion") as HTMLButtonElement;
-    flask.textContent = "✚ " + p.potions;
-    flask.disabled = !p.potions || w.hp >= maxHP(p);
+    flask.textContent = w.healingDelay
+      ? Math.ceil(w.healingDelay / 60) + "s"
+      : "✚ " + p.potions;
+    flask.disabled = !!w.healingDelay || !p.potions || w.hp >= maxHP(p);
     el("vitals").innerHTML =
       row(
         "<span>Lv " +
@@ -2179,9 +2203,11 @@ function hud() {
           : context() === "Pickup"
             ? "Pick up ×" + nearby(w).length
             : g
-              ? known(g.to)
-                ? "To " + areas[g.to]
-                : "Enter portal"
+              ? g.to === basement
+                ? "↓ Basement · Lv 20"
+                : known(g.to) || g.y === summitDeck
+                  ? "To " + areas[g.to]
+                  : "Enter portal"
               : context() === "Cart"
                 ? "Road cart"
                 : context() === "Enter"

@@ -18,6 +18,7 @@ export const materials = [
   "Rose Slime Drop",
 ];
 export function harvest(kind: number, stage: number) {
+  if (kind === 14) return -1; // The Ferryman drops only his obol and gold.
   if (kind !== 0) return kind;
   if ([15, 16, 17, 24].includes(stage)) return 14;
   return [7, 25].includes(stage) ? 15 : 0;

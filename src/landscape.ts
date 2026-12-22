@@ -37,7 +37,7 @@ export function platform(
   const pier = [3, 5, 11, 16, 17, 22, 26, 29].includes(stage);
   const sand = [4, 12, 18, 19, 28, 30].includes(stage);
   const gem = [6, 8, 27, 29, 34, 35].includes(stage);
-  const stone = [9, 22, 33].includes(stage);
+  const stone = [9, 22, 33, 36].includes(stage);
   const tall = height > 26;
   const trim =
     stage === 18

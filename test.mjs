@@ -6,6 +6,7 @@ import {
   levels,
   edges,
   summits,
+  basement,
   openGates,
 } from "./src/regions.ts";
 import test from "node:test";
@@ -106,8 +107,10 @@ test("jump height, ladder, drop and extra jumps", () => {
   tick(w, 24);
   assert.equal(w.y, 0);
 });
-test("trails are bidirectional, cover 12 species and 2 bosses, and reject locked travel", () => {
+test("trails are bidirectional, cover 12 species and 3 bosses, and reject locked travel", () => {
   const w = create();
+  w.p.level = 20;
+  equipExpedition(w.p);
   travel(w, 8);
   assert.equal(w.stage, 0);
   const found = new Set(),
@@ -544,7 +547,7 @@ test("climb the canopy, ascend and descend the tower, ring it only once", () => 
     assert.equal(w.y, up ? a.top : a.base);
   }
   assert.ok(!travel(w, tower));
-  for (const a of w.climbs.slice(5)) climb(a, true);
+  for (const a of w.climbs.slice(5, -1)) climb(a, true);
   walk(1240);
   assert.ok(travel(w, tower));
   assert.equal(w.bells.length, 8);
@@ -733,7 +736,12 @@ test("five towns form a cycle with three trails between them and one branch per 
   assert.equal(circuit.length, 20);
   assert.equal(branches.length, 5);
   assert.equal(
-    new Set([...circuit, ...branches.flatMap((b) => b.slice(1)), tower]).size,
+    new Set([
+      ...circuit,
+      ...branches.flatMap((b) => b.slice(1)),
+      tower,
+      basement,
+    ]).size,
     areas.length,
   );
   for (const [i, id] of circuit.entries()) {
@@ -763,7 +771,7 @@ test("each summit has a climbable secret gate that remembers its return address 
         tick(w, 1, { move: Math.sign(x - w.x) });
       tick(w, 8);
     }
-    for (const a of w.climbs.slice(5)) {
+    for (const a of w.climbs.slice(5, -1)) {
       walk(a.x);
       tick(w, Math.ceil((a.top - a.base) / 2), { up: true });
       assert.equal(w.y, a.top, areas[summit]);
@@ -772,7 +780,10 @@ test("each summit has a climbable secret gate that remembers its return address 
     assert.ok(travel(w, tower));
     w = create(parse(JSON.stringify(w.p)));
     assert.equal(atGate(w).to, summit);
-    assert.equal(openGates(w.stage, w.p.towerFrom).length, 1);
+    assert.deepEqual(
+      openGates(w.stage, w.p.towerFrom).map((g) => g.to),
+      [summit, basement],
+    );
     assert.ok(travel(w, summit));
     assert.equal(w.y, 460);
     assert.ok(marked(w.p.visited, summit));
@@ -958,7 +969,7 @@ test("regional scores stay in mode across ornaments and chord changes", async ()
   });
 });
 
-test("all 36 locations have distinct traversable platforms and working climbs", () => {
+test("all 37 locations have distinct traversable platforms and working climbs", () => {
   const signatures = new Set();
   for (let stage = 0; stage < areas.length; stage++) {
     const w = create();
@@ -1691,4 +1702,155 @@ test("road clues require proximity and item clues cover supplies and crafted gea
     w.y = 50;
     assert.ok(!inspectPost(w));
   }
+});
+
+import { summitDeck } from "./src/regions.ts";
+import { undertow, basementLock } from "./src/world.ts";
+
+function equipExpedition(p) {
+  p.bag[0].power = 10;
+  p.bag[0].tier = 2;
+  for (const [slot, design] of [
+    [1, "mail"],
+    [2, "clogs"],
+    [5, "straw"],
+    [7, "mitts"],
+    [10, "shawl"],
+  ]) {
+    p.gear[slot] = p.bag.length;
+    p.bag.push({ slot, design, power: 9, tier: 2, perk: -1 });
+  }
+}
+
+test("summit landings connect every pair above the original tower doors", () => {
+  for (const from of summits) {
+    const w = create();
+    setup(w, from);
+    const gatesAbove = gates[from].filter((g) => g.y === summitDeck);
+    assert.deepEqual(
+      gatesAbove.map((g) => g.to),
+      summits.filter((id) => id !== from),
+    );
+    const ladder = w.climbs.at(-1);
+    assert.equal(ladder.base, 460);
+    w.x = ladder.x;
+    w.y = ladder.base;
+    tick(w, 70, { up: true });
+    assert.equal(w.y, summitDeck);
+    for (const g of gatesAbove) {
+      for (let f = 0; f < 600 && atGate(w)?.to !== g.to; f++)
+        tick(w, 1, { move: Math.sign(g.x - w.x) });
+      assert.ok(travel(w, g.to));
+      assert.equal(w.y, summitDeck);
+      assert.equal(atGate(w)?.to, from);
+      assert.ok(travel(w, from));
+    }
+  }
+});
+
+test("basement checks level and armor, preserves the return summit and allows retreat", () => {
+  for (const from of summits) {
+    const w = create();
+    setup(w, from);
+    cross(w, tower);
+    w.x = gates[tower].find((g) => g.to === basement).x;
+    w.p.level = 19;
+    assert.match(basementLock(w.p), /level/);
+    assert.ok(!travel(w, basement));
+    w.p.level = 20;
+    assert.match(basementLock(w.p), /armor/);
+    assert.ok(!travel(w, basement));
+    equipExpedition(w.p);
+    assert.ok(travel(w, basement));
+    const loaded = create(parse(JSON.stringify(w.p)));
+    assert.equal(loaded.p.towerFrom, from);
+    assert.ok(travel(loaded, tower));
+    assert.equal(loaded.p.towerFrom, from);
+    cross(loaded, from);
+    assert.equal(loaded.y, 460);
+  }
+});
+
+test("the Ferryman locks the warning before changing phase and limits potion use", () => {
+  const w = create();
+  w.p.level = 20;
+  equipExpedition(w.p);
+  setup(w, basement);
+  const m = w.mobs[0];
+  w.x = m.x - 60;
+  tick(w, 54);
+  const warning = undertow(m);
+  assert.ok(warning.wave);
+  m.hp = m.life / 2;
+  tick(w, warning.windup - 2);
+  assert.equal(w.hp, maxHP(w.p));
+  tick(w, 1);
+  assert.ok(w.hp < maxHP(w.p));
+  assert.ok(drink(w));
+  assert.ok(!drink(w));
+  w.p.meals[0] = 1;
+  assert.ok(!eat(w, 0));
+  tick(w, 48);
+  assert.equal(undertow(m).lanes.length, 3);
+  assert.ok(undertow(m).windup < warning.windup);
+  w.immune = 500;
+  tick(w, 252);
+  w.hp--;
+  assert.ok(drink(w));
+});
+
+test("all four classes can beat the Ferryman with timed dodges, but trading hits loses", () => {
+  for (let job = 0; job < 4; job++)
+    for (const dodge of [false, true]) {
+      const p = profile("Pip", job);
+      p.level = 20;
+      p.stats[1] = 17;
+      p.stats[[0, 4, 5, 4][job]] = 40;
+      p.skills = [0, 10, 9];
+      p.arrows = 300;
+      equipExpedition(p);
+      const w = create(parse(JSON.stringify(p)));
+      setup(w, basement);
+      const m = w.mobs[0];
+      let attacks = 0;
+      for (let i = 0; i < 7200 && w.hp && m.hp; i++) {
+        const { wave, windup } = undertow(m);
+        if (m.storm === 1) attacks++;
+        // Miss every fifth warning, so armor and healing still matter.
+        const react = dodge && attacks % 5 && m.storm && m.storm < windup;
+        const dist = m.x - w.x;
+        const move =
+          react && !wave
+            ? Math.abs(w.x - m.target) < 62
+              ? m.target > m.x
+                ? -1
+                : 1
+              : 0
+            : Math.abs(dist) > 32
+              ? Math.sign(dist)
+              : 0;
+        if (w.hp < maxHP(w.p) * 0.65) drink(w);
+        tick(w, 1, {
+          move,
+          attack: true,
+          jump: !!react && wave && windup - m.storm === 22,
+          skill: Math.abs(dist) < 55 && !w.cool[2] && w.energy >= 20 ? 2 : 0,
+        });
+      }
+      if (!dodge) {
+        assert.equal(w.hp, 0);
+        assert.ok(m.hp > 0);
+        continue;
+      }
+      assert.equal(m.hp, 0);
+      assert.ok(w.hp > 0);
+      assert.equal(w.p.bosses, 0);
+      assert.equal(w.drops.length, 2);
+      tick(w, 1850);
+      assert.equal(m.hp, 0);
+      w.x = m.x;
+      pickup(w);
+      assert.equal(w.p.bag.at(-1).design, "toll");
+      assert.deepEqual(parse(JSON.stringify(w.p)), w.p);
+    }
 });

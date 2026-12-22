@@ -1,4 +1,4 @@
-import { end, edges, tower } from "./regions.ts";
+import { end, edges, tower, summits, summitDeck } from "./regions.ts";
 
 // Left edge, width, elevation, optional climb position. The sign of the
 // position selects a rope (negative) or ladder (positive). Coordinates are
@@ -42,6 +42,7 @@ const paths:Shelf[][]=[
  [[194,196,45],[424,99,82],[542,127,126],[720,206,75],[957,100,48],[1085,225,120]], // Peak
  [[143,269,110],[417,123,48],[547,256,125],[870,198,78],[998,268,160,1040],[1114,227,55]], // Works
  [[176,99,56],[332,124,111],[501,190,139],[761,128,97],[939,86,61],[1085,213,120]], // Quartz
+ [], // Basement arena
 ]
 // Summit paths finish at the same portal coordinate for old saves.
 // prettier-ignore
@@ -63,6 +64,8 @@ export function layout(stage: number, inside = false) {
   const ledges: number[][] = [[0, limit, 0]];
   const climbs: { x: number; top: number; base: number; rope: boolean }[] = [];
   const shelves = inside ? [] : [...paths[stage], ...(ascents[stage] ?? [])];
+  if (!inside && summits.includes(stage))
+    shelves.push([565, 735, summitDeck, 1270]);
   for (const [i, [l, width, top, at]] of shelves.entries()) {
     const x = at ? Math.abs(at) : l + 14;
     const base = ledges.reduce(

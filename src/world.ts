@@ -13,6 +13,8 @@ import {
   levels,
   schoolStart,
   tower,
+  basement,
+  summitDeck,
   edges,
   end,
   gates,
@@ -124,6 +126,7 @@ export const beasts = [
   "Shaman",
   "Cap King",
   "Sky Warden",
+  "The Drowned Ferryman",
 ];
 export const packs = [
   [],
@@ -162,6 +165,7 @@ export const packs = [
   [4, 4, 10, 4, 4, 4],
   [10, 10, 6, 10, 10, 8],
   [10, 3, 10, 10, 8, 10],
+  [14],
 ];
 
 export const merchant = 205,
@@ -201,11 +205,15 @@ export function create(p = profile()) {
   const mobs = population.map(({ kind, platform }, i) => {
     const boss = kind >= 12,
       elite = !boss && level >= 4 && (stage * 5 + i * 7 + p.kills) % 13 === 2,
-      life = (19 + level * 8) * (boss ? 9 : elite ? 2 : 1);
+      life =
+        kind === 14 ? 24000 : (19 + level * 8) * (boss ? 9 : elite ? 2 : 1);
     const perch = platform ? ledges[platform] : undefined;
-    const x = perch
-      ? (perch[0] + perch[1]) / 2
-      : [262, 455, 650, 833, 1040, 1280][i];
+    const x =
+      kind === 14
+        ? 530
+        : perch
+          ? (perch[0] + perch[1]) / 2
+          : [262, 455, 650, 833, 1040, 1280][i];
     const floor = perch?.[2] ?? 0;
     return {
       kind,
@@ -236,7 +244,7 @@ export function create(p = profile()) {
   // requires a class, and the Belltower has its own reward system.
   const shelf = ledges
     .slice(1)
-    .filter(([l, r]) => l > 140 && r < end - 25)
+    .filter(([l, r, y]) => l > 140 && r < end - 25 && y !== summitDeck)
     .sort((a, b) => b[2] - a[2])[0];
   const cache =
     level > 0 && shelf
@@ -284,6 +292,7 @@ export function create(p = profile()) {
     ground: true,
     jumps: airJumps(p),
     lastKill: -Infinity,
+    healingDelay: 0,
     coyote: coyoteTicks,
     buffer: 0,
     immune: 0,
@@ -352,10 +361,16 @@ function arrive(w: World, n: number, x: number) {
   w.hp = hp || Math.ceil(maxHP(p) * 0.35);
   w.dir = x > 850 ? -1 : 1;
 }
+export function basementLock(p: Profile) {
+  if (p.level < 20) return "Reach level 20 to descend";
+  if (armor(p) < 20) return "Equip 20 armor to descend · " + armor(p) + "/20";
+  return "";
+}
 export function travel(w: World, n: number) {
-  if (!w.hp || atGate(w)?.to !== n) return false;
+  if ((n === basement && basementLock(w.p)) || !w.hp || atGate(w)?.to !== n)
+    return false;
   const back = gates[n].find((g) => g.to === w.stage)!;
-  if (n === tower) w.p.towerFrom = w.stage;
+  if (n === tower && w.stage !== basement) w.p.towerFrom = w.stage;
   arrive(w, n, back.x);
   w.y = back.y ?? 0;
   return true;
@@ -668,8 +683,10 @@ export function deliver(w: World) {
   return true;
 }
 export function eat(w: World, i: number) {
-  if (!w.p.meals[i] || !w.hp || w.hp >= maxHP(w.p)) return false;
+  if (w.healingDelay || !w.p.meals[i] || !w.hp || w.hp >= maxHP(w.p))
+    return false;
   w.p.meals[i]--;
+  if (w.stage === basement) w.healingDelay = 300;
   w.hp = Math.min(maxHP(w.p), w.hp + Math.ceil(maxHP(w.p) * 0.25));
   return true;
 }
@@ -721,8 +738,10 @@ export function ring(w: World, fx: FX = () => {}) {
   return true;
 }
 export function drink(w: World, fx: FX = () => {}) {
-  if (!w.hp || w.hp >= maxHP(w.p) || !w.p.potions) return false;
+  if (w.healingDelay || !w.hp || w.hp >= maxHP(w.p) || !w.p.potions)
+    return false;
   w.p.potions--;
+  if (w.stage === basement) w.healingDelay = 300;
   if (w.p.level < 20) w.p.boostedKills = 50;
   const n = Math.min(Math.ceil(maxHP(w.p) * 0.4), maxHP(w.p) - w.hp);
   w.hp += n;
@@ -731,9 +750,9 @@ export function drink(w: World, fx: FX = () => {}) {
 }
 // Slimes slide, boars charge, and bosses barely budge.
 const recoil = [
-  1.4, 0.8, 0.35, 1.2, 0.48, 0, 0.65, 1, 0.55, 0, 0.15, 0.8, 0.06, 0.06,
+  1.4, 0.8, 0.35, 1.2, 0.48, 0, 0.65, 1, 0.55, 0, 0.15, 0.8, 0.06, 0.06, 0,
 ];
-const impact = [2, 2, 2, 2.2, 5.8, 3.8, 3, 2, 4, 3, 5, 2.6, 6, 5];
+const impact = [2, 2, 2, 2.2, 5.8, 3.8, 3, 2, 4, 3, 5, 2.6, 6, 5, 6];
 export function sheltered(w: World) {
   return edges.has(w.stage) && (w.x <= 135 || w.x >= end - 95);
 }
@@ -838,6 +857,25 @@ function hit(
         );
     }
   });
+  if (m.kind === 14) {
+    drop(w, m.x, m.y, {
+      kind: "gear",
+      item: {
+        design: "toll",
+        slot: 3,
+        power: 24,
+        tier: 3,
+        minLevel: 20,
+        perk: 1,
+      },
+    });
+    drop(w, m.x - 23, m.y, {
+      kind: "coins",
+      amount: 500 * (perk(p, 3) ? 2 : 1),
+    });
+    fx("poof", m.x, m.y + 47, "The crossing is paid.");
+    return;
+  }
   if (m.boss) p.bosses |= 1 << (m.kind - 12);
   const coins =
     (w.level + 3) * (m.boss ? 10 : m.elite ? 3 : 1) * (perk(p, 3) ? 2 : 1);
@@ -1049,7 +1087,7 @@ function cast(w: World, s: number, fx: FX) {
                   ? 62
                   : 48)
     ) {
-      if ((j === 0 && s === 2) || (j === 2 && s === 3))
+      if (m.kind !== 14 && ((j === 0 && s === 2) || (j === 2 && s === 3)))
         m.stun = m.boss ? 20 : 75;
       hit(w, m, d, fx, undefined, w.finisher);
       if (!healed && w.finisher && mastery === "sword") {
@@ -1101,8 +1139,51 @@ function aimedShot(
   const distance = Math.hypot(dx, dy);
   if (distance > 0) fire((speed * dx) / distance, (speed * dy) / distance);
 }
+// Lock both the lanes and the timing when the oar rises, even if the
+// Ferryman crosses half health during a windup. Art reads this same attack.
+export function undertow(m: Mob) {
+  const wave = m.phase % 2 === 1;
+  const fierce = m.phase > 2;
+  return {
+    wave,
+    windup: fierce ? 36 : 52,
+    lanes: wave ? [] : fierce ? [-132, 0, 132] : [0],
+    radius: fierce ? 42 : 52,
+  };
+}
+function ferryman(w: World, m: Mob, fx: FX) {
+  const d = w.x - m.x;
+  if (m.hp === m.life && !m.t && Math.abs(d) > 340 && !m.phase) return;
+  m.t++;
+  m.facing = Math.sign(d) || m.facing;
+  const fierce = m.hp <= m.life / 2;
+  if (!m.storm) {
+    if (Math.abs(d) > 35) m.x += m.facing * (fierce ? 3 : 2);
+    if (m.t < (fierce ? 30 : 54)) return;
+    m.target = w.x;
+    m.phase = (m.phase % 2 ? 2 : 1) + (fierce ? 2 : 0);
+    m.storm = 1;
+    return;
+  }
+  const { wave, windup, lanes, radius } = undertow(m);
+  m.storm++;
+  if (m.storm === windup) {
+    if (
+      wave
+        ? w.y < 55
+        : lanes.some((offset) => Math.abs(w.x - m.target - offset) < radius)
+    )
+      hurt(w, m.phase > 2 ? 195 : 155, m.x, fx, 6);
+    fx("bell", m.x, m.y + 30);
+  }
+  if (m.storm >= windup + 18) {
+    m.t = 0;
+    m.storm = 0;
+  }
+}
 function enemy(w: World, m: Mob, fx: FX) {
   if (!m.hp) {
+    if (m.kind === 14) return;
     if (!--m.respawn)
       Object.assign(m, {
         x: m.home,
@@ -1128,6 +1209,7 @@ function enemy(w: World, m: Mob, fx: FX) {
 
   if (m.patrol)
     m.x = Math.max(m.home - m.patrol, Math.min(m.home + m.patrol, m.x));
+  if (m.kind === 14) return ferryman(w, m, fx);
   if (m.stun) {
     m.aim = null;
     m.stun--;
@@ -1376,6 +1458,7 @@ export function step(w: World, i: Input, fx: FX = () => {}) {
   w.t++;
   w.day++;
   if (w.shake) w.shake--;
+  if (w.healingDelay) w.healingDelay--;
   if (w.landing) w.landing--;
   if (w.chainTime && !--w.chainTime) w.chain = 0;
   if (p.rest > 0) p.rest--;

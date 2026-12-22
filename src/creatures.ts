@@ -539,6 +539,40 @@ export function illustrate(
         oval(0, 0, 6, 6, cream, 2);
       });
       break;
+    case 14: {
+      // The flood took the boatman. The oar still keeps time.
+      const cloak = shade("#418d9b", "#17132f", 14, 94, "#243656");
+      for (const d of sides) {
+        at(d * 24, 52, d * wave * 0.14, 1, () => {
+          shape("M-8 0 Q-23 24 -12 44 L-3 32 L4 46 Q18 24 9 0Z", cloak);
+          line("M-6 5Q-12 25 -10 31", mint, 2);
+        });
+      }
+      at(0, 3 * lift, 0, 1, () => {
+        shape(
+          "M-40 80 Q-24 60 -25 34 Q-22 8 2 5 Q29 9 28 35 Q27 57 42 83 L19 73 0 89 -20 73Z",
+          cloak,
+          3,
+        );
+        shape(
+          "M-25 36Q-9 2 19 32Q13 52 -3 53Q-22 50 -25 36Z",
+          "#100f29",
+          2,
+          gold,
+        );
+        for (const x of [-14, 4]) oval(x, 35, 3, 5, mint);
+        line("M-25 42 Q-2 77 26 39", gold, 3);
+        bell(0, 58, 0.8);
+        at(-30, 49, -0.25 + wave * 0.18, 1, () => {
+          box(-3, -43, 6, 76, 3, brass);
+          shape("M-3 14L-11 29L-8 48H8L11 29L3 14Z", aqua, 2, gold);
+          gem(0, 33, 0.55, white);
+        });
+        oval(-28, 49, 8, 7, brass, 2);
+        oval(25, 49 + wave * 4, 8, 7, brass, 2);
+      });
+      break;
+    }
     case 13:
       pair((d) => {
         at(14, 56, wave * 0.49, 1, () => {
@@ -625,7 +659,8 @@ export function creature(
   }
   const stride = k === 4 && m.t % 120 >= 70 && m.t % 120 < 99;
 
-  const size = k === 13 ? 0.6 : m.boss ? 0.66 : k === 5 ? 0.4 : 0.38;
+  const size =
+    k === 14 ? 0.86 : k === 13 ? 0.6 : m.boss ? 0.66 : k === 5 ? 0.4 : 0.38;
   // Anticipation and recovery follow the same clock as contact damage.
   const windup = (k === 4 || k === 10) && m.t % 120 > 45 && m.t % 120 < 70;
   const plunge = (k === 5 || k === 9) && m.phase > 60 && m.phase < 79;
@@ -646,5 +681,5 @@ export function creature(
   if (m.flash) c.globalAlpha = 0.55;
   c.drawImage(tile, -72, -108, 144, 120);
   c.restore();
-  return m.boss ? 67 : k === 5 ? 35 : 38;
+  return k === 14 ? 89 : m.boss ? 67 : k === 5 ? 35 : 38;
 }

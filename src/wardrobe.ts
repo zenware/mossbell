@@ -83,6 +83,7 @@ export const designs = {
   trail: [2, "Trail Boots", "#7bcc67", 4],
   tide: [3, "Tideglass Necklace", "#63e4f3", 5],
   sun: [3, "Sun Charm", "#ffd961", 3],
+  toll: [3, "Ferryman’s Obol", "#59ffdf", 1, undefined, 3],
   spore: [3, "King’s Sporeheart", "#fc756e", 1],
   comet: [8, "Cometfall Earrings", "#94eaff", 5],
   crown: [9, "Crown of Thorns Bangle", "#ffcf67", 4],
@@ -98,7 +99,7 @@ const pools = wearSlots.map((slot) =>
       pattern(k)[0] === slot &&
       pattern(k)[3] !== undefined &&
       !rewards.includes(k) &&
-      !["moonthread", "spore", "comet", "crown"].includes(k),
+      !["moonthread", "spore", "comet", "crown", "toll"].includes(k),
   ),
 );
 export function choose(slot: number, job: number | undefined, roll: number) {

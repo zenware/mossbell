@@ -12,7 +12,8 @@ const colors=[
  "43263b ec9a53 754038 a7df39","37b6ec fffbd2 7eb8c6 a5e859","10165e 8c80de 30407c 54fbff",
  "201952 8d93cd 444679 e7a6ff","f68f4d fff1b6 d98948 27b0a2","221d58 967bdd 443272 d45ced",
  "522039 ffba47 9f4529 ffb51c","4c2336 ffbd61 874938 ee9643","63a4d9 ffd397 946158 ffe6ba",
- "9e508d ffc187 69517c f87b40","406280 ffd99a 58577b 51ffe2","a880e4 ffcdb1 a575bd ff92b1"
+ "9e508d ffc187 69517c f87b40","406280 ffd99a 58577b 51ffe2","a880e4 ffcdb1 a575bd ff92b1",
+ "090f26 225666 152139 77f6cb"
 ].map(row=>row.split(" ").map(s=>"#"+s))
 
 export function vista(
@@ -234,7 +235,7 @@ export function vista(
       dot(u - 5, v - 18, a * 0.28, a * 0.14, "#fff46947");
     }
   }
-  const night = [6, 7, 13, 24, 26, 27, 29, 30, 31].includes(id);
+  const night = [6, 7, 13, 24, 26, 27, 29, 30, 31, 36].includes(id);
   if (!mid) {
     const gradient = c.createLinearGradient(0, 0, 0, g);
     gradient.addColorStop(0, sky);
@@ -819,6 +820,35 @@ export function vista(
             line(u, 0, u + 12, -r(52), i % 2 ? cream : tint, 3);
           }
         break;
+      case 36:
+        for (const d of [-1, 1]) {
+          const a = x + d * 122;
+          rect(a - 18, roof, 36, -roof, rock);
+          for (let j = -22; j > roof; j -= 36) rect(a - 21, j, 42, 6, dark);
+          line(a, -206, x, -116, "#9f6b49", 4);
+        }
+        wheel(x, -134, 54);
+        line(x, roof, x, -82, gold, 2);
+        glow(x, -82, 66, tint);
+        bell(x, -82);
+        poly(
+          dark,
+          x - 105,
+          -47,
+          x - 62,
+          -20,
+          x + 62,
+          -20,
+          x + 105,
+          -47,
+          x + 62,
+          -4,
+          x - 62,
+          -4,
+        );
+        for (let j = 0; j < 21; j++)
+          rect(x - 132 + r(246), -r(22), r(30) + 6, 2, "#6edecdaa");
+        break;
       case 34:
         wheel(x - 63, -104, 48);
         wheel(x + 155, -73, 63);
@@ -841,7 +871,7 @@ export function vista(
       bloom(x, -h - 5, 2 + r(3), r(3) ? cream : "#ff8593");
     }
   }
-  if ([6, 29, 30, 31, 34].includes(id)) {
+  if ([6, 29, 30, 31, 34, 36].includes(id)) {
     for (let x = 0; x < w; x += 17) {
       const v = -Math.floor((logicalHeight - extra) * 0.68) + r(31);
       poly(dark, x - 17, roof, x + 23, roof, x + 21, v, x, v + r(27));

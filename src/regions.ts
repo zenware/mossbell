@@ -1,5 +1,7 @@
 // IDs 0–13 are already in saved characters. Keep geography separate from IDs.
-export const tower = 13;
+export const tower = 13,
+  basement = 36;
+export const summitDeck = 600;
 export const schoolStart = 9;
 export const end = 1440;
 export const circuit = [
@@ -50,10 +52,11 @@ export const areas = [
   "Iron Tusk Peak",
   "Golem Works",
   "Quartz Summit",
+  "Belltower Basement",
 ];
 export const themes = [
   0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 2, 2, 5, 5, 4, 4, 3, 3, 6, 1, 2,
-  2, 5, 8, 4, 6, 4, 3, 3, 3, 6, 6,
+  2, 5, 8, 4, 6, 4, 3, 3, 3, 6, 6, 6,
 ];
 export type Gate = { x: number; to: number; y?: number };
 export const gates: Gate[][] = areas.map(() => []);
@@ -89,10 +92,19 @@ for (const branch of branches) {
     neighbors[id] = neighbors[middle];
   }
 }
+// On the upper walk only. The original ground-level routes stay intact.
+for (const from of summits) {
+  const others = summits.filter((to) => to !== from);
+  others.forEach((to, i) =>
+    gates[from].push({ to, x: 635 + i * 170, y: summitDeck }),
+  );
+}
+road(tower, basement, 405);
+levels[basement] = 20;
 export const routes = gates.map((gs) => gs.map((g) => g.to));
 export function openGates(stage: number, origin: number) {
   return stage === tower
-    ? gates[tower].filter((g) => g.to === origin)
+    ? gates[tower].filter((g) => g.to === origin || g.to === basement)
     : gates[stage];
 }
 // Number bitsets remain JSON compatible beyond the 32-bit bitwise limit.

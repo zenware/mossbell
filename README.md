@@ -15,7 +15,7 @@ A solo browser action RPG. Start as a Traveler in Willowbell. You can fight with
 
 Chain three basic attacks less than 65 simulation ticks apart. The attack button turns gold when the next basic is a finisher. Finishers deal 40% extra damage and stagger most ordinary enemies. Taking damage resets the chain. Use **Menu → Effects** to reduce shake, sparks and flashing. The default respects reduced-motion preferences.
 
-On level 4+ trails, look for a crowned elite. It has double health and drops at least tier 2 gear, triple gold and double experience. Both bosses gain new attacks at half health. Jump over the Cap King’s marked spore bed and step between the Sky Warden’s three lightning lanes.
+On level 4+ trails, look for a crowned elite. It has double health and drops at least tier 2 gear, triple gold and double experience. The two crown bosses gain new attacks at half health. Jump over the Cap King’s marked spore bed and step between the Sky Warden’s three lightning lanes.
 
 Each of the 30 hunting maps has a high crate you can break once per character. It has a 35% chance of rare or better gear, a 35% chance of gold and a 30% chance of being empty. Break it with an attack and pick up the drops before reloading. On eleven tall trails, use the class marker at ground level for a shortcut. Knights break a seal to launch upward, Rangers spend one arrow to lower a climbable rope, Mages ride a rune and Rogues kick between walls. All original climbs remain open to Travelers.
 
@@ -38,7 +38,7 @@ Wisps lock their aim for half a second. Move away from the dotted line, stun the
 
 ## Field Guide
 
-Open **Menu → Field Guide** for all 12 creatures and both bosses, plus notes on how to read their attacks. The illustrations use the same drawing functions as combat. Heroes, villagers, gear and scenery share the creatures’ smooth outlines and shaded curves.
+Open **Menu → Field Guide** for all 12 creatures and three bosses, plus notes on how to read their attacks. The illustrations use the same drawing functions as combat. Heroes, villagers, gear and scenery share the creatures’ smooth outlines and shaded curves.
 
 ## The old shore
 
@@ -54,7 +54,11 @@ Five towns share a circular road. Leave Willowbell to the left or right and cros
 
 Near each town the trails are level 1–2, with a safe resting area and ladder at both ends. The level 4 midpoint has a third portal leading to progressively harder level 7, 11 and 16 hunts. Levels are recommendations. Look for the same creatures at higher levels. Some slimes live high in the canopy.
 
-The Belltower stays off the atlas even after discovery. Its exit takes you back to the route you entered from, including after reloading.
+Climb one ladder above any Belltower entrance to reach four shortcuts. They connect Mooncap Keep, Sky Ruins, Amber Vault, Iron Tusk Peak and Quartz Summit. You can travel to a summit before visiting it on foot.
+
+The Belltower stays off the atlas. Its west gate returns to your original summit, even after a basement trip or reload. The east gate opens at **level 20 with at least 20 armor**. Check your armor in Bag.
+
+The Drowned Ferryman guards the basement. Jump the rising water and move clear of the marked lanes. At half health he marks three lanes and strikes sooner. Meals and potions share a five-second cooldown here. His Obol and gold drop on the floor. Leave and return for a rematch. This fight is separate from Two Crowns.
 
 Training opens at level 3. Four towns along the roads have trainers. Explore buildings and talk to the people inside. You can decline training or switch classes for free later. Switching refunds skill ranks and removes incompatible weapons from active use. You keep the items.
 
@@ -84,7 +88,7 @@ Health, energy and experience run from top to bottom. Skills use 12, 20 or 35 en
 - Any class can find any weapon. Sticks, simple swords, axes and clubs work for everyone. Check Bag for level requirements, material and rarity.
 - Weapons and armor have separate vendors. Each training town stocks only its own specialty weapons and class clothing alongside general equipment. Monsters can drop stronger equipment with perks. On the trails immediately outside a training town, its class accounts for 47.2% of hand gear rolls. Other classes remain possible. The 36% everyday weapon share stays constant.
 - Step out of the marked area while a spider winds up or a sprout tunnels. Their target stays fixed.
-- Ordinary monsters roll independently for materials (40%), coins (32%) and gear (12%). About 36% leave nothing. Elites and bosses always drop all three. Coins, creature materials and gear need to land before pickup. A full bag leaves gear on the ground. Loose drops stay when you backtrack, but disappear on reload or character change.
+- Ordinary monsters roll independently for materials (40%), coins (32%) and gear (12%). About 36% leave nothing. Elites and the two crown bosses always drop all three. Coins, creature materials and gear need to land before pickup. A full bag leaves gear on the ground. Loose drops stay when you backtrack, but disappear on reload or character change.
 - Defeat the Cap King and Sky Warden and collect the royal reward. The world stays open afterward.
 
 ## Equipment
@@ -148,9 +152,9 @@ Run `npm run pace` for four seeded level 1–20 playthroughs or `node pace.mjs 1
 - src/scenery.ts paints the area palettes and layered landmarks from the concept sheets at runtime. No image files are required.
 - src/brush.ts provides shared drawing primitives. src/costume.ts draws characters and equipment for both gameplay and menus. src/landscape.ts paints platforms, buildings, carts, gates and climbs.
 - src/art.ts draws the scene on Canvas 2D at up to 3× logical resolution, capped at 2.3 million pixels.
-- src/creatures.ts constructs all 14 enemies from curves, gradients and joint transforms. It draws only the poses needed on screen and caches up to 16 per species until the area changes. Left and right poses share each cached frame. Facing follows the target, with movement taking priority during patrols, burrowing and charges. No sprite sheets ship to the browser.
+- src/creatures.ts constructs all 15 enemies from curves, gradients and joint transforms. It draws only the poses needed on screen and caches up to 16 per species until the area changes. Left and right poses share each cached frame. Facing follows the target, with movement taking priority during patrols, burrowing and charges. No sprite sheets ship to the browser.
 - src/workshop.ts validates workshop location, recipe membership, materials and bag capacity before crafting.
 - src/wardrobe.ts contains stable design IDs, dyes, class restrictions and stat choices.
-- src/sound.ts generates 36 eight-bar scores across 14 themes with Web Audio. Willowbell uses Ionian folk melodies, Briarholt a Dorian jig, Ironward a Mixolydian march, Tideglass a Lydian boat song and Saffron Reach a Phrygian vamp with 3+3+2 accents. Mines use Aeolian drones. Each map seeds its own phrases, ornaments and tempo. Sound variation is independent of simulation randomness.
+- src/sound.ts generates 37 eight-bar scores across 14 themes with Web Audio. Willowbell uses Ionian folk melodies, Briarholt a Dorian jig, Ironward a Mixolydian march, Tideglass a Lydian boat song and Saffron Reach a Phrygian vamp with 3+3+2 accents. Mines use Aeolian drones. Each map seeds its own phrases, ornaments and tempo. Sound variation is independent of simulation randomness.
 - src/game.ts handles controls, menus, persistence, timing and effects.
 - src/shell.html supplies the layout. The build inlines JavaScript without external assets or runtime dependencies.
