@@ -153,7 +153,8 @@ let w = create(),
   lag = 0,
   frames = 0,
   sample = last,
-  simTime = 0;
+  simTime = 0,
+  renderTime = 0;
 let jump = false,
   release = false,
   tap = false,
@@ -161,6 +162,33 @@ let jump = false,
   auto = false,
   mirror = false,
   storageOK = true;
+type Particle = (typeof particles)[number];
+type FloatLabel = (typeof floats)[number];
+type Ring = (typeof rings)[number];
+const particlePool: Particle[] = Array.from({ length: 512 }, () => ({
+  x: 0,
+  y: 0,
+  vx: 0,
+  vy: 0,
+  n: 0,
+  color: "",
+}));
+const floatPool: FloatLabel[] = Array.from({ length: 64 }, () => ({
+  x: 0,
+  y: 0,
+  text: "",
+  dir: 0,
+  force: 1,
+  color: "#fff3c9",
+  n: 0,
+}));
+const ringPool: Ring[] = Array.from({ length: 8 }, () => ({
+  x: 0,
+  y: 0,
+  r: 0,
+  job: 0,
+}));
+let poolWarned = false;
 // A bank transfer and its character update commit in one localStorage write.
 // Keep old slots untouched for migration. Reject stale writers from other tabs.
 try {
@@ -230,20 +258,85 @@ function toast(s: string) {
   el("toast").textContent = s;
   delay = 170;
 }
+function poolExhausted() {
+  if (poolWarned) return;
+  poolWarned = true;
+  console.warn(
+    "Mossbell effect pool exhausted; allocating beyond its capacity",
+  );
+}
+function spawnParticle(
+  x: number,
+  y: number,
+  vx: number,
+  vy: number,
+  n: number,
+  color: string,
+) {
+  const a = particlePool.pop();
+  if (!a) {
+    poolExhausted();
+    particles.push({ x, y, vx, vy, n, color });
+    return;
+  }
+  a.x = x;
+  a.y = y;
+  a.vx = vx;
+  a.vy = vy;
+  a.n = n;
+  a.color = color;
+  particles.push(a);
+}
+function spawnFloat(
+  text: string,
+  x: number,
+  y: number,
+  dir: number,
+  force: number,
+  color: string,
+) {
+  const a = floatPool.pop();
+  if (!a) {
+    poolExhausted();
+    floats.push({ text, x, y, dir, force, color, n: 48 });
+    return;
+  }
+  a.text = text;
+  a.x = x;
+  a.y = y;
+  a.dir = dir;
+  a.force = force;
+  a.color = color;
+  a.n = 48;
+  floats.push(a);
+}
+function spawnRing(x: number, y: number, job: number) {
+  const a = ringPool.pop();
+  if (!a) {
+    poolExhausted();
+    rings.push({ x, y, r: 0, job });
+    return;
+  }
+  a.x = x;
+  a.y = y;
+  a.r = 0;
+  a.job = job;
+  rings.push(a);
+}
 const fx: FX = (k, x, y, text, dir = 0, force = 1) => {
   if (k === "land") {
     if (sound && force >= 6) chime("land");
     if (!presentation.reduced)
       for (const side of [-1, 1])
         for (let j = 0; j < 5; j++)
-          particles.push({
-            x: x + side * 7,
+          spawnParticle(
+            x + side * 7,
             y,
-            vx: side * (0.5 + j * 0.46),
-            vy: Math.random() * 1.25,
-            n: 10 + j,
-            color: "#ffe8be",
-          });
+            side * (0.5 + j * 0.46),
+            Math.random() * 1.25,
+            10 + j,
+            "#ffe8be",
+          );
     return;
   }
   if (k === "empty" && text) {
@@ -254,38 +347,35 @@ const fx: FX = (k, x, y, text, dir = 0, force = 1) => {
   if (text) {
     if (text.length > 12) toast(text);
     else
-      floats.push({
+      spawnFloat(
         text,
         x,
         y,
-        n: 48,
         dir,
         force,
-        color:
-          k === "hurt"
-            ? "#ff9d85"
-            : k === "hit"
-              ? text.includes("!") || force === 4
-                ? "#ffdb43"
-                : "#fff6d0"
-              : "#ffda67",
-      });
+        k === "hurt"
+          ? "#ff9d85"
+          : k === "hit"
+            ? text.includes("!") || force === 4
+              ? "#ffdb43"
+              : "#fff6d0"
+            : "#ffda67",
+      );
   }
-  if (k === "nova")
-    rings.push({ x, y, r: 0, job: w.stage === tower ? 4 : p.job });
+  if (k === "nova") spawnRing(x, y, w.stage === tower ? 4 : p.job);
   for (
     let i = 0;
     i < (presentation.reduced ? 2 : k === "slash" ? 2 : k === "jump" ? 5 : 13);
     i++
   )
-    particles.push({
+    spawnParticle(
       x,
       y,
-      vx: dir * force * 0.52 + Math.random() * 4 - 2,
-      vy: Math.random() * 3,
-      n: 24,
-      color: k === "hurt" ? "#ff5555" : k === "bell" ? "#ffdb39" : "#fff9cc",
-    });
+      dir * force * 0.52 + Math.random() * 4 - 2,
+      Math.random() * 3,
+      24,
+      k === "hurt" ? "#ff5555" : k === "bell" ? "#ffdb39" : "#fff9cc",
+    );
 };
 function clean() {
   held.clear();
@@ -295,6 +385,9 @@ function clean() {
   document.querySelectorAll(".held").forEach((b) => b.classList.remove("held"));
 }
 function resetFX() {
+  for (const a of particles) particlePool.push(a);
+  for (const a of floats) floatPool.push(a);
+  for (const a of rings) ringPool.push(a);
   particles.length = floats.length = rings.length = 0;
   el("toast").textContent = "";
   delay = 0;
@@ -2449,11 +2542,45 @@ function hud() {
     );
   });
 }
+function updateFX() {
+  if (delay && !--delay) el("toast").textContent = "";
+  for (let j = particles.length - 1; j >= 0; j--) {
+    const a = particles[j];
+    a.x += a.vx;
+    a.y += a.vy;
+    a.vy -= 0.14;
+    if (--a.n <= 0) {
+      particles[j] = particles[particles.length - 1];
+      particles.pop();
+      particlePool.push(a);
+    }
+  }
+  for (let j = floats.length - 1; j >= 0; j--) {
+    const a = floats[j];
+    a.y += a.n > 38 ? 1.55 : 0.48;
+    a.x += a.dir * 0.33 * (a.n / 48);
+    if (!--a.n) {
+      floats[j] = floats[floats.length - 1];
+      floats.pop();
+      floatPool.push(a);
+    }
+  }
+  for (let j = rings.length - 1; j >= 0; j--) {
+    const a = rings[j];
+    if ((a.r += 4) > 138) {
+      rings[j] = rings[rings.length - 1];
+      rings.pop();
+      ringPool.push(a);
+    }
+  }
+}
 function tick() {
   const crowns = p.bosses,
     level = p.level;
   if (w.freeze) {
     w.freeze--;
+    // Hit stop holds actors still, but effects and UI keep moving.
+    updateFX();
     return;
   }
   const down = [...held.values()];
@@ -2508,22 +2635,7 @@ function tick() {
     toast("Field Guide unlocked · " + names + crown);
   }
   if (w.unlocked.length || p.level !== level || w.t % 180 === 0) save();
-  if (delay && !--delay) el("toast").textContent = "";
-  for (let j = particles.length - 1; j >= 0; j--) {
-    const a = particles[j];
-    a.x += a.vx;
-    a.y += a.vy;
-    a.vy -= 0.14;
-    if (--a.n <= 0) particles.splice(j, 1);
-  }
-  for (let j = floats.length - 1; j >= 0; j--) {
-    const a = floats[j];
-    a.y += a.n > 38 ? 1.55 : 0.48;
-    a.x += a.dir * 0.33 * (a.n / 48);
-    if (!--a.n) floats.splice(j, 1);
-  }
-  for (let j = rings.length - 1; j >= 0; j--)
-    if ((rings[j].r += 4) > 138) rings.splice(j, 1);
+  updateFX();
 }
 function frame(now: number) {
   lag += Math.min(100, Math.max(0, now - last));
@@ -2536,20 +2648,24 @@ function frame(now: number) {
     }
     simTime += performance.now() - t;
     if (sound) music(w.stage);
+    const r = performance.now();
     draw(w);
     hud();
+    renderTime += performance.now() - r;
     frames++;
     if (now - sample > 750) {
       el("perf").textContent =
         Math.round((frames * 1000) / (now - sample)) +
         " fps · sim " +
         (simTime / frames).toFixed(2) +
-        " ms/frame";
-      frames = simTime = 0;
+        " ms · draw " +
+        (renderTime / frames).toFixed(2) +
+        " ms";
+      frames = simTime = renderTime = 0;
       sample = now;
     }
   } else {
-    lag = frames = simTime = 0;
+    lag = frames = simTime = renderTime = 0;
     sample = now;
   }
   requestAnimationFrame(frame);

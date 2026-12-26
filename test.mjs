@@ -1399,14 +1399,14 @@ test("basic combo ends with a stagger and stronger hit pause, then expires", () 
   }
   assert.ok(m.stun > 0);
   assert.equal(w.freeze, 4);
-  assert.equal(w.shake, 12);
+  assert.equal(w.trauma, 1);
   w.mobs = [];
   tick(w, 28);
   tick(w, 1, { attack: true });
   assert.equal(w.chain, 1);
   tick(w, 66);
   assert.equal(w.chain, 0);
-  assert.equal(w.shake, 0);
+  assert.equal(w.trauma, 0);
 });
 test("boss special attacks lock a target, warn, hit once, and can be dodged", () => {
   for (const stage of [7, 8])
@@ -1568,6 +1568,36 @@ test("Sky Warden aimed shot also has bounded speed and preserves its two side bo
     w.shots.slice(1).map((b) => b.vy),
     [1, -1],
   );
+});
+
+test("projectiles test their swept path and recycle into the shot pool", () => {
+  const w = create();
+  setup(w, 1);
+  const m = w.mobs[0];
+  w.mobs = [m];
+  m.x = 600;
+  m.y = 0;
+  m.floor = 0;
+  m.hp = m.life = 500;
+  w.x = 80;
+  w.y = 0;
+  w.immune = 90;
+  // The shot starts in front of the target and ends behind it.
+  w.shots.push({
+    x: 570,
+    y: 14,
+    v: 60,
+    vy: 0,
+    dmg: 20,
+    hostile: false,
+    pierce: false,
+    ttl: 5,
+    hit: [],
+  });
+  tick(w, 1);
+  assert.ok(m.hp < 500);
+  assert.equal(w.shots.length, 0);
+  assert.equal(w.shotPool.length, 1);
 });
 
 test("boots unlock the second jump early but never a third before 20", () => {

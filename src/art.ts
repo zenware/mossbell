@@ -199,7 +199,19 @@ export function resize() {
   G = Math.floor(H * 0.68);
   stage = -1;
 }
-let camera = 0;
+let camera = 0,
+  cameraTarget = 0;
+// Smooth value noise in [-1, 1], deterministic for a given tick and seed.
+function shakeNoise(t: number, seed: number) {
+  const i = Math.floor(t),
+    f = t - i,
+    u = f * f * (3 - 2 * f);
+  const hash = (n: number) => {
+    const v = Math.sin(n * 127.1 + seed * 311.7) * 43758.5453;
+    return (v - Math.floor(v)) * 2 - 1;
+  };
+  return hash(i) * (1 - u) + hash(i + 1) * u;
+}
 export const particles: {
   x: number;
   y: number;
@@ -357,11 +369,20 @@ export function draw(w: World) {
   }
   const changed = stage !== w.stage;
   if (changed) scenery(w);
-  const dest = Math.max(
-    0,
-    Math.min(end + 70 - W, w.x - W * 0.5 + w.dir * W * 0.09),
-  );
-  camera = changed ? dest : camera + (dest - camera) * 0.13;
+  const maxCam = Math.max(0, end + 70 - W);
+  if (changed) {
+    cameraTarget = Math.max(0, Math.min(maxCam, w.x - W * 0.5));
+    camera = cameraTarget;
+  } else {
+    // Hold the view still inside a centred box a quarter of the screen wide;
+    // once the player crosses an edge, move the camera by the overshoot.
+    const center = cameraTarget + W * 0.5,
+      half = W * 0.125;
+    if (w.x > center + half) cameraTarget += w.x - center - half;
+    else if (w.x < center - half) cameraTarget += w.x - center + half;
+    cameraTarget = Math.max(0, Math.min(maxCam, cameraTarget));
+    camera += (cameraTarget - camera) * 0.13;
+  }
   const cam = Math.round(camera);
   const dy = Math.round(
     Math.max(0, w.y - G + (stage === tower || w.canopy ? 148 : 92)),
@@ -369,10 +390,12 @@ export function draw(w: World) {
   drawLayer(far, -Math.round(cam * 0.22), 0);
   drawLayer(near, -Math.round(cam * 0.56), Math.round(dy * 0.55) - elevation);
   c.save();
-  const jolt = presentation.reduced
-    ? 0
-    : w.shake * 0.23 * Math.cos(w.shake * 1.4);
-  c.translate(-cam + jolt * w.kick, dy - Math.abs(jolt) * 0.6);
+  const trauma = presentation.reduced ? 0 : w.trauma * w.trauma;
+  const noiseT = w.t * 0.45;
+  c.translate(
+    -cam + trauma * 8 * shakeNoise(noiseT, 1),
+    dy + trauma * 5 * shakeNoise(noiseT, 2),
+  );
   drawLayer(ground, 0, -elevation);
   daylight(w, cam, dy);
   if (landings[w.stage]) {

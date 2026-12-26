@@ -116,6 +116,21 @@ export type Drop = {
   floor: number;
   landed: boolean;
 } & Reward;
+type Shot = {
+  x: number;
+  y: number;
+  v: number;
+  vy: number;
+  dmg: number;
+  hostile: boolean;
+  style?: "arrow" | "bolt" | "kunai" | "fire" | "magic";
+  force?: number;
+  finisher?: boolean;
+  mastery?: ReturnType<typeof heldArm>;
+  pierce: boolean;
+  ttl: number;
+  hit: number[];
+};
 export { beasts } from "./lore.ts";
 export const packs = [
   [],
@@ -259,8 +274,7 @@ export function create(p = profile()) {
     chain: 0,
     chainTime: 0,
     finisher: false,
-    shake: 0,
-    kick: 0,
+    trauma: 0,
     canopy,
     inside: false,
     level,
@@ -294,21 +308,8 @@ export function create(p = profile()) {
     warnAmmo: 0,
     cool: [0, 0, 0, 0],
     drops: [] as Drop[],
-    shots: [] as {
-      x: number;
-      y: number;
-      v: number;
-      vy: number;
-      dmg: number;
-      hostile: boolean;
-      style?: "arrow" | "bolt" | "kunai" | "fire" | "magic";
-      force?: number;
-      finisher?: boolean;
-      mastery?: ReturnType<typeof heldArm>;
-      pierce: boolean;
-      ttl: number;
-      hit: number[];
-    }[],
+    shots: [] as Shot[],
+    shotPool: [] as Shot[],
     freeze: 0,
     rope: false,
   };
@@ -332,6 +333,70 @@ export type FX = (
   direction?: number,
   force?: number,
 ) => void;
+function clearShots(w: World) {
+  for (const b of w.shots) retireShot(w, b);
+  w.shots.length = 0;
+}
+function nextShot(w: World): Shot {
+  const b = w.shotPool.pop();
+  if (!b)
+    return {
+      x: 0,
+      y: 0,
+      v: 0,
+      vy: 0,
+      dmg: 0,
+      hostile: false,
+      pierce: false,
+      ttl: 0,
+      hit: [],
+    };
+  if (b.hit) b.hit.length = 0;
+  else b.hit = [];
+  b.style = undefined;
+  b.force = undefined;
+  b.finisher = undefined;
+  b.mastery = undefined;
+  return b;
+}
+function retireShot(w: World, b: Shot) {
+  if (b.hit) b.hit.length = 0;
+  b.style = undefined;
+  b.force = undefined;
+  b.finisher = undefined;
+  b.mastery = undefined;
+  w.shotPool.push(b);
+}
+// Test whether a point moving from (px, py) to (nx, ny) crosses an
+// axis-aligned box centred at (cx, cy) with half-extents (hw, hh).
+function sweptHit(
+  px: number,
+  py: number,
+  nx: number,
+  ny: number,
+  cx: number,
+  cy: number,
+  hw: number,
+  hh: number,
+) {
+  let near = 0,
+    far = 1;
+  for (const [origin, delta, min, max] of [
+    [px - cx, nx - px, -hw, hw],
+    [py - cy, ny - py, -hh, hh],
+  ] as const) {
+    if (!delta) {
+      if (origin < min || origin > max) return false;
+    } else {
+      const a = (min - origin) / delta,
+        b = (max - origin) / delta;
+      near = Math.max(near, Math.min(a, b));
+      far = Math.min(far, Math.max(a, b));
+      if (near > far) return false;
+    }
+  }
+  return true;
+}
 export function atGate(w: World) {
   if (w.inside) return;
   return openGates(w.stage, w.p.towerFrom).find(
@@ -460,7 +525,7 @@ export function door(w: World) {
   w.vx = w.vy = w.y = w.dash = w.slash = 0;
   w.ground = true;
   w.dir = 1;
-  w.shots = [];
+  clearShots(w);
   w.rain = null;
 }
 export function specialize(w: World, choice: number) {
@@ -504,7 +569,7 @@ export function train(w: World) {
   w.cool.fill(0);
   w.hp = Math.min(w.hp, maxHP(w.p));
   w.energy = 100;
-  w.shots = [];
+  clearShots(w);
   w.rain = null;
   w.dash = w.vx = 0;
   return true;
@@ -780,15 +845,14 @@ function hurt(w: World, dmg: number, x: number, fx: FX, force = 3) {
   w.push = (Math.sign(w.x - x) || -w.dir) * force * (block ? 0.55 : 1);
   w.vy = 3;
   w.chain = w.chainTime = 0;
-  impactPause(w, Math.sign(w.x - x) || -w.dir, 3);
+  impactPause(w, 3);
   fx("hurt", w.x, w.y + 36, "−" + dmg, Math.sign(w.x - x) || -w.dir, 3);
 }
-function impactPause(w: World, dir: number, weight: number) {
+function impactPause(w: World, weight: number) {
   w.freeze = Math.max(w.freeze, weight);
-  if (weight >= w.shake / 3) {
-    w.shake = weight * 3;
-    w.kick = dir;
-  }
+  // Trauma builds on each hit and decays by one per second. Light hits add
+  // little; finishers and damage taken reach about half a unit.
+  w.trauma = Math.min(1, w.trauma + 0.12 + weight * 0.12);
 }
 function hit(
   w: World,
@@ -839,7 +903,7 @@ function hit(
           : 2;
   if ((finisher || stagger) && !m.boss && m.kind !== 5 && m.kind !== 9)
     m.stun = Math.max(m.stun, finisher ? 18 : 12);
-  impactPause(w, dir, weight);
+  impactPause(w, weight);
   fx(
     "hit",
     m.x,
@@ -1036,41 +1100,41 @@ function cast(w: World, s: number, fx: FX) {
           ),
         )
       : 0;
-    for (const a of j === 1 && s === 2 ? [-0.65, 0, 0.65] : [0])
-      w.shots.push({
-        x: w.x,
-        y: w.y + 17,
-        style:
-          j === 2
-            ? s === 2
-              ? "fire"
-              : "magic"
-            : j === 3
-              ? "kunai"
-              : key === "crossbow"
-                ? "bolt"
-                : "arrow",
-        v: w.dir * (key === "crossbow" ? 8 : 6),
-        vy: aim + a,
-        dmg: d * (j === 1 && s === 2 ? 0.6 : 1),
-        hostile: false,
-        finisher: w.finisher,
-        mastery: s === 0 ? mastery : undefined,
-        pierce:
-          (j === 2 && s === 2) ||
-          key === "crossbow" ||
-          mastery === "kunai" ||
-          (mastery === "bow" && w.finisher),
-        ttl:
-          key === "kunai"
-            ? mastery === "kunai"
-              ? 58
-              : 29
+    for (const a of j === 1 && s === 2 ? [-0.65, 0, 0.65] : [0]) {
+      const b = nextShot(w);
+      b.x = w.x;
+      b.y = w.y + 17;
+      b.style =
+        j === 2
+          ? s === 2
+            ? "fire"
+            : "magic"
+          : j === 3
+            ? "kunai"
             : key === "crossbow"
-              ? 36
-              : 44,
-        hit: [],
-      });
+              ? "bolt"
+              : "arrow";
+      b.v = w.dir * (key === "crossbow" ? 8 : 6);
+      b.vy = aim + a;
+      b.dmg = d * (j === 1 && s === 2 ? 0.6 : 1);
+      b.hostile = false;
+      b.finisher = w.finisher;
+      b.mastery = s === 0 ? mastery : undefined;
+      b.pierce =
+        (j === 2 && s === 2) ||
+        key === "crossbow" ||
+        mastery === "kunai" ||
+        (mastery === "bow" && w.finisher);
+      b.ttl =
+        key === "kunai"
+          ? mastery === "kunai"
+            ? 58
+            : 29
+          : key === "crossbow"
+            ? 36
+            : 44;
+      w.shots.push(b);
+    }
     return;
   }
   if (j === 3 && s === 2 && foe && Math.abs(w.x - foe.x) < 150) {
@@ -1242,19 +1306,19 @@ function enemy(w: World, m: Mob, fx: FX) {
     t = ++m.t,
     cycle = t % 120;
   const dmg = 5 + Math.round(w.level * 1.7) + (m.boss ? 8 : m.elite ? 3 : 0);
-  const fire = (v: number, vy: number) =>
-    w.shots.push({
-      x: m.x,
-      y: m.y + 16,
-      v,
-      vy,
-      hostile: true,
-      force: impact[k],
-      dmg,
-      pierce: false,
-      ttl: 105,
-      hit: [],
-    });
+  const fire = (v: number, vy: number) => {
+    const b = nextShot(w);
+    b.x = m.x;
+    b.y = m.y + 16;
+    b.v = v;
+    b.vy = vy;
+    b.hostile = true;
+    b.force = impact[k];
+    b.dmg = dmg;
+    b.pierce = false;
+    b.ttl = 105;
+    w.shots.push(b);
+  };
   // Keep a committed attack facing its target. A small dead zone prevents
   // oscillation when a pursuing creature overlaps the player.
   const charging = k === 4 && cycle >= 70 && cycle < 99;
@@ -1479,7 +1543,7 @@ export function step(w: World, i: Input, fx: FX = () => {}) {
   const p = w.p;
   w.t++;
   w.day++;
-  if (w.shake) w.shake--;
+  if (w.trauma) w.trauma = Math.max(0, w.trauma - 1 / 60);
   if (w.healingDelay) w.healingDelay--;
   if (p.dishTicks && !--p.dishTicks) {
     p.dish = -1;
@@ -1637,52 +1701,62 @@ export function step(w: World, i: Input, fx: FX = () => {}) {
     w.rain = null;
   }
   for (const m of w.mobs) enemy(w, m, fx);
-  w.shots = w.shots.filter((b) => {
+  const shots = w.shots;
+  let kept = 0;
+  for (let i = 0; i < shots.length; i++) {
+    const b = shots[i];
+    const px = b.x,
+      py = b.y;
     b.x += b.v;
     b.y += b.vy;
+    let alive = true;
     if (b.hostile) {
-      if (Math.abs(w.x - b.x) < 14 && Math.abs(w.y + 18 - b.y) < 21) {
+      if (sweptHit(px, py, b.x, b.y, w.x, w.y + 18, 14, 21)) {
         hurt(w, b.dmg, w.x - Math.sign(b.v), fx, b.force);
-        return false;
+        alive = false;
       }
     } else {
       if (
         w.cache &&
         !w.cache.open &&
-        Math.abs(b.x - w.cache.x) < 16 &&
-        Math.abs(b.y - w.cache.y - 12) < 16
+        sweptHit(px, py, b.x, b.y, w.cache.x, w.cache.y + 12, 16, 16)
       ) {
         smash(w, fx);
-        if (!b.pierce) return false;
+        if (!b.pierce) alive = false;
       }
-      for (const m of w.mobs) {
-        if (
-          m.hp &&
-          m.y >= 0 &&
-          !b.hit.includes(m.home) &&
-          Math.abs(m.x - b.x) < 18 &&
-          Math.abs(m.y + 14 - b.y) < (m.boss ? 32 : 19)
-        ) {
-          hit(
-            w,
-            m,
-            b.dmg,
-            fx,
-            Math.sign(b.v),
-            b.finisher,
-            true,
-            b.mastery === "crossbow",
-          );
-          if (b.mastery === "wand") w.energy = Math.min(100, w.energy + 6);
-          if (!b.hit.length && b.mastery === "bow" && b.finisher)
-            w.p.arrows = Math.min(1e12, w.p.arrows + 1);
-          b.hit.push(m.home);
-          if (!b.pierce) return false;
+      if (alive)
+        for (const m of w.mobs) {
+          if (
+            m.hp &&
+            m.y >= 0 &&
+            !b.hit.includes(m.home) &&
+            sweptHit(px, py, b.x, b.y, m.x, m.y + 14, 18, m.boss ? 32 : 19)
+          ) {
+            hit(
+              w,
+              m,
+              b.dmg,
+              fx,
+              Math.sign(b.v),
+              b.finisher,
+              true,
+              b.mastery === "crossbow",
+            );
+            if (b.mastery === "wand") w.energy = Math.min(100, w.energy + 6);
+            if (!b.hit.length && b.mastery === "bow" && b.finisher)
+              w.p.arrows = Math.min(1e12, w.p.arrows + 1);
+            b.hit.push(m.home);
+            if (!b.pierce) {
+              alive = false;
+              break;
+            }
+          }
         }
-      }
     }
-    return --b.ttl > 0;
-  });
+    if (alive && --b.ttl > 0) shots[kept++] = b;
+    else retireShot(w, b);
+  }
+  shots.length = kept;
   // Resolve damage and spending first. Health takes priority during the
   // shared basement cooldown. Never spend supplies while resting in town.
   if (w.hp && w.level > 0 && !w.healingDelay) {

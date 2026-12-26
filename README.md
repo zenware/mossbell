@@ -108,7 +108,7 @@ In **Menu → Auto potions**, set separate thresholds for health (10–40%) and 
 | Collect nearby drops | Pick up | Z or Enter |
 | Map / inventory / menu | Top buttons | M / B / P or Escape |
 
-Health, mana and experience run from top to bottom. Skills use 12, 20 or 35 mana. Basic attacks are free. Mages recover 4 mana per second plus 0.1 per Intelligence, up to 8 per second before a tome adds 3. Menu includes automatic basic attacks, left-handed mode, sound, and FPS and simulation timing.
+Health, mana and experience run from top to bottom. Skills use 12, 20 or 35 mana. Basic attacks are free. Mages recover 4 mana per second plus 0.1 per Intelligence, up to 8 per second before a tome adds 3. Menu includes automatic basic attacks, left-handed mode, sound, and FPS, simulation and draw timing.
 
 - Knight charges, stuns and hits groups. Ranger fires from range and backflips. Mage blinks and freezes. Rogue moves quickly and can ambush foes.
 - Look for a gold ! above residents. Ask about local hunts, carry parcels between towns and help the armorers. Check Quests for progress.
@@ -186,3 +186,4 @@ Run `npm run pace` for four seeded level 1–20 playthroughs or `node pace.mjs 1
 - src/sound.ts generates 37 eight-bar scores across 14 themes with Web Audio. Willowbell uses Ionian folk melodies, Briarholt a Dorian jig, Ironward a Mixolydian march, Tideglass a Lydian boat song and Saffron Reach a Phrygian vamp with 3+3+2 accents. Mines use Aeolian drones. Each map seeds its own phrases, ornaments and tempo. Sound variation is independent of simulation randomness.
 - src/game.ts handles controls, menus, persistence, timing and effects.
 - src/shell.html supplies the layout. The build inlines JavaScript without external assets or runtime dependencies.
+- docs/engine.md maps the concepts from [gamedev-cheatsheet.com](https://gamedev-cheatsheet.com) onto Mossbell, answers what "engine" means here, and records which game-feel and performance practices are implemented or still worth borrowing.
