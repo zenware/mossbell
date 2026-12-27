@@ -30,6 +30,7 @@ import {
   circuit,
   branches,
   edges,
+  isTownStage,
 } from "./regions.ts";
 import {
   basementLock,
@@ -673,7 +674,7 @@ function mapPage() {
   }
   function pin(id: number, i: number, r: number) {
     const [x, y] = position(i, r),
-      town = !levels[id],
+      town = isTownStage(id),
       seen = known(id);
     const color = colors[Math.floor(i / 4)];
     const name = seen ? areas[id] : "Unexplored";
@@ -750,13 +751,13 @@ function mapPage() {
             "</small><h3>" +
             areas[id] +
             "</h3><p>" +
-            (levels[id]
-              ? "Level " +
+            (isTownStage(id)
+              ? "Town · Mayor, bank and four shops"
+              : "Level " +
                 levels[id] +
-                (edges.has(id) ? " · Rest at either gate" : "")
-              : "Town · Mayor, bank and four shops") +
+                (edges.has(id) ? " · Rest at either gate" : "")) +
             "</p>" +
-            (levels[id]
+            (packs[id]?.length
               ? "<small>" +
                 [...new Set(packs[id])].map((k) => beasts[k]).join(" · ") +
                 "</small>"
@@ -803,7 +804,7 @@ function mapPage() {
 function cartPage() {
   const choices = areas
     .map((a, i) =>
-      i !== p.stage && known(i) && !levels[i]
+      i !== p.stage && known(i) && isTownStage(i)
         ? button(
             a + " · " + fare + " GP",
             () => {

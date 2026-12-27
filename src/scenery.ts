@@ -1,4 +1,6 @@
 // Concept-sheet palettes: zenith, horizon, distant silhouettes, local accent.
+// Vista themes are keyed by render theme id; stage → theme lives in themes.ts.
+// Append a palette row and a matching switch case to add a new vista theme.
 // prettier-ignore
 const colors=[
  "58bdf4 fff3c8 67a6bf 84bd47","61c5fb ffe7a1 cfa052 f8c137","134865 8cf4bb 24686b 4a995b",
@@ -15,6 +17,7 @@ const colors=[
  "9e508d ffc187 69517c f87b40","406280 ffd99a 58577b 51ffe2","a880e4 ffcdb1 a575bd ff92b1",
  "090f26 225666 152139 77f6cb"
 ].map(row=>row.split(" ").map(s=>"#"+s))
+export const vistaThemeCount = colors.length;
 
 export function vista(
   c: CanvasRenderingContext2D,

@@ -59,6 +59,16 @@ export const themes = [
   2, 5, 8, 4, 6, 4, 3, 3, 3, 6, 6, 6,
 ];
 export type Gate = { x: number; to: number; y?: number };
+export const townStages = [
+  0,
+  schoolStart,
+  schoolStart + 1,
+  schoolStart + 2,
+  schoolStart + 3,
+];
+export function isTownStage(stage: number) {
+  return townStages.includes(stage);
+}
 export const gates: Gate[][] = areas.map(() => []);
 export const levels = areas.map(() => 0);
 levels[tower] = -1;

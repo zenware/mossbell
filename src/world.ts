@@ -23,6 +23,7 @@ import {
   openGates,
   mark,
   marked,
+  isTownStage,
 } from "./regions.ts";
 export {
   areas,
@@ -406,7 +407,10 @@ export function atGate(w: World) {
 }
 export function atCart(w: World) {
   return (
-    !w.inside && !w.level && w.y < 32 && Math.abs(w.x - cartX(w.stage)) < 45
+    !w.inside &&
+    isTownStage(w.stage) &&
+    w.y < 32 &&
+    Math.abs(w.x - cartX(w.stage)) < 45
   );
 }
 function arrive(w: World, n: number, x: number) {
@@ -436,7 +440,7 @@ export function ride(w: World, n: number) {
     !w.hp ||
     !atCart(w) ||
     n === w.stage ||
-    levels[n] !== 0 ||
+    !isTownStage(n) ||
     !marked(w.p.visited, n) ||
     w.p.coins < fare
   )

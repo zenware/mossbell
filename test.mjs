@@ -8,7 +8,11 @@ import {
   summits,
   basement,
   openGates,
+  townStages,
+  isTownStage,
 } from "./src/regions.ts";
+import { vistas, platforms, vistaFor, platformFor } from "./src/themes.ts";
+import { vistaThemeCount } from "./src/scenery.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -763,6 +767,26 @@ test("five towns form a cycle with three trails between them and one branch per 
         assert.ok(routes[branch[j - 1]].includes(branch[j]));
     }
   }
+});
+test("render themes are decoupled from stage IDs and cover every area", () => {
+  assert.equal(vistas.length, areas.length);
+  assert.equal(platforms.length, areas.length);
+  for (const [stage, view] of vistas.entries()) {
+    assert.ok(
+      Number.isInteger(view) && view >= 0 && view < vistaThemeCount,
+      "stage " + stage + " vista",
+    );
+    assert.equal(vistaFor(stage), view);
+  }
+  for (const [stage, look] of platforms.entries()) {
+    assert.ok(platforms.length > stage);
+    assert.equal(platformFor(stage), look);
+  }
+  const towns = [0, 9, 10, 11, 12];
+  assert.deepEqual([...townStages], towns);
+  for (let i = 0; i < areas.length; i++)
+    assert.equal(isTownStage(i), towns.includes(i), areas[i]);
+  assert.equal(isTownStage(-1), false);
 });
 test("each summit has a climbable secret gate that remembers its return address across reloads", () => {
   for (const summit of summits) {

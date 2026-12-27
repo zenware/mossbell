@@ -6,6 +6,7 @@ import { hero, portrait, emblem } from "./costume.ts";
 export { portrait } from "./costume.ts";
 import { creature, clearPoses } from "./creatures.ts";
 import { vista } from "./scenery.ts";
+import { platformFor, vistaFor } from "./themes.ts";
 
 import {
   basement,
@@ -13,7 +14,7 @@ import {
   openGates,
   edges,
   marked,
-  themes,
+  isTownStage,
 } from "./regions.ts";
 import {
   type World,
@@ -93,16 +94,13 @@ function background(w: World, width: number, town = false) {
     Math.max(0, ...w.ledges.map((p) => p[2]), ...w.clouds.map((p) => p[2])) +
     135;
   const size = town ? width : W + 400;
-  far = layer(size, () => vista(c, stage, size, G, 0, false));
+  const view = vistaFor(stage);
+  far = layer(size, () => vista(c, view, size, G, 0, false));
   const span = town ? width : W + 920;
-  near = layer(
-    span,
-    () => vista(c, stage, span, G, elevation, true),
-    elevation,
-  );
+  near = layer(span, () => vista(c, view, span, G, elevation, true), elevation);
 }
 function highlands() {
-  if (themes[stage] === tower) {
+  if (stage === tower) {
     box(0, G - 815, end + 90, 815, "#282644");
     for (let y = G - 16; y > G - 816; y -= 16)
       for (let x = 0; x < 1100; x += 37)
@@ -160,7 +158,7 @@ function scenery(w: World) {
       for (const [a, b, y] of w.ledges)
         platform(
           c,
-          stage,
+          platformFor(stage),
           a,
           G - y,
           stage === tower && !y ? end + 80 : b - a,
@@ -227,7 +225,8 @@ export const presentation = {
 // A twelve-minute cycle follows active play across portals. Only the
 // landscape receives the tint so enemies and attack tells stay readable.
 function daylight(w: World, cam: number, dy: number) {
-  if (w.inside || [6, 13, 29, 34, basement].includes(w.stage)) return;
+  // Indoor vista themes skip the overworld daylight tint.
+  if (w.inside || [6, 13, 29, 34, 36].includes(vistaFor(w.stage))) return;
   const sun = Math.cos((w.day * Math.PI) / 21600);
   const night = Math.max(0, -sun);
   const dusk = Math.max(0, 1 - Math.abs(sun) * 2);
@@ -443,21 +442,22 @@ export function draw(w: World) {
   }
   roads(w);
 
+  const view = vistaFor(stage);
   for (let j = 0; j < 34; j++) {
-    const wind = stage === 27 || stage === 18 || stage === 4;
+    const wind = view === 27 || view === 18 || view === 4;
     const x = cam + ((j * 147.37 + w.t * (wind ? 0.85 : 0.18)) % W);
     const y =
       G -
       dy -
-      ((j * 53.81 + w.t * (stage === 26 ? 0.35 : 0)) % G) +
+      ((j * 53.81 + w.t * (view === 26 ? 0.35 : 0)) % G) +
       Math.sin(j + w.t * 0.05) * 5;
-    if (stage === 27) box(x, y, 1, 7, "#bce8ff99");
-    else if ([6, 8, 18, 26, 29, 35].includes(stage))
+    if (view === 27) box(x, y, 1, 7, "#bce8ff99");
+    else if ([6, 8, 18, 26, 29, 35].includes(view))
       star(
         x,
         y,
         1 + Math.round(Math.sin(w.t * 0.05 + j)),
-        stage === 26 ? "#85faff" : cream,
+        view === 26 ? "#85faff" : cream,
       );
     else
       box(
@@ -465,7 +465,7 @@ export function draw(w: World) {
         y,
         wind ? 5 : 2,
         2,
-        [3, 9, 20, 21, 33].includes(stage) ? gold : cream,
+        [3, 9, 20, 21, 33].includes(view) ? gold : cream,
       );
   }
   trailProps(w);
@@ -953,11 +953,11 @@ function paintTown(w: World) {
             lantern(x + 17, G - 42);
           }
       }
-      platform(c, stage, 0, G, width, H - G + 5, rnd);
+      platform(c, platformFor(stage), 0, G, width, H - G + 5, rnd);
       if (interior) box(125, G, 212, 4, accent);
       else {
         for (const [a, b, y] of w.ledges.slice(1))
-          platform(c, stage, a, G - y, b - a, 16, rnd);
+          platform(c, platformFor(stage), a, G - y, b - a, 16, rnd);
         climbs(c, w, G);
       }
     },
@@ -1108,7 +1108,7 @@ function roads(w: World) {
       label("Rest", x, G - 99, "#a7ffe9");
     }
   }
-  if (w.level) return;
+  if (!isTownStage(w.stage)) return;
   const x = cartX(w.stage);
   wagon(c, x, G);
   label("Cart", x, G - 65);
@@ -1216,14 +1216,7 @@ function drops(w: World) {
           const pulse = presentation.reduced
             ? 0.82
             : 0.72 + 0.28 * Math.sin(w.t * 0.11 + x);
-          const halo = c.createRadialGradient(
-            0,
-            -5,
-            1,
-            0,
-            -5,
-            15 + tier * 4,
-          );
+          const halo = c.createRadialGradient(0, -5, 1, 0, -5, 15 + tier * 4);
           halo.addColorStop(0, hue + "cc");
           halo.addColorStop(1, hue + "00");
           c.save();

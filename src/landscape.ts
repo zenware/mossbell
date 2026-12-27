@@ -1,5 +1,6 @@
 import { brush, cream, ink, white, gold, type Brush } from "./brush.ts";
 import type { World } from "./world.ts";
+import type { PlatformTheme } from "./themes.ts";
 const bark = "#743946",
   vine = "#227153";
 function flower(b: Brush, x: number, y: number, r: number, color: string) {
@@ -22,9 +23,39 @@ function leaves(b: Brush, x: number, y: number, s: number) {
     }),
   );
 }
+type PlatformLook = {
+  garden?: { light: string; grass: string };
+  pier?: string;
+  sand?: boolean;
+  gem?: boolean;
+  stone?: boolean;
+  trim?: string;
+  body?: string;
+};
+// Platform looks are keyed by render theme, not stage ID. New maps can reuse
+// a theme; adding a new string to `platforms` in themes.ts requires a matching
+// entry here before TypeScript accepts the build.
+const platformThemes: Record<PlatformTheme, PlatformLook> = {
+  plain: {},
+  coral: { trim: "#ff9483" },
+  garden: { garden: { light: "#aee453", grass: "#459246" } },
+  "garden-deep": { garden: { light: "#aee453", grass: "#31835c" } },
+  "garden-ember": { garden: { light: "#ffc448", grass: "#bf5326" } },
+  "garden-lime": { garden: { light: "#dafe85", grass: "#459246" } },
+  pier: { pier: "#37bccb" },
+  "pier-peach": { pier: "#fe9b86" },
+  "pier-wisp": { pier: "#6942ad" },
+  "pier-gem": { pier: "#6942ad", gem: true, trim: "#dda5ff" },
+  "pier-stone": { pier: "#37bccb", stone: true },
+  sand: { sand: true },
+  "sand-glass": { sand: true, trim: "#fff3ff", body: "#9867aa" },
+  gem: { gem: true },
+  "gem-quartz": { gem: true, trim: "#ffb3ee" },
+  stone: { stone: true },
+};
 export function platform(
   c: CanvasRenderingContext2D,
-  stage: number,
+  theme: PlatformTheme,
   x: number,
   y: number,
   width: number,
@@ -33,58 +64,22 @@ export function platform(
 ) {
   const b = brush(c),
     { at, shade, rect, line, dot, path, star } = b;
-  const garden = [0, 1, 2, 10, 14, 15, 20, 23, 24, 25, 31, 32].includes(stage);
-  const pier = [3, 5, 11, 16, 17, 22, 26, 29].includes(stage);
-  const sand = [4, 12, 18, 19, 28, 30].includes(stage);
-  const gem = [6, 8, 27, 29, 34, 35].includes(stage);
-  const stone = [9, 22, 33, 36].includes(stage);
+  const look = platformThemes[theme];
+  const garden = look.garden;
+  const pier = look.pier;
+  const sand = !!look.sand;
+  const gem = !!look.gem;
+  const stone = !!look.stone;
   const tall = height > 26;
   const trim =
-    stage === 18
-      ? "#fff3ff"
-      : stage === 35
-        ? "#ffb3ee"
-        : stage === 29
-          ? "#dda5ff"
-          : gem
-            ? "#9becff"
-            : stone
-              ? "#dbd7d4"
-              : stage === 7
-                ? "#ff9483"
-                : sand
-                  ? "#ffd578"
-                  : "#f7b865";
+    look.trim ??
+    (gem ? "#9becff" : stone ? "#dbd7d4" : sand ? "#ffd578" : "#f7b865");
   const body =
-    stage === 18
-      ? "#9867aa"
-      : sand
-        ? "#b35036"
-        : gem
-          ? "#434281"
-          : stone
-            ? "#645678"
-            : "#763a45";
+    look.body ??
+    (sand ? "#b35036" : gem ? "#434281" : stone ? "#645678" : "#763a45");
   at(x, y, 1, 0, () => {
     if (tall && pier) {
-      rect(
-        0,
-        8,
-        width,
-        height,
-        0,
-        shade(
-          12,
-          height,
-          stage === 5
-            ? "#fe9b86"
-            : stage === 26 || stage === 29
-              ? "#6942ad"
-              : "#37bccb",
-          "#192247",
-        ),
-        0,
-      );
+      rect(0, 8, width, height, 0, shade(12, height, pier, "#192247"), 0);
       for (let u = 0; u < width; u += 67) {
         rect(u, 7, 12, height, 4, shade(7, height, "#bc7054", "#392138"), 2);
         line(`M${u + 3} 15v28`, "#f7a861", 1.4);
@@ -120,18 +115,7 @@ export function platform(
       }
     }
     if (garden) {
-      const light =
-        stage === 20 || stage === 31
-          ? "#ffc448"
-          : stage === 25
-            ? "#dafe85"
-            : "#aee453";
-      const grass =
-        stage === 20 || stage === 31
-          ? "#bf5326"
-          : stage === 10
-            ? "#31835c"
-            : "#459246";
+      const { light, grass } = garden;
       rect(0, 0, width, 14, 7, vine, 2);
       for (let u = 8; u < width - 6; u += 13) {
         const h = tall ? 12 + rnd(17) : 8 + rnd(6);

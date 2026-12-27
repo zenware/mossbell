@@ -179,8 +179,9 @@ Run `npm run pace` for four seeded level 1–20 playthroughs or `node pace.mjs 1
 - src/world.ts runs the fixed 60 Hz simulation, including enemy behavior, movement, combat and routes.
 - src/profile.ts holds character progression, seeded loot and save validation.
 - src/layout.ts defines ledges, rooftop routes, climbs and ascents for each saved area ID. The simulation and map preview use the same geometry.
-- src/scenery.ts paints the area palettes and layered landmarks from the concept sheets at runtime. No image files are required.
-- src/brush.ts provides shared drawing primitives. src/costume.ts draws characters and equipment for both gameplay and menus. src/landscape.ts paints platforms, buildings, carts, gates and climbs.
+- src/themes.ts maps each stage ID to a vista theme and a platform theme, so new areas can reuse existing scenery or platform looks. Towns use an explicit stage list rather than a level-zero convention.
+- src/scenery.ts paints the vista-theme palettes and layered landmarks from the concept sheets at runtime. No image files are required.
+- src/brush.ts provides shared drawing primitives. src/costume.ts draws characters and equipment for both gameplay and menus. src/landscape.ts paints themed platforms, buildings, carts, gates and climbs.
 - src/art.ts draws the scene on Canvas 2D at up to 3× logical resolution, capped at 2.3 million pixels.
 - src/creatures.ts constructs all 15 enemies from curves, gradients and joint transforms. It draws only the poses needed on screen and caches up to 16 per species until the area changes. Left and right poses share each cached frame. Facing follows the target, with movement taking priority during patrols, burrowing and charges. No sprite sheets ship to the browser.
 - src/workshop.ts validates workshop location, recipe membership, materials and bag capacity before crafting.

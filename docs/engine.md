@@ -207,12 +207,53 @@ lines when asking an AI to change Mossbell:
   and an easing curve (about 0.3 s for UI, overshoot sparingly), never with a
   per-frame random step.
 
+## Adding a location theme or extra map
+
+Stage IDs are save keys, so never reorder or reuse IDs `0–36`. Append new
+areas after `36`; the save parser, `visited`/`crates`/`secrets` bitsets and the
+map's `elevationMap()` accept appended IDs automatically.
+
+Rendering is deliberately one step removed from stage IDs:
+
+- **Vista themes (`src/scenery.ts`):** `vista()` and the `colors` palette table
+  are keyed by vista theme ID, not stage ID. `src/themes.ts` holds the
+  `vistas` table; new maps can point at an existing vista theme immediately.
+  A brand-new vista theme appends one palette row, a `vista()` switch case and
+  any ground-cover entries, then increments `vistaThemeCount`.
+- **Platform themes (`src/landscape.ts`):** `platform()` takes a named
+  `PlatformTheme` from `platformThemes` (`garden`, `pier`, `sand`, `gem`,
+  `stone`, `plain`, and their accent variants). `src/themes.ts` maps each
+  stage to one of those names. Adding a new string to `platforms` fails the
+  TypeScript build until a matching look exists in `platformThemes`.
+- **Ambient cues (`src/art.ts`):** indoor daylight opt-out, wind, rain,
+  fireflies and gold motes read the stage's vista theme, so a new map that
+  reuses a cave or desert vista inherits the matching atmosphere.
+- **Music (`src/regions.ts` + `src/sound.ts`):** `themes[stage]` selects one
+  of the musical settings; each new stage still gets its own seeded score.
+- **Towns:** `isTownStage()`/`townStages` in `src/regions.ts` mark the five
+  real towns. Do not create a non-town map at level `0`; map labels, cart
+  travel and the atlas read this explicit list instead of `!levels[id]`.
+
+To add an off-atlas spur such as a grotto or temple:
+
+1. Append the area name, music theme, level, vista index and platform theme.
+2. Add a `paths[newId]` shelf list in `src/layout.ts` (and any climb/cloud
+   geometry); the map preview reads the same layout.
+3. Add `packs[newId]` in `src/world.ts` and optional `roosts[newId]` for upper
+   decks. Add gates both ways with `road()` or matching `gates[...]` entries.
+4. Give the new area a `scenery.ts` vista case only if it needs a new visual
+   family; otherwise reuse an existing vista ID and palette.
+5. Update `test.mjs` expectations if the map topology (ring/branches) changes.
+   The atlas pin ring still draws the 20-node circuit and five branches; an
+   off-atlas spur appears in its parent area's exit list without a new pin.
+
 ## Where to look
 
 - Loop, input, UI, effects and persistence: `src/game.ts`
 - Simulation, combat, AI, drops and routing: `src/world.ts`
 - Rendering, camera, baked layers: `src/art.ts` plus `brush.ts`, `scenery.ts`,
-  `landscape.ts`, `costume.ts`, `creatures.ts`
+  `landscape.ts`, `costume.ts`, `creatures.ts`; stage → vista/platform theme
+  mapping lives in `src/themes.ts`
 - Content data: `regions.ts`, `layout.ts`, `lore.ts`, `wardrobe.ts`,
   `workshop.ts`, `profile.ts`
 - Audio: `src/sound.ts`
