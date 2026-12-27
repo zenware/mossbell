@@ -10,6 +10,7 @@ import {
   openGates,
   townStages,
   isTownStage,
+  spurs,
 } from "./src/regions.ts";
 import { vistas, platforms, vistaFor, platformFor } from "./src/themes.ts";
 import { vistaThemeCount } from "./src/scenery.ts";
@@ -742,15 +743,13 @@ test("0.5 saves migrate hand slots and retain item rolls", () => {
 test("five towns form a cycle with three trails between them and one branch per midpoint", () => {
   assert.equal(circuit.length, 20);
   assert.equal(branches.length, 5);
-  assert.equal(
-    new Set([
-      ...circuit,
-      ...branches.flatMap((b) => b.slice(1)),
-      tower,
-      basement,
-    ]).size,
-    areas.length,
-  );
+  const core = [
+    ...circuit,
+    ...branches.flatMap((b) => b.slice(1)),
+    tower,
+    basement,
+  ];
+  assert.equal(new Set(core).size, 37);
   for (const [i, id] of circuit.entries()) {
     assert.ok(routes[id].includes(circuit[(i + 1) % 20]));
     assert.equal(routes[id].length, i % 4 === 2 ? 3 : 2);
@@ -767,6 +766,20 @@ test("five towns form a cycle with three trails between them and one branch per 
         assert.ok(routes[branch[j - 1]].includes(branch[j]));
     }
   }
+  assert.equal(spurs.length, 8);
+  for (const [id, parent, x, level] of spurs) {
+    assert.ok(id > basement && id < areas.length);
+    assert.ok(core.includes(parent));
+    assert.ok(!core.includes(id));
+    assert.ok(!isTownStage(id));
+    assert.equal(levels[id], level);
+    assert.ok(gates[id].some((g) => g.to === parent && g.x === 48));
+    assert.ok(gates[parent].some((g) => g.to === id && g.x === x));
+  }
+  assert.equal(
+    new Set([...core, ...spurs.map(([id]) => id)]).size,
+    areas.length,
+  );
 });
 test("render themes are decoupled from stage IDs and cover every area", () => {
   assert.equal(vistas.length, areas.length);
@@ -996,7 +1009,7 @@ test("regional scores stay in mode across ornaments and chord changes", async ()
   });
 });
 
-test("all 37 locations have distinct traversable platforms and working climbs", () => {
+test("all locations have distinct traversable platforms and working climbs", () => {
   const signatures = new Set();
   for (let stage = 0; stage < areas.length; stage++) {
     const w = create();
@@ -1360,7 +1373,7 @@ test("every class shortcut reaches its shelf and Rangers spend one arrow", () =>
         w.ledges.some(([l, r, h]) => w.x >= l && w.x <= r && w.y === h),
       );
     }
-  assert.equal(count, 11);
+  assert.equal(count, 12);
 });
 test("highest ledge crates can be broken in melee and at range just once per character", () => {
   for (const [job, seed, kind] of [

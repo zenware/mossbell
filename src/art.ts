@@ -226,7 +226,11 @@ export const presentation = {
 // landscape receives the tint so enemies and attack tells stay readable.
 function daylight(w: World, cam: number, dy: number) {
   // Indoor vista themes skip the overworld daylight tint.
-  if (w.inside || [6, 13, 29, 34, 36].includes(vistaFor(w.stage))) return;
+  if (
+    w.inside ||
+    [6, 13, 29, 34, 36, 38, 39, 40, 44].includes(vistaFor(w.stage))
+  )
+    return;
   const sun = Math.cos((w.day * Math.PI) / 21600);
   const night = Math.max(0, -sun);
   const dusk = Math.max(0, 1 - Math.abs(sun) * 2);
@@ -444,20 +448,22 @@ export function draw(w: World) {
 
   const view = vistaFor(stage);
   for (let j = 0; j < 34; j++) {
-    const wind = view === 27 || view === 18 || view === 4;
+    const wind = view === 27 || view === 18 || view === 4 || view === 41;
+    const drift = view === 26 ? 0.35 : view === 38 ? 0.22 : 0;
     const x = cam + ((j * 147.37 + w.t * (wind ? 0.85 : 0.18)) % W);
     const y =
-      G -
-      dy -
-      ((j * 53.81 + w.t * (view === 26 ? 0.35 : 0)) % G) +
-      Math.sin(j + w.t * 0.05) * 5;
+      G - dy - ((j * 53.81 + w.t * drift) % G) + Math.sin(j + w.t * 0.05) * 5;
     if (view === 27) box(x, y, 1, 7, "#bce8ff99");
-    else if ([6, 8, 18, 26, 29, 35].includes(view))
+    else if ([6, 8, 18, 26, 29, 35, 38, 40, 42].includes(view))
       star(
         x,
         y,
         1 + Math.round(Math.sin(w.t * 0.05 + j)),
-        view === 26 ? "#85faff" : cream,
+        view === 26 || view === 38
+          ? "#85faff"
+          : view === 42
+            ? "#d6ff86"
+            : cream,
       );
     else
       box(
@@ -465,7 +471,7 @@ export function draw(w: World) {
         y,
         wind ? 5 : 2,
         2,
-        [3, 9, 20, 21, 33].includes(view) ? gold : cream,
+        [3, 9, 20, 21, 33, 44].includes(view) ? gold : cream,
       );
   }
   trailProps(w);

@@ -19,7 +19,7 @@ Entering an area shows a short location banner with its level or purpose. Boss m
 
 On level 4+ trails, look for a crowned elite. It has double health and drops at least tier 2 gear, triple gold and double experience. The two crown bosses gain new attacks at half health. Jump over the Cap King’s marked spore bed and step between the Sky Warden’s three lightning lanes.
 
-Each of the 30 hunting maps has a high crate you can break once per character. It has a 35% chance of rare or better gear, a 35% chance of gold and a 30% chance of being empty. Break it with an attack and pick up the drops before reloading. On eleven tall trails, use the class marker at ground level for a shortcut. Knights break a seal to launch upward, Rangers spend one arrow to lower a climbable rope, Mages ride a rune and Rogues kick between walls. All original climbs remain open to Travelers.
+Every hunting map has a high crate you can break once per character. It has a 35% chance of rare or better gear, a 35% chance of gold and a 30% chance of being empty. Break it with an attack and pick up the drops before reloading. On twelve tall trails, use the class marker at ground level for a shortcut. Knights break a seal to launch upward, Rangers spend one arrow to lower a climbable rope, Mages ride a rune and Rogues kick between walls. All original climbs remain open to Travelers.
 
 Outdoor light changes over twelve minutes of active play. The cycle continues across gates and restarts at midday when you load a character.
 
@@ -68,6 +68,8 @@ Every location has a hand-authored platform layout. Select a discovered stop on 
 Five towns share a circular road. Leave Willowbell to the left or right and cross three hunting maps to reach another town. Every portal has a return gate. Tap a stop on the map to inspect the area's exits and local monsters. The gold ring marks your position.
 
 Near each town the trails are level 1–2, with a safe resting area and ladder at both ends. The level 4 midpoint has a third portal leading to progressively harder level 7, 11 and 16 hunts. Levels are recommendations. Look for the same creatures at higher levels. Some slimes live high in the canopy.
+
+Eight off-atlas side areas branch from the hunting trails: Overgrown Temple (Lv 9), Bioluminescent Grotto (Lv 10), Leviathan Graveyard (Lv 10), Glacier Cave (Lv 13), Airship Dock (Lv 17), Bamboo Forest (Lv 9), Cliffside Monastery (Lv 13) and Clockwork Tower (Lv 14). Each has its own gate on the parent trail, a return gate, upper patrols and its own climb layout. Clockwork Tower is the twelfth tall trail with a class shortcut. Off-atlas exits appear in the parent area’s map details rather than as ring pins.
 
 Climb one ladder above any Belltower entrance to reach four shortcuts. They connect Mooncap Keep, Sky Ruins, Amber Vault, Iron Tusk Peak and Quartz Summit. You can travel to a summit before visiting it on foot.
 
@@ -175,7 +177,7 @@ For the optional multi-touch regression test, build the client, run `npm install
 Run `npm run pace` for four seeded level 1–20 playthroughs or `node pace.mjs 1` for the Ranger route alone. The script runs actual movement, combat, hit pauses, drops, spending, travel, training and death recovery at 60 ticks per simulated second without rendering. It asserts 30–60 minutes per route. These are continuous hunting runs with no menus, side quests or tower bonus. They measure a repeatable baseline. Run `npm run pace -- --compare` to compare a generalist using starter gear, a character investing in class attack and equipping drops, and that same strategy with health potions purchased in towns. The simulation skips shopping time. The 30–60 minute target applies to the equipped run without potions.
 
 - src/lore.ts defines regional stories, food, the ferry quest and creature materials.
-- src/regions.ts defines the loop, hunting branches, gate pairs, encounter levels and local equipment preferences.
+- src/regions.ts defines the loop, hunting branches, off-atlas spurs, gate pairs, encounter levels and local equipment preferences.
 - src/world.ts runs the fixed 60 Hz simulation, including enemy behavior, movement, combat and routes.
 - src/profile.ts holds character progression, seeded loot and save validation.
 - src/layout.ts defines ledges, rooftop routes, climbs and ascents for each saved area ID. The simulation and map preview use the same geometry.
@@ -186,7 +188,7 @@ Run `npm run pace` for four seeded level 1–20 playthroughs or `node pace.mjs 1
 - src/creatures.ts constructs all 15 enemies from curves, gradients and joint transforms. It draws only the poses needed on screen and caches up to 16 per species until the area changes. Left and right poses share each cached frame. Facing follows the target, with movement taking priority during patrols, burrowing and charges. No sprite sheets ship to the browser.
 - src/workshop.ts validates workshop location, recipe membership, materials and bag capacity before crafting.
 - src/wardrobe.ts contains stable design IDs, dyes, class restrictions and stat choices.
-- src/sound.ts generates 37 eight-bar scores across 14 themes with Web Audio. Willowbell uses Ionian folk melodies, Briarholt a Dorian jig, Ironward a Mixolydian march, Tideglass a Lydian boat song and Saffron Reach a Phrygian vamp with 3+3+2 accents. Mines use Aeolian drones. Each map seeds its own phrases, ornaments and tempo. Sound variation is independent of simulation randomness.
+- src/sound.ts generates 45 eight-bar scores across 16 themes with Web Audio. Willowbell uses Ionian folk melodies, Briarholt a Dorian jig, Ironward a Mixolydian march, Tideglass a Lydian boat song and Saffron Reach a Phrygian vamp with 3+3+2 accents. Mines use Aeolian drones. Each map seeds its own phrases, ornaments and tempo. Sound variation is independent of simulation randomness.
 - src/game.ts handles controls, menus, persistence, timing and effects.
 - src/shell.html supplies the layout. The build inlines JavaScript without external assets or runtime dependencies.
 - docs/engine.md maps the concepts from [gamedev-cheatsheet.com](https://gamedev-cheatsheet.com) onto Mossbell, answers what "engine" means here, and records which game-feel and performance practices are implemented or still worth borrowing.

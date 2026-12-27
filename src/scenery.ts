@@ -15,7 +15,11 @@ const colors=[
  "201952 8d93cd 444679 e7a6ff","f68f4d fff1b6 d98948 27b0a2","221d58 967bdd 443272 d45ced",
  "522039 ffba47 9f4529 ffb51c","4c2336 ffbd61 874938 ee9643","63a4d9 ffd397 946158 ffe6ba",
  "9e508d ffc187 69517c f87b40","406280 ffd99a 58577b 51ffe2","a880e4 ffcdb1 a575bd ff92b1",
- "090f26 225666 152139 77f6cb"
+ "090f26 225666 152139 77f6cb",
+ "1d5b52 e5e9a5 315f55 e3d06a","141638 5b5fc7 25315f 67f8e6",
+ "21244d f0b7a0 4a3f63 8fe6d4","173a66 cdeeff 3d6288 d8f6ff",
+ "399fe6 ffe7b5 7b7fc4 ffc45c","2e8a72 f3f6bb 336c56 c9ec66",
+ "f29b6b ffe6bd 8c678f f4cc67","182a33 e6b56a 3f3d5b ffc24d"
 ].map(row=>row.split(" ").map(s=>"#"+s))
 export const vistaThemeCount = colors.length;
 
@@ -238,7 +242,9 @@ export function vista(
       dot(u - 5, v - 18, a * 0.28, a * 0.14, "#fff46947");
     }
   }
-  const night = [6, 7, 13, 24, 26, 27, 29, 30, 31, 36].includes(id);
+  const night = [6, 7, 13, 24, 26, 27, 29, 30, 31, 36, 38, 39, 40, 44].includes(
+    id,
+  );
   if (!mid) {
     const gradient = c.createLinearGradient(0, 0, 0, g);
     gradient.addColorStop(0, sky);
@@ -863,10 +869,235 @@ export function vista(
         for (let i = 0; i < 18; i++)
           dot(x - 8 + r(94), -98 + r(16), 12, 6, leaf);
         break;
+      case 37: {
+        for (const d of [-1, 1]) {
+          const u = x + d * 86;
+          rect(u - 22, -122, 44, 122, rock);
+          rect(u - 28, -130, 56, 12, haze);
+          for (let j = 0; j < 5; j++)
+            rect(u - 20 + (j % 2) * 10, -116 + j * 23, 34, 3, dark);
+          dot(u, -132, 30, 12, leaf);
+        }
+        rect(x - 58, -92, 116, 92, rock);
+        poly(dark, x - 70, -92, x - 48, -128, x + 48, -128, x + 70, -92);
+        dot(x, -112, 24, 15, haze);
+        dot(x, -112, 14, 9, tint);
+        line(x - 64, -88, x + 64, -88, gold, 3);
+        for (let j = 0; j < 6; j++) {
+          const u = x - 104 + j * 42;
+          line(u, -118 - (j % 2) * 14, u + 8, -28, leaf, 4);
+          dot(u + 8, -28, 11, 6, leaf);
+          bloom(u - 4, -124 - (j % 2) * 14, 5, j % 2 ? cream : tint);
+        }
+        break;
+      }
+      case 38: {
+        for (const d of [-1, 1]) {
+          const a = x + d * 104;
+          poly(
+            rock,
+            a - 32 * d,
+            0,
+            a - 10 * d,
+            -164,
+            a + 34 * d,
+            -128,
+            a + 58 * d,
+            0,
+          );
+        }
+        for (let j = 0; j < 5; j++) {
+          const u = x - 96 + j * 48,
+            h = 58 + r(54);
+          rect(u - 4, -h, 8, h, wood);
+          dot(u, -h - 7, 23, 12, "#7bf7e2");
+          glow(u, -h - 7, 40, "#58f3e0");
+          dot(u - 6, -h - 9, 5, 3, cream);
+        }
+        for (let j = 0; j < 12; j++) {
+          const u = x - 130 + r(260),
+            v = -70 - r(130);
+          glow(u, v, 13, tint);
+          dot(u, v, 2, 2, cream);
+        }
+        bloom(x + 18, -22, 8, tint);
+        break;
+      }
+      case 39: {
+        line(x - 124, -14, x + 124, -26, "#d6c4a5", 9);
+        for (let j = 0; j < 5; j++) {
+          const u = x - 98 + j * 45,
+            h = 144 + r(35);
+          poly("#eadcbd", u, -18, u + 16, -h, u + 30, -h + 6, u + 20, -18);
+          poly(
+            "#b7a38c",
+            u + 14,
+            -20,
+            u + 25,
+            -h + 12,
+            u + 32,
+            -h + 10,
+            u + 24,
+            -20,
+          );
+        }
+        dot(x - 98, -48, 32, 24, "#f2e5c9");
+        dot(x - 108, -34, 15, 11, "#f2e5c9");
+        dot(x - 106, -48, 5, 5, dark);
+        line(x - 82, -66, x - 70, -88, "#f2e5c9", 5);
+        line(x - 90, -64, x - 84, -90, "#f2e5c9", 5);
+        for (let j = 0; j < 7; j++) {
+          const u = x - 70 + j * 27;
+          glow(u, -6 - (j % 3) * 4, 12, tint);
+          dot(u, -6 - (j % 3) * 4, 3, 2, tint);
+        }
+        break;
+      }
+      case 40: {
+        for (const d of [-1, 1]) {
+          const a = x + d * 112;
+          poly("#d7f5ff", a - 26, 0, a - 12, -152, a + 8, -196, a + 36, 0);
+          poly("#93c8e8", a + 2, 0, a + 12, -118, a + 22, 0);
+        }
+        for (let j = 0; j < 5; j++) {
+          const u = x - 84 + j * 42,
+            h = 82 + r(92);
+          crystal(u, 0, h, 17 + r(9), j % 2 ? tint : "#a8e7ff");
+        }
+        falls(x + 62, -170, 30);
+        for (let j = 0; j < 7; j++) {
+          const u = x - 40 + r(150),
+            v = -196 - r(52);
+          dot(u, v, 17, 6, "#e9fbff");
+        }
+        break;
+      }
+      case 41: {
+        for (let j = 0; j < 4; j++) {
+          const u = x - 104 + j * 68,
+            v = -96 - (j % 2) * 32;
+          dot(u, v, 36, 17, "#fff9e6");
+          dot(u + 15, v - 10, 27, 15, "#fff9e6");
+        }
+        dot(x - 6, -184, 82, 54, tint);
+        poly(
+          "#e9675b",
+          x - 54,
+          -184,
+          x + 4,
+          -242,
+          x + 56,
+          -184,
+          x + 32,
+          -158,
+          x - 30,
+          -158,
+        );
+        line(x - 44, -184, x + 46, -184, cream, 3);
+        line(x - 26, -158, x - 38, -112, wood, 3);
+        line(x + 30, -158, x + 42, -112, wood, 3);
+        rect(x - 44, -116, 88, 28, "#8c5a48");
+        rect(x - 40, -110, 80, 8, gold);
+        line(x, -150, x, -16, wood, 5);
+        line(x - 86, -124, x + 86, -124, wood, 3);
+        for (const d of [-70, 70]) {
+          rect(x + d - 24, -92, 48, 22, "#9a6040");
+          line(x + d, -70, x + d, 0, wood, 4);
+          glow(x + d, -92, 26, tint);
+        }
+        for (let j = 0; j < 8; j++)
+          dot(x - 120 + r(240), -r(70), 20, 5, "#fff8dd99");
+        break;
+      }
+      case 42: {
+        for (let j = 0; j < 11; j++) {
+          const u = x - 112 + j * 23,
+            h = 144 + r(118);
+          rect(u, -h, 6, h, j % 2 ? "#4f9a45" : "#75b84f");
+          for (let k = 18; k < h; k += 27)
+            line(u, -k, u + 7, -k - 2, "#2f6f48", 1.6);
+          line(u, -h, u + 20, -h - 9, leaf, 3);
+          line(u, -h + 20, u - 17, -h + 10, leaf, 3);
+          if (j % 3 === 1) {
+            glow(u + 4, -h - 16, 36, tint);
+            rect(u + 1, -h - 8, 9, 13, tint);
+            rect(u + 3, -h + 5, 5, 15, wood);
+          }
+        }
+        line(x - 102, -12, x + 102, -12, wood, 5);
+        for (let j = 0; j < 6; j++) {
+          const u = x - 96 + j * 38;
+          line(u, -12, u, -56, wood, 3);
+          rect(u - 12, -78, 24, 22, "#8f563f");
+          rect(u - 10, -76, 20, 18, "#df9a5c");
+        }
+        break;
+      }
+      case 43: {
+        poly(
+          rock,
+          x - 136,
+          0,
+          x - 88,
+          -118,
+          x - 34,
+          -174,
+          x + 52,
+          -170,
+          x + 116,
+          -88,
+          x + 144,
+          0,
+        );
+        rect(x - 42, -136, 84, 136, haze);
+        rect(x - 36, -124, 72, 124, "#7d638a");
+        poly("#a84a55", x - 58, -136, x - 6, -182, x + 58, -136);
+        line(x - 6, -180, x - 6, -204, gold, 4);
+        bell(x - 6, -198);
+        for (let j = 0; j < 3; j++) {
+          const u = x - 28 + j * 24;
+          rect(u - 8, -98, 16, 36, "#33294b");
+          dot(u, -110, 8, 8, "#33294b");
+        }
+        rect(x - 10, -58, 20, 58, wood);
+        line(x - 52, -50, x + 52, -50, gold, 2);
+        for (let j = 0; j < 14; j++) {
+          const u = j % 2 ? x + 84 + r(48) : x - 122 + r(44);
+          dot(u, -r(10), 3, 2, j % 4 < 2 ? cream : tint);
+        }
+        for (let j = 0; j < 4; j++) {
+          const u = x - 118 + r(236);
+          dot(u, -6, 16, 6, leaf);
+          bloom(u, -14, 4, j % 2 ? cream : tint);
+        }
+        break;
+      }
+      case 44: {
+        wheel(x - 46, -86, 58, tint);
+        wheel(x + 72, -140, 42, "#7e6a9c");
+        rect(x - 34, -188, 22, 188, rock);
+        rect(x - 38, -198, 30, 12, gold);
+        line(x - 24, -94, x + 46, -94, wood, 6);
+        dot(x + 10, -94, 11, 11, gold);
+        dot(x + 10, -94, 4, 4, dark);
+        line(x + 28, -142, x + 28, -94, "#b8a6c9", 3);
+        for (let j = 0; j < 6; j++) {
+          const u = x - 92 + j * 37;
+          glow(u, -26, 18, tint);
+          dot(u, -26, 7, 4, j % 2 ? tint : "#6b5a87");
+        }
+        for (let j = 0; j < 5; j++) {
+          const u = x - 108 + r(216),
+            v = -112 - r(70);
+          glow(u, v, 10, tint);
+          dot(u, v, 2, 2, cream);
+        }
+        break;
+      }
     }
     c.restore();
   }
-  if ([0, 1, 2, 5, 10, 14, 15, 20, 23, 25].includes(id)) {
+  if ([0, 1, 2, 5, 10, 14, 15, 20, 23, 25, 42].includes(id)) {
     for (let x = 0; x < w; x += 12) {
       const h = 22 + Math.sin(x / 49) * 10 + r(17);
       dot(x, -4, 20, h, leaf);
@@ -874,11 +1105,11 @@ export function vista(
       bloom(x, -h - 5, 2 + r(3), r(3) ? cream : "#ff8593");
     }
   }
-  if ([6, 29, 30, 31, 34, 36].includes(id)) {
+  if ([6, 29, 30, 31, 34, 36, 38, 40].includes(id)) {
     for (let x = 0; x < w; x += 17) {
       const v = -Math.floor((logicalHeight - extra) * 0.68) + r(31);
       poly(dark, x - 17, roof, x + 23, roof, x + 21, v, x, v + r(27));
-      if (id === 6 || id === 29)
+      if (id === 6 || id === 29 || id === 38 || id === 40)
         poly(tint, x, v, x + 12, v - 12, x + 4, v + 39);
     }
   }
@@ -907,7 +1138,7 @@ export function vista(
       }
     }
   }
-  if ([5, 11, 16, 17, 18, 26, 29].includes(id))
+  if ([5, 11, 16, 17, 18, 26, 29, 38].includes(id))
     water(
       id === 18 ? -42 : -23,
       id === 18
@@ -916,7 +1147,9 @@ export function vista(
           ? "#de807f"
           : id === 26 || id === 29
             ? "#423693"
-            : "#3dbbc8",
+            : id === 38
+              ? "#2d6f8a"
+              : "#3dbbc8",
     );
   if (id !== 13) rect(0, roof, w, -roof, haze + "21");
 }

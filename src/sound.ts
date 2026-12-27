@@ -115,6 +115,12 @@ const settings: [Style, number, number][] = [
   [boat, 49, 0.261],
   [dunes, 45, 0.148],
   [{ ...folk, figure: [0, 4, 7, 9, 7, 4] }, 48, 0.32],
+  [{ ...boat, mode: "Aeolian", chords: [0, 5, 3, 0] }, 45, 0.29],
+  [
+    { ...march, chords: [0, 5, 3, 0], figure: [0, 4, 7, 4, 0, 2, 7, 4] },
+    43,
+    0.172,
+  ],
 ];
 export function compose(stage: number) {
   const theme = themes[stage];

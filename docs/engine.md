@@ -234,6 +234,14 @@ Rendering is deliberately one step removed from stage IDs:
   real towns. Do not create a non-town map at level `0`; map labels, cart
   travel and the atlas read this explicit list instead of `!levels[id]`.
 
+The current world uses that pipeline for eight off-atlas spurs (areas
+`37–44`, listed in the exported `spurs` table): Overgrown Temple,
+Bioluminescent Grotto, Leviathan Graveyard, Glacier Cave, Airship Dock,
+Bamboo Forest, Cliffside Monastery and Clockwork Tower. Each hangs off a
+branch trail, has a symmetric return gate, six or seven authored shelves,
+two upper-deck roosts, its own vista palette/case, and reuses a platform theme.
+Clockwork Tower reaches 212 units so it also receives the class shortcut.
+
 To add an off-atlas spur such as a grotto or temple:
 
 1. Append the area name, music theme, level, vista index and platform theme.

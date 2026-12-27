@@ -15,6 +15,17 @@ export const branches = [
   [22, 6, 34, 35],
 ];
 export const summits = branches.map((b) => b[3]);
+// Optional off-atlas spur maps: [area ID, parent area, gate x, level].
+export const spurs: [number, number, number, number][] = [
+  [37, 24, 1000, 9], // Overgrown Temple
+  [38, 26, 960, 10], // Bioluminescent Grotto
+  [39, 28, 960, 10], // Leviathan Graveyard
+  [40, 29, 1040, 13], // Glacier Cave
+  [41, 8, 860, 17], // Airship Dock
+  [42, 31, 1040, 9], // Bamboo Forest
+  [43, 32, 900, 13], // Cliffside Monastery
+  [44, 34, 920, 14], // Clockwork Tower
+];
 export const areas = [
   "Willowbell",
   "Honeyleaf Hill",
@@ -53,10 +64,18 @@ export const areas = [
   "Golem Works",
   "Quartz Summit",
   "Belltower Basement",
+  "Overgrown Temple",
+  "Bioluminescent Grotto",
+  "Leviathan Graveyard",
+  "Glacier Cave",
+  "Airship Dock",
+  "Bamboo Forest",
+  "Cliffside Monastery",
+  "Clockwork Tower",
 ];
 export const themes = [
   0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 2, 2, 5, 5, 4, 4, 3, 3, 6, 1, 2,
-  2, 5, 8, 4, 6, 4, 3, 3, 3, 6, 6, 6,
+  2, 5, 8, 4, 6, 4, 3, 3, 3, 6, 6, 6, 2, 14, 13, 6, 8, 10, 9, 15,
 ];
 export type Gate = { x: number; to: number; y?: number };
 export const townStages = [
@@ -101,6 +120,12 @@ for (const branch of branches) {
     levels[id] = [7, 11, 16][i];
     neighbors[id] = neighbors[middle];
   }
+}
+// Off-atlas spurs hang from branch trails and reuse a branch's material bias.
+for (const [id, parent, x, level] of spurs) {
+  road(parent, id, x);
+  levels[id] = level;
+  neighbors[id] = neighbors[parent];
 }
 // On the upper walk only. The original ground-level routes stay intact.
 for (const from of summits) {
