@@ -74,6 +74,7 @@ import {
   summit,
   ring,
   claim,
+  bossStatus,
   create,
   step,
   travel,
@@ -162,6 +163,9 @@ let jump = false,
   auto = false,
   mirror = false,
   storageOK = true;
+let bannerTicks = 0,
+  lastPlace = "",
+  bossKey = "";
 type Particle = (typeof particles)[number];
 type FloatLabel = (typeof floats)[number];
 type Ring = (typeof rings)[number];
@@ -390,6 +394,11 @@ function resetFX() {
   for (const a of rings) ringPool.push(a);
   particles.length = floats.length = rings.length = 0;
   el("toast").textContent = "";
+  el("banner").classList.remove("show");
+  bannerTicks = 0;
+  lastPlace = "";
+  bossKey = "";
+  el("bossbar").hidden = true;
   delay = 0;
 }
 function start(i: number, a: Profile) {
@@ -408,13 +417,6 @@ function arrive() {
   resetFX();
   draw(w);
   close();
-  toast(
-    w.stage === basement
-      ? "Meals and potions share a 5s cooldown"
-      : w.stage === tower
-        ? "Climb the tower · gather six chimes"
-        : areas[w.stage] + (w.level ? " · Lv " + w.level : ""),
-  );
 }
 function close() {
   clean();
@@ -2417,7 +2419,64 @@ function bar(v: number, max: number, col: string) {
   );
 }
 let prev = "";
+function placeInfo() {
+  if (w.inside) {
+    const s = school(w);
+    return { title: s.hall, sub: "Training hall · " + s.teacher };
+  }
+  if (w.stage === tower)
+    return {
+      title: areas[tower],
+      sub: w.p.rang ? "Dawn chorus" : "Climb the tower · gather six chimes",
+    };
+  if (w.stage === basement)
+    return {
+      title: areas[basement],
+      sub: "Lv 20 · Meals and potions share a 5s cooldown",
+    };
+  return {
+    title: areas[w.stage],
+    sub: w.level ? "Lv " + w.level + " · Hunting trail" : "Town",
+  };
+}
+function showBanner() {
+  const info = placeInfo(),
+    b = el("banner");
+  b.classList.remove("show");
+  void b.offsetWidth;
+  (b.querySelector("strong") as HTMLElement).textContent = info.title;
+  (b.querySelector("small") as HTMLElement).textContent = info.sub;
+  b.classList.add("show");
+  bannerTicks = 160;
+}
+function syncBoss() {
+  const box = el("bossbar"),
+    s = bossStatus(w);
+  if (!s) {
+    if (bossKey) {
+      bossKey = "";
+      box.hidden = true;
+    }
+    return;
+  }
+  const key = [s.kind, s.hp, s.max, s.phase, s.warning].join();
+  if (key === bossKey) return;
+  bossKey = key;
+  box.hidden = false;
+  box.setAttribute("aria-label", s.name + " health");
+  el("bossname").textContent = s.name;
+  el("bossphase").textContent = s.phase === 2 ? "Phase II" : "Phase I";
+  el("bosshp").style.width =
+    Math.max(0, Math.min(100, (s.hp / s.max) * 100)) + "%";
+  el("bosswarn").textContent = s.warning;
+}
 function hud() {
+  const place = (w.inside ? "h:" : "a:") + w.stage;
+  if (place !== lastPlace) {
+    lastPlace = place;
+    showBanner();
+  }
+  const bhp = maxHP(p);
   const key = [
     w.inside,
     w.chain,
@@ -2442,7 +2501,7 @@ function hud() {
     atGate(w)?.to,
     nearby(w).length,
     perf,
-    maxHP(p),
+    bhp,
     points(p, true),
   ].join();
   if (key !== prev) {
@@ -2463,6 +2522,25 @@ function hud() {
       ? Math.ceil(w.healingDelay / 60) + "s"
       : "◆ " + p.manaPotions;
     mana.disabled = !!w.healingDelay || !p.manaPotions || w.energy >= 100;
+    const buffs: string[] = [];
+    if (p.dishTicks)
+      buffs.push(
+        '<span class="buff dish" title="' +
+          customs[p.dish].special +
+          '">✦ ' +
+          dishStatus() +
+          "</span>",
+      );
+    if (p.boostedKills && p.level < 20)
+      buffs.push(
+        '<span class="buff xp" title="Potion XP bonus">XP+ ' +
+          p.boostedKills +
+          "</span>",
+      );
+    if (!p.rest && w.hp < bhp)
+      buffs.push(
+        '<span class="buff regen" title="Recovering health">✚ regen</span>',
+      );
     el("vitals").innerHTML =
       row(
         "<span>Lv " +
@@ -2470,21 +2548,31 @@ function hud() {
           "</span><span>♥ " +
           w.hp +
           "/" +
-          maxHP(p) +
-          (w.hp < maxHP(p)
+          bhp +
+          (w.hp < bhp
             ? p.rest
               ? " · " + Math.ceil(p.rest / 60) + "s"
               : " +"
             : "") +
-          "</span><strong>" +
+          "</span>" +
+          (w.chain
+            ? '<span class="combo' +
+              (w.chain === 2 ? " ready" : "") +
+              '">⚔ ×' +
+              w.chain +
+              (w.chain === 2 ? " ★" : "") +
+              "</span>"
+            : "") +
+          "<strong>" +
           p.coins +
           "g" +
           (p.job === 1 ? " · ➶ " + p.arrows : "") +
           "</strong>",
       ) +
-      bar(w.hp, maxHP(p), "#ff716e") +
+      bar(w.hp, bhp, "#ff716e") +
       bar(w.energy, 100, "#5ed7ea") +
-      bar(p.level === 20 ? need(p) : p.xp, need(p), "#ffd56a");
+      bar(p.level === 20 ? need(p) : p.xp, need(p), "#ffd56a") +
+      (buffs.length ? '<div class="buffs">' + buffs.join("") + "</div>" : "");
     el("location").textContent =
       (w.inside ? school(w).hall : areas[p.stage]) +
       (w.stage === tower
@@ -2494,10 +2582,6 @@ function hud() {
         : w.level
           ? " · Lv " + w.level
           : "");
-    if (p.boostedKills && p.level < 20)
-      el("location").textContent += " · XP+ " + p.boostedKills;
-    el("meal").textContent = dishStatus();
-    el("meal").hidden = !p.dishTicks;
     el("context").hidden = !context();
     const g = atGate(w);
     el("context").textContent =
@@ -2541,8 +2625,10 @@ function hud() {
       n > 0 || w.energy < [12, 20, 35][k] || p.arrows < arrowCost(p, k + 1),
     );
   });
+  syncBoss();
 }
 function updateFX() {
+  if (bannerTicks && !--bannerTicks) el("banner").classList.remove("show");
   if (delay && !--delay) el("toast").textContent = "";
   for (let j = particles.length - 1; j >= 0; j--) {
     const a = particles[j];

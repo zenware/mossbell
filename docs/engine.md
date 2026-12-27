@@ -140,6 +140,29 @@ The gaps identified in the first pass have been closed where they mattered:
   between ticks against players, crates and enemies instead of only its new
   position.
 
+## HUD and feedback vocabulary pass
+
+A pass over common game-development vocabulary found most concepts already in
+Mossbell (telegraphing, invincibility frames, hit stop, knockback, damage
+numbers, loot drops, elites, fast travel, parallax layers and the world map).
+Five missing HUD and feedback ideas were added as small, local changes:
+
+- **Location banner:** `#banner` in `src/shell.html` fades in once per area or
+  hall change, driven by `placeInfo()` and `showBanner()` in `src/game.ts`.
+  Its subtitle carries the old arrival hints for the tower and basement.
+- **Boss health bar:** `bossStatus()` in `src/world.ts` snapshots the living
+  boss's health, phase and locked dodge warning from the same timers as the
+  canvas telegraph. `syncBoss()` updates `#bossbar`; the canvas keeps only the
+  lane and flood warnings.
+- **Combo counter:** the vitals row shows `⚔ ×1` / `⚔ ×2 ★` from `w.chain`,
+  matching the existing gold attack button without changing the combo rules.
+- **Buff icons:** specialty meals, the potion XP buff and active regeneration
+  render as compact `.buff` chips inside the vitals panel.
+- **Rarity glow:** gear drops with tier 1 or better emit a pulsing halo in
+  `drops()` (`src/art.ts`) using the same `hues[tier]` palette as the inventory.
+
+`test.mjs` covers the boss snapshot's phase and warning transitions.
+
 ## Remaining ideas
 
 1. **Render interpolation (optional).** Draw still shows the latest 60 Hz

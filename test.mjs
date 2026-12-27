@@ -26,6 +26,7 @@ import {
   drink,
   nearby,
   warningTicks,
+  bossStatus,
   rescue,
   schools,
   schoolStart,
@@ -1431,6 +1432,45 @@ test("boss special attacks lock a target, warn, hit once, and can be dodged", ()
       tick(w, 2);
       assert.equal(w.hp === hp, dodge);
     }
+});
+test("boss status exposes health, phase and the dodge warning for the HUD bar", () => {
+  for (const stage of [7, 8]) {
+    const w = create();
+    setup(w, stage);
+    const m = w.mobs.find((v) => v.boss);
+    w.mobs = [m];
+    const full = bossStatus(w);
+    assert.equal(full.name, beasts[m.kind]);
+    assert.equal(full.phase, 1);
+    assert.equal(full.hp, m.life);
+    assert.equal(full.warning, "");
+    m.hp = Math.floor(m.life / 2);
+    w.x = m.x - 150;
+    w.immune = 0;
+    const hp = w.hp;
+    tick(w, 20);
+    const warned = bossStatus(w);
+    assert.equal(warned.phase, 2);
+    assert.equal(
+      warned.warning,
+      stage === 7
+        ? "Jump the marked spores"
+        : "Step between the lightning lanes",
+    );
+    assert.equal(w.hp, hp);
+    m.hp = 0;
+    assert.equal(bossStatus(w), null);
+  }
+  const w = create();
+  setup(w, basement);
+  const m = w.mobs[0];
+  w.x = m.x - 200;
+  w.immune = 0;
+  tick(w, 56);
+  const wave = bossStatus(w);
+  assert.equal(wave.name, beasts[14]);
+  assert.equal(wave.phase, 1);
+  assert.equal(wave.warning, "Jump the flood");
 });
 test("all eight specializations require level 12 and the right trainer, persist and swap", () => {
   for (let j = 0; j < 4; j++) {

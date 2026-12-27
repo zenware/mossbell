@@ -13,7 +13,9 @@ A solo browser action RPG. Start as a Traveler in Willowbell. You can fight with
 
 ## Combat and exploration
 
-Chain three basic attacks less than 65 simulation ticks apart. The attack button turns gold when the next basic is a finisher. Finishers deal 40% extra damage and stagger most ordinary enemies. Taking damage resets the chain. Use **Menu → Effects** to reduce shake, sparks and flashing. The default respects reduced-motion preferences.
+Chain three basic attacks less than 65 simulation ticks apart. The attack button turns gold when the next basic is a finisher. Finishers deal 40% extra damage and stagger most ordinary enemies. Taking damage resets the chain. The vitals panel shows the current combo count and stars the ready finisher. Use **Menu → Effects** to reduce shake, sparks and flashing. The default respects reduced-motion preferences.
+
+Entering an area shows a short location banner with its level or purpose. Boss maps and the basement display a boss health bar with a half-health phase notch and the current dodge cue. Rare and better loot drops glow in their rarity color.
 
 On level 4+ trails, look for a crowned elite. It has double health and drops at least tier 2 gear, triple gold and double experience. The two crown bosses gain new attacks at half health. Jump over the Cap King’s marked spore bed and step between the Sky Warden’s three lightning lanes.
 
@@ -75,7 +77,7 @@ The Drowned Ferryman guards the basement. Jump the rising water and move clear o
 
 Training opens at level 5. Existing characters below level 5 keep their class. Four towns along the roads have trainers. Explore buildings and talk to the people inside. You can decline training or switch classes for free later. Switching refunds skill ranks and removes incompatible weapons from active use. You keep the items.
 
-Travel preserves your health. Five seconds after dealing or taking damage, you start recovering 2.5% of maximum health every half second, rounded up. Health potions restore 40% immediately and grant +30% monster XP for the next 50 kills. Drinking again refreshes the count. XP+ shows the kills remaining. New characters start with three, and potion sellers stock more for 8 GP. Regional food stalls sell meals for 4 GP that restore 25% HP. A road cart charges 500 GP per trip between towns you’ve already visited. Walking is free.
+Travel preserves your health. Five seconds after dealing or taking damage, you start recovering 2.5% of maximum health every half second, rounded up. Health potions restore 40% immediately and grant +30% monster XP for the next 50 kills. Drinking again refreshes the count. The XP+ buff chip shows the kills remaining. New characters start with three, and potion sellers stock more for 8 GP. Specialty meals and active health regeneration also appear as buff chips under the vitals bars. Regional food stalls sell meals for 4 GP that restore 25% HP. A road cart charges 500 GP per trip between towns you’ve already visited. Walking is free.
 
 Each cook also sells a 12 GP specialty. Eat it from **Bag → Supplies** for five minutes of active play. You can eat at full health. A new specialty replaces the previous effect. Standard meals leave it active. The remaining time carries across maps and saves.
 

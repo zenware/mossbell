@@ -1,4 +1,5 @@
 import {
+  beasts,
   guideGoal,
   errands,
   landings,
@@ -1234,6 +1235,32 @@ export function undertow(m: Mob) {
     windup: fierce ? 36 : 52,
     lanes: wave ? [] : fierce ? [-132, 0, 132] : [0],
     radius: fierce ? 42 : 52,
+  };
+}
+// Snapshot for the HUD boss bar. The warning uses the same locked timers as
+// the canvas telegraph so the bar never promises a dodge that has already hit.
+export function bossStatus(w: World) {
+  const m = w.mobs.find((m) => m.boss && m.hp > 0);
+  if (!m) return null;
+  let warning = "";
+  if (m.storm) {
+    if (m.kind === 14) {
+      const u = undertow(m);
+      if (m.storm < u.windup)
+        warning = u.wave ? "Jump the flood" : "Move clear of the lanes";
+    } else if (m.storm < 62)
+      warning =
+        m.kind === 12
+          ? "Jump the marked spores"
+          : "Step between the lightning lanes";
+  }
+  return {
+    kind: m.kind,
+    name: beasts[m.kind],
+    hp: m.hp,
+    max: m.life,
+    phase: m.hp <= m.life / 2 ? 2 : 1,
+    warning,
   };
 }
 function ferryman(w: World, m: Mob, fx: FX) {

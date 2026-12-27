@@ -205,19 +205,141 @@
       top: max(13px, env(safe-area-inset-top));
       font-size: 13px;
     }
-    #meal {
+    #banner {
       position: absolute;
-      left: max(10px, env(safe-area-inset-left));
-      top: calc(80px + env(safe-area-inset-top));
-      background: #211d39ef;
-      color: #abf9c4;
-      border-radius: 10px;
-      padding: 3px 7px;
-      font-size: 11px;
+      top: 15%;
+      left: 50%;
+      translate: -50% 0;
+      width: max-content;
+      max-width: 86%;
+      padding: 9px 20px 11px;
+      text-align: center;
       pointer-events: none;
+      border-radius: 16px;
+      background: linear-gradient(#241f3dec, #1b1832d6);
+      border: 1px solid #fff3c94d;
+      box-shadow: 0 6px 24px #0d0b1f66;
+      opacity: 0;
+      transform: translateY(-8px);
+      transition:
+        opacity 0.3s ease,
+        transform 0.3s ease;
     }
-    @media (max-width: 700px) and (min-height: 471px) {
-      #meal { top: calc(115px + env(safe-area-inset-top)); }
+    #banner.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+    #banner strong {
+      display: block;
+      font: 900 clamp(20px, 4.6vw, 30px) / 1.12 Georgia, serif;
+      color: var(--gold);
+      letter-spacing: 0.3px;
+      text-shadow: 0 2px #14122b;
+    }
+    #banner small {
+      margin-top: 4px;
+      color: #ede4fe;
+      font-size: 12px;
+      letter-spacing: 0.3px;
+    }
+    #bossbar {
+      position: absolute;
+      top: calc(48px + env(safe-area-inset-top));
+      left: 50%;
+      translate: -50% 0;
+      width: min(340px, 62vw);
+      padding: 6px 10px 7px;
+      text-align: center;
+      pointer-events: none;
+      border-radius: 12px;
+      background: #1b1832eb;
+      border: 1px solid #ffb3a866;
+      box-shadow: 0 4px 16px #0e0c2255;
+    }
+    #bossbar .boss-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 8px;
+      margin-bottom: 4px;
+      color: var(--gold);
+      font-size: 12px;
+    }
+    #bossbar .boss-head span {
+      color: #ffb0a0;
+      font-size: 10px;
+      letter-spacing: 0.6px;
+    }
+    #bosstrack {
+      position: relative;
+      height: 8px;
+      overflow: hidden;
+      border-radius: 5px;
+      border: 1px solid #ffffff1f;
+      background: #100f24;
+    }
+    #bosshp {
+      display: block;
+      width: 100%;
+      height: 100%;
+      border-radius: 4px;
+      background: linear-gradient(90deg, #ff6d5f, #ffb347);
+      transition: width 0.12s linear;
+    }
+    #bosstrack b {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 50%;
+      width: 1px;
+      background: #fff8d6aa;
+    }
+    #bosswarn {
+      min-height: 0;
+      margin-top: 3px;
+      color: #fff1bf;
+      font-size: 11px;
+    }
+    #bosswarn:empty {
+      display: none;
+    }
+    .buffs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 3px;
+      margin-top: 3px;
+    }
+    .buff {
+      padding: 1px 5px;
+      border-radius: 7px;
+      border: 1px solid #ffffff2e;
+      background: #1b1832cc;
+      color: #efe7ff;
+      font-size: 10px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .buff.dish {
+      color: #abf9c4;
+      border-color: #abf9c455;
+    }
+    .buff.xp {
+      color: #ffdb76;
+      border-color: #ffdb7655;
+    }
+    .buff.regen {
+      color: #ffb5ab;
+      border-color: #ffb5ab55;
+    }
+    .combo {
+      color: #ffdb76;
+      font-size: 11px;
+      letter-spacing: 0.2px;
+      white-space: nowrap;
+    }
+    .combo.ready {
+      color: #fff;
+      text-shadow: 0 0 6px #ffc449;
     }
     #toast {
       top: 28%;
@@ -770,12 +892,42 @@
       header section { gap: 3px; }
       header button { padding: 4px 6px; font-size: 12px; }
     }
+    @media (max-width: 700px) {
+      #bossbar {
+        top: calc(100px + env(safe-area-inset-top));
+        width: min(300px, 72vw);
+      }
+    }
     @media (max-width: 410px) {
       header section { gap: 2px; }
       header button { padding: 4px 3px; font-size: 11px; }
       #vitals { min-width: 0; flex: 1; }
       #vitals .row { flex-wrap: wrap; gap: 1px 4px; }
       #location { top: calc(81px + env(safe-area-inset-top)); }
+      #bossbar {
+        top: calc(113px + env(safe-area-inset-top));
+        width: min(280px, 80vw);
+      }
+    }
+    @media (max-height: 470px) {
+      #banner {
+        top: 8%;
+        padding: 6px 14px 7px;
+      }
+      #banner strong {
+        font-size: 19px;
+      }
+      #bossbar {
+        top: calc(36px + env(safe-area-inset-top));
+        width: min(260px, 46vw);
+        padding: 4px 8px 5px;
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      #banner,
+      #bosshp {
+        transition: none;
+      }
     }
   </style>
   <canvas id="scene"></canvas>
@@ -790,7 +942,14 @@
       </section>
     </header>
     <div id="location"></div>
-    <div id="meal" hidden></div>
+    <div id="banner" aria-live="polite"><strong></strong><small></small></div>
+    <div id="bossbar" role="group" aria-label="Boss status" hidden>
+      <div class="boss-head">
+        <strong id="bossname"></strong><span id="bossphase"></span>
+      </div>
+      <div id="bosstrack"><i id="bosshp"></i><b></b></div>
+      <small id="bosswarn"></small>
+    </div>
     <div id="toast"></div>
     <div id="perf" hidden></div>
     <button id="context" hidden></button>

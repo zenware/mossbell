@@ -34,7 +34,7 @@ import {
   undertow,
   tower,
 } from "./world.ts";
-import { profile, jobs, traveler, colors, scarves } from "./profile.ts";
+import { profile, jobs, traveler, colors, scarves, hues } from "./profile.ts";
 export const canvas = document.querySelector("canvas")!;
 let c = canvas.getContext("2d")!;
 let W = 0,
@@ -325,9 +325,9 @@ function trailProps(w: World) {
   });
 }
 // Keep attacks legible even when the Ferryman is outside the camera.
-function floodWarning(w: World, cam: number, dy: number) {
-  const m = w.mobs[0],
-    center = cam + W / 2;
+// The boss name, health bar and dodge warning live in the HUD boss bar.
+function floodWarning(w: World, cam: number) {
+  const m = w.mobs[0];
   const { wave, windup, lanes, radius } = undertow(m);
   const t = m.storm / windup;
   if (m.storm) {
@@ -345,17 +345,6 @@ function floodWarning(w: World, cam: number, dy: number) {
         box(x - radius, G - 5, 2 * radius * Math.min(1, t), 5, cream);
       }
   }
-  const top = G - dy - 138;
-  label(
-    beasts[m.kind] + (m.hp <= m.life / 2 ? " · II" : ""),
-    center,
-    top,
-    gold,
-  );
-  box(center - 81, top + 5, 162, 7, ink);
-  box(center - 80, top + 6, (160 * m.hp) / m.life, 5, "#ea536b");
-  if (t > 0 && t < 1)
-    label(wave ? "Jump!" : "Move clear!", center, top + 25, cream);
 }
 
 export function draw(w: World) {
@@ -480,7 +469,7 @@ export function draw(w: World) {
       );
   }
   trailProps(w);
-  if (stage === basement && w.mobs[0]?.hp) floodWarning(w, cam, dy);
+  if (stage === basement && w.mobs[0]?.hp) floodWarning(w, cam);
   for (const b of w.bells)
     if (!b.taken) {
       const x = b.x,
@@ -1221,6 +1210,28 @@ function drops(w: World) {
       } else if (d.kind === "material") {
         b.at(0, -2, 0.85, 0, () => materialIcon(b, d.id));
       } else {
+        const tier = d.item.tier;
+        if (tier) {
+          const hue = hues[tier];
+          const pulse = presentation.reduced
+            ? 0.82
+            : 0.72 + 0.28 * Math.sin(w.t * 0.11 + x);
+          const halo = c.createRadialGradient(
+            0,
+            -5,
+            1,
+            0,
+            -5,
+            15 + tier * 4,
+          );
+          halo.addColorStop(0, hue + "cc");
+          halo.addColorStop(1, hue + "00");
+          c.save();
+          c.globalAlpha = pulse * (0.34 + tier * 0.15);
+          c.fillStyle = halo;
+          c.fillRect(-34, -42, 68, 72);
+          c.restore();
+        }
         b.at(0, -5, 0.37, 0, () => emblem(c, d.item));
         if (w.t % 42 < 18) b.star(9, -11, 4);
       }
