@@ -14,6 +14,12 @@ import {
 } from "./src/regions.ts";
 import { vistas, platforms, vistaFor, platformFor } from "./src/themes.ts";
 import { vistaThemeCount } from "./src/scenery.ts";
+import {
+  clampStick,
+  stickDirection,
+  STICK_DEADZONE,
+  STICK_RELEASE,
+} from "./src/touch.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -800,6 +806,28 @@ test("render themes are decoupled from stage IDs and cover every area", () => {
   for (let i = 0; i < areas.length; i++)
     assert.equal(isTownStage(i), towns.includes(i), areas[i]);
   assert.equal(isTownStage(-1), false);
+});
+test("touch stick uses radial deadzone, hysteresis and dominant-axis output", () => {
+  assert.equal(stickDirection(0, 0), "");
+  assert.equal(stickDirection(STICK_DEADZONE - 0.02, 0), "");
+  assert.equal(stickDirection(STICK_DEADZONE + 0.02, 0), "right");
+  assert.equal(stickDirection(-0.5, 0), "left");
+  assert.equal(stickDirection(0, -0.5), "up");
+  assert.equal(stickDirection(0, 0.5), "down");
+  assert.equal(stickDirection(0.3, 0.3), "right");
+  assert.equal(stickDirection(0.25, 0.4), "down");
+  assert.equal(stickDirection(-0.25, -0.4), "up");
+  // Hysteresis keeps a held direction until the finger passes the release ring.
+  assert.equal(stickDirection(STICK_RELEASE + 0.01, 0, "right"), "right");
+  assert.equal(stickDirection(STICK_DEADZONE - 0.01, 0, "right"), "right");
+  assert.equal(stickDirection(STICK_RELEASE - 0.01, 0, "right"), "");
+  assert.equal(stickDirection(STICK_DEADZONE - 0.01, 0, ""), "");
+  // The unit is the stick radius, so small screens and large screens behave alike.
+  assert.equal(stickDirection(12, 0, "", 40), "right");
+  assert.equal(stickDirection(6, 0, "", 40), "");
+  assert.deepEqual(clampStick(30, 40, 40), { x: 24, y: 32, distance: 40 });
+  assert.deepEqual(clampStick(3, 4, 40), { x: 3, y: 4, distance: 5 });
+  assert.deepEqual(clampStick(3, 4, 0), { x: 3, y: 4, distance: 5 });
 });
 test("each summit has a climbable secret gate that remembers its return address across reloads", () => {
   for (const summit of summits) {

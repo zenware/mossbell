@@ -139,6 +139,7 @@ import {
   portrait,
 } from "./art.ts";
 import { enable, music, chime, unlock } from "./sound.ts";
+import { clampStick, stickDirection, type StickDirection } from "./touch.ts";
 const el = (id: string) => document.getElementById(id)!;
 const main = document.querySelector("main")!;
 const saves = [0, 1, 2].map((i) => "mossbell.v2." + i);
@@ -164,6 +165,21 @@ let jump = false,
   auto = false,
   mirror = false,
   storageOK = true;
+const coarsePointer =
+  matchMedia("(pointer: coarse)").matches || navigator.maxTouchPoints > 0;
+let touchMode: "stick" | "buttons" = coarsePointer ? "stick" : "buttons";
+try {
+  const savedTouch = localStorage.getItem("mossbell.touch");
+  if (savedTouch === "stick" || savedTouch === "buttons")
+    touchMode = savedTouch;
+} catch {}
+let stick: {
+  key: string;
+  originX: number;
+  originY: number;
+  radius: number;
+  dir: StickDirection;
+} | null = null;
 let bannerTicks = 0,
   lastPlace = "",
   bossKey = "";
@@ -385,6 +401,7 @@ const fx: FX = (k, x, y, text, dir = 0, force = 1) => {
 function clean() {
   held.clear();
   padContacts.clear();
+  endStick();
   jump = release = tap = false;
   skill = 0;
   document.querySelectorAll(".held").forEach((b) => b.classList.remove("held"));
@@ -1996,6 +2013,17 @@ function menu() {
           show("Menu");
         }) +
         button(
+          touchMode === "stick" ? "Touch: Drag stick" : "Touch: Buttons",
+          () => {
+            touchMode = touchMode === "stick" ? "buttons" : "stick";
+            try {
+              localStorage.setItem("mossbell.touch", touchMode);
+            } catch {}
+            applyTouchMode();
+            show("Menu");
+          },
+        ) +
+        button(
           presentation.reduced ? "Effects · Reduced" : "Effects · Full",
           () => {
             presentation.reduced = !presentation.reduced;
@@ -2028,7 +2056,7 @@ function menu() {
       : "") +
     "<p>Look for ! above townspeople. Inspect crossed oars on the roads and read the notes on items in your Bag.</p>" +
     "<p>Chain three basic attacks within a second of each other for a stronger finisher. A gold attack button means the finisher is ready. Taking damage interrupts the chain. Look for crowned elites, smash crates on high ledges and ask your trainer about class gear at Lv 5. On tall trails, approach a class marker on the ground and interact for a shortcut.</p>" +
-    "<p>Defeat another monster within 5 seconds at 75% HP or higher for ★ up to +25% XP based on attack from stats and gear. Tap ✚ or press H for health, ◆ or F for mana. Set thresholds in Menu → Auto potions. Healing starts five seconds after the last hit. Hold attack to swing or shoot. Hold jump for height. Double jump at Lv 5 (Lv 3 with Cloud boots), triple jump at Lv 20. Hold ↑ or ↓ on ropes and ladders. Press ↓ and jump to drop through a platform.</p><small>A/D move · W/S climb · Space jump · X attack · Shift evade · Q/E skills · Enter interact · Z pick up · M map · B bag · P pause</small>" +
+    "<p>Defeat another monster within 5 seconds at 75% HP or higher for ★ up to +25% XP based on attack from stats and gear. Tap ✚ or press H for health, ◆ or F for mana. Set thresholds in Menu → Auto potions. Healing starts five seconds after the last hit. Hold attack to swing or shoot. Hold jump for height. Double jump at Lv 5 (Lv 3 with Cloud boots), triple jump at Lv 20. Hold ↑ or ↓ on ropes and ladders. Press ↓ and jump to drop through a platform.</p><small>A/D move · W/S climb · Space jump · X attack · Shift evade · Q/E skills · Enter interact · Z pick up · M map · B bag · P pause · Touch: drag the left stick (Menu switches to buttons)</small>" +
     grid(
       button("Delete character", () => show("Delete")) +
         button("View roads", () => show("Map"), "green"),
@@ -2234,6 +2262,11 @@ el("mana").onclick = () => usePotion(drinkMana);
 el("map").onclick = () => show("Map");
 el("bag").onclick = () => show("Bag");
 const buttons = ["dash", "one", "two"];
+function buzz(ms: number) {
+  try {
+    navigator.vibrate?.(ms);
+  } catch {}
+}
 function press(k: string, id: string) {
   if (screen || held.has(k)) return;
   held.set(k, id);
@@ -2259,6 +2292,85 @@ const pad = ["left", "right", "up", "down"];
 function blockZoom(e: Event) {
   if (!screen && e.cancelable) e.preventDefault();
 }
+function applyTouchMode() {
+  endStick();
+  el("hud").classList.toggle("stick", touchMode === "stick");
+}
+function setDirection(key: string, dir: StickDirection) {
+  const previous = held.get(key);
+  if (previous === dir) return;
+  if (previous) {
+    held.delete(key);
+    if (![...held.values()].includes(previous))
+      el(previous).classList.remove("held");
+  }
+  if (dir) {
+    held.set(key, dir);
+    el(dir).classList.add("held");
+  }
+}
+function startStick(key: string, x: number, y: number) {
+  if (screen || stick) return;
+  const r = el("pad").getBoundingClientRect();
+  stick = {
+    key,
+    originX: x,
+    originY: y,
+    radius: Math.max(30, Math.min(r.width, r.height) * 0.34),
+    dir: "",
+  };
+  const base = el("stick");
+  base.style.left = x - r.left + "px";
+  base.style.top = y - r.top + "px";
+  base.classList.add("on");
+  el("knob").style.transform = "";
+  buzz(5);
+}
+function moveStick(key: string, x: number, y: number) {
+  if (!stick || stick.key !== key) return;
+  let dx = x - stick.originX,
+    dy = y - stick.originY;
+  const reach = Math.hypot(dx, dy);
+  // Draggable origin: beyond the rim the base follows the thumb so reversing
+  // direction only costs one stick radius of travel.
+  if (reach > stick.radius) {
+    const ux = dx / reach,
+      uy = dy / reach;
+    stick.originX = x - ux * stick.radius;
+    stick.originY = y - uy * stick.radius;
+    dx = ux * stick.radius;
+    dy = uy * stick.radius;
+    const r = el("pad").getBoundingClientRect();
+    const base = el("stick");
+    base.style.left = stick.originX - r.left + "px";
+    base.style.top = stick.originY - r.top + "px";
+  }
+  const next = stickDirection(dx, dy, stick.dir, stick.radius);
+  if (next !== stick.dir) {
+    stick.dir = next;
+    setDirection(stick.key, next);
+    if (next) buzz(4);
+  }
+  const knob = clampStick(dx, dy, stick.radius);
+  el("knob").style.transform =
+    "translate(" + knob.x.toFixed(1) + "px," + knob.y.toFixed(1) + "px)";
+}
+function endStick(key?: string) {
+  if (key && stick && stick.key !== key) return;
+  const base = el("stick"),
+    knob = el("knob");
+  if (stick) {
+    const previous = held.get(stick.key);
+    held.delete(stick.key);
+    if (previous && ![...held.values()].includes(previous))
+      el(previous).classList.remove("held");
+    stick = null;
+  }
+  base.classList.remove("on");
+  base.style.left = "";
+  base.style.top = "";
+  knob.style.transform = "";
+}
 function drift(key: string, x: number, y: number) {
   if (!padContacts.has(key)) return;
   const from = held.get(key);
@@ -2282,9 +2394,11 @@ function drift(key: string, x: number, y: number) {
 function begin(key: string, id: string) {
   if (screen) return;
   if (pad.includes(id)) padContacts.add(key);
+  if (!held.has(key)) buzz(6);
   press(key, id);
 }
 function endContact(key: string) {
+  endStick(key);
   padContacts.delete(key);
   lift(key);
 }
@@ -2300,15 +2414,20 @@ function touches(e: TouchEvent) {
   for (const t of Array.from(e.changedTouches)) {
     const key = "t" + t.identifier;
     if (e.type === "touchstart") {
-      const b = (t.target as Element).closest<HTMLButtonElement>(
-        "footer button",
-      );
+      const target = t.target as Element;
+      if (touchMode === "stick" && target.closest("#pad")) {
+        if (!stick) startStick(key, t.clientX, t.clientY);
+        continue;
+      }
+      const b = target.closest<HTMLButtonElement>("footer button");
       if (b) {
         endContact(key);
         begin(key, b.id);
       }
-    } else if (e.type === "touchmove") drift(key, t.clientX, t.clientY);
-    else endContact(key);
+    } else if (e.type === "touchmove") {
+      if (stick?.key === key) moveStick(key, t.clientX, t.clientY);
+      else drift(key, t.clientX, t.clientY);
+    } else endContact(key);
   }
 }
 controls.addEventListener("touchstart", blockZoom, { passive: false });
@@ -2330,7 +2449,16 @@ for (const type of ["gesturestart", "gesturechange"])
 const nativeTouch = "ontouchstart" in window;
 controls.onpointerdown = (e) => {
   if (e.pointerType === "touch" && nativeTouch) return;
-  const b = (e.target as Element).closest<HTMLButtonElement>("footer button");
+  const target = e.target as Element;
+  if (touchMode === "stick" && target.closest("#pad")) {
+    e.preventDefault();
+    if (stick) return;
+    const key = "p" + e.pointerId;
+    el("pad").setPointerCapture(e.pointerId);
+    startStick(key, e.clientX, e.clientY);
+    return;
+  }
+  const b = target.closest<HTMLButtonElement>("footer button");
   if (!b) return;
   e.preventDefault();
   const key = "p" + e.pointerId;
@@ -2348,7 +2476,8 @@ window.addEventListener(
   "pointermove",
   (e) => {
     const key = "p" + e.pointerId;
-    if (!e.buttons) endContact(key);
+    if (!e.buttons && e.pointerType !== "touch") endContact(key);
+    else if (stick?.key === key) moveStick(key, e.clientX, e.clientY);
     else drift(key, e.clientX, e.clientY);
   },
   true,
@@ -2762,6 +2891,7 @@ window.onresize = () => {
   draw(w);
   if (screen === "Map") show("Map");
 };
+applyTouchMode();
 resize();
 draw(w);
 show("Home");

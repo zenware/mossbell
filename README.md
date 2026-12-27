@@ -99,10 +99,10 @@ In **Menu → Auto potions**, set separate thresholds for health (10–40%) and 
 
 | Action | Touch | Keyboard |
 | --- | --- | --- |
-| Move | Left / right | A / D or arrow keys |
-| Climb | Hold up or down within 32 pixels of a grounded endpoint or 13 pixels in midair | W / S |
-| Jump | Hold ↑ on the right for height, press again in the air | Space |
-| Drop through | Hold down and jump | S + Space |
+| Move | Drag the left stick left / right | A / D or arrow keys |
+| Climb | Drag the stick up or down within 32 pixels of a grounded endpoint or 13 pixels in midair | W / S |
+| Jump | Hold jump on the right for height, press again in the air | Space |
+| Drop through | Hold the stick down and tap jump | S + Space |
 | Drink health potion | Tap ✚ | H |
 | Drink mana potion | Tap ◆ | F |
 | Attack | Hold crossed swords | X or J |
@@ -112,7 +112,9 @@ In **Menu → Auto potions**, set separate thresholds for health (10–40%) and 
 | Collect nearby drops | Pick up | Z or Enter |
 | Map / inventory / menu | Top buttons | M / B / P or Escape |
 
-Health, mana and experience run from top to bottom. Skills use 12, 20 or 35 mana. Basic attacks are free. Mages recover 4 mana per second plus 0.1 per Intelligence, up to 8 per second before a tome adds 3. Menu includes automatic basic attacks, left-handed mode, sound, and FPS, simulation and draw timing.
+Health, mana and experience run from top to bottom. Skills use 12, 20 or 35 mana. Basic attacks are free. Mages recover 4 mana per second plus 0.1 per Intelligence, up to 8 per second before a tome adds 3. Menu includes automatic basic attacks, left-handed mode, touch control style, sound, and FPS, simulation and draw timing.
+
+On touch devices the left pad is a draggable floating stick: touch anywhere on it and drag in a direction. The base follows your thumb once it passes the rim, so reversing direction takes one short thumb travel instead of finding a fixed button. A small dead zone ignores resting-thumb jitter, and touching the stick never releases when the thumb drifts outside the pad. **Menu → Touch: Drag stick / Touch: Buttons** switches back to the four-button pad; the choice is remembered on the device. Action buttons use at least 44px targets, show a held glow and give a short vibration tick where the browser supports it.
 
 - Knight charges, stuns and hits groups. Ranger fires from range and backflips. Mage blinks and freezes. Rogue moves quickly and can ambush foes.
 - Look for a gold ! above residents. Ask about local hunts, carry parcels between towns and help the armorers. Check Quests for progress.

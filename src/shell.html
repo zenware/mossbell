@@ -22,7 +22,7 @@
       color-scheme: dark;
       --gold: #ffda7d;
       --safe: max(10px, env(safe-area-inset-bottom));
-      --b: clamp(42px, min(13vw, 14vh), 82px);
+      --b: clamp(44px, min(13vw, 14vh), 82px);
     }
     body {
       margin: 0;
@@ -54,9 +54,16 @@
       gap: 6px;
       padding: 18px 12px;
     }
-    .field-guide .research strong { color: var(--gold); }
-    .field-guide .research small { color: #ede4fe; }
-    .research progress { width: 100%; accent-color: #8ce6c0; }
+    .field-guide .research strong {
+      color: var(--gold);
+    }
+    .field-guide .research small {
+      color: #ede4fe;
+    }
+    .research progress {
+      width: 100%;
+      accent-color: #8ce6c0;
+    }
     .field-guide canvas {
       width: 100%;
       display: block;
@@ -231,7 +238,9 @@
     }
     #banner strong {
       display: block;
-      font: 900 clamp(20px, 4.6vw, 30px) / 1.12 Georgia, serif;
+      font:
+        900 clamp(20px, 4.6vw, 30px) / 1.12 Georgia,
+        serif;
       color: var(--gold);
       letter-spacing: 0.3px;
       text-shadow: 0 2px #14122b;
@@ -363,11 +372,68 @@
       touch-action: none;
       font-size: calc(var(--b) * 0.5);
     }
+    footer button.held {
+      box-shadow:
+        inset 0 0 0 2px #fff9,
+        0 0 14px #ffda7d88;
+    }
     footer section {
       display: grid;
       grid-template-columns: repeat(3, var(--b));
       gap: 4px;
       align-items: end;
+    }
+    #stick {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      translate: -50% -50%;
+      display: none;
+      place-items: center;
+      width: calc(var(--b) * 1.9);
+      height: calc(var(--b) * 1.9);
+      border-radius: 50%;
+      border: 2px solid #fff6d477;
+      background: radial-gradient(circle, #2c2749bb 0 42%, #1b1833cc 72%);
+      box-shadow:
+        inset 0 0 0 2px #ffffff14,
+        0 4px 14px #11102466;
+      opacity: 0.6;
+      pointer-events: none;
+      transition: opacity 0.12s ease;
+    }
+    #stick.on {
+      opacity: 0.96;
+    }
+    #knob {
+      display: block;
+      width: calc(var(--b) * 0.78);
+      height: calc(var(--b) * 0.78);
+      border-radius: 50%;
+      border: 2px solid #fff3c9cc;
+      background: radial-gradient(
+        circle at 34% 30%,
+        #fffbe6,
+        #ffc449 62%,
+        #b96b2d
+      );
+      box-shadow:
+        0 3px #17142fba,
+        inset 0 2px #fff8;
+      will-change: transform;
+    }
+    #hud.stick #pad {
+      display: block;
+      position: relative;
+      width: calc(3 * var(--b));
+      height: calc(2 * var(--b));
+      touch-action: none;
+    }
+    #hud.stick #pad > button {
+      display: none;
+    }
+    #hud.stick #stick {
+      display: grid;
     }
     #up {
       grid-column: 2;
@@ -889,8 +955,13 @@
       font-size: 11px;
     }
     @media (max-width: 820px) {
-      header section { gap: 3px; }
-      header button { padding: 4px 6px; font-size: 12px; }
+      header section {
+        gap: 3px;
+      }
+      header button {
+        padding: 4px 6px;
+        font-size: 12px;
+      }
     }
     @media (max-width: 700px) {
       #bossbar {
@@ -899,11 +970,24 @@
       }
     }
     @media (max-width: 410px) {
-      header section { gap: 2px; }
-      header button { padding: 4px 3px; font-size: 11px; }
-      #vitals { min-width: 0; flex: 1; }
-      #vitals .row { flex-wrap: wrap; gap: 1px 4px; }
-      #location { top: calc(81px + env(safe-area-inset-top)); }
+      header section {
+        gap: 2px;
+      }
+      header button {
+        padding: 4px 3px;
+        font-size: 11px;
+      }
+      #vitals {
+        min-width: 0;
+        flex: 1;
+      }
+      #vitals .row {
+        flex-wrap: wrap;
+        gap: 1px 4px;
+      }
+      #location {
+        top: calc(81px + env(safe-area-inset-top));
+      }
       #bossbar {
         top: calc(113px + env(safe-area-inset-top));
         width: min(280px, 80vw);
@@ -925,7 +1009,8 @@
     }
     @media (prefers-reduced-motion: reduce) {
       #banner,
-      #bosshp {
+      #bosshp,
+      #stick {
         transition: none;
       }
     }
@@ -954,7 +1039,8 @@
     <div id="perf" hidden></div>
     <button id="context" hidden></button>
     <footer>
-      <section>
+      <section id="pad">
+        <div id="stick" aria-hidden="true"><i id="knob"></i></div>
         <button id="up" aria-label="Climb">↑</button
         ><button id="left" aria-label="Left">‹</button
         ><button id="down" aria-label="Down">↓</button
